@@ -2,13 +2,27 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, useApi, qs, fmtDate, fmtNum, SPECIES, EDUCATION } from '../api.js';
 import {
-  DrillReport, Table, FormModal, RowActions, confirmDelete, SearchBox, Tabs, PageHeader, Crumbs, StatusBadge, RegionSelect, DistrictSelect,
+  DrillReport, Table, FormModal, RowActions, confirmDelete, SearchBox, Tabs, PageHeader, Crumbs, StatusBadge, RegionSelect, DistrictSelect, useDrill,
 } from '../components/ui.jsx';
+import { PASSPORT, PINFL, PHONE } from './Farmers.jsx';
 
 export function InseminatorsPage() {
+  const nav = useNavigate();
+  const drill = useDrill();
+  const [add, setAdd] = useState(null);
   return (
+    <>
+    {add && <InseminatorForm initial={add} onClose={(saved, row) => (setAdd(null), saved && row?.id && nav(`/inseminators/${row.id}`))} />}
     <DrillReport
       endpoint="inseminators"
+      actions={
+        <button
+          className="btn btn-primary"
+          onClick={() => setAdd({ region_id: drill.region, district_id: drill.district, areas: drill.region ? [{ region_id: drill.region, district_id: drill.district }] : [] })}
+        >
+          + Янги осеменатор қўшиш
+        </button>
+      }
       title={({ level, regionName, districtName }) =>
         level === 'resp'
           ? 'Республика бўйича осеменатор ходимлари тўғрисида маълумотлар'
@@ -26,6 +40,7 @@ export function InseminatorsPage() {
     >
       {(drill) => <InseminatorList drill={drill} />}
     </DrillReport>
+    </>
   );
 }
 
@@ -38,9 +53,6 @@ function InseminatorList({ drill }) {
     <>
       <div className="toolbar">
         <SearchBox value={search} onChange={setSearch} />
-        <button className="btn btn-primary" onClick={() => setEdit({ region_id: drill.region, district_id: drill.district, areas: [{ region_id: drill.region, district_id: drill.district }] })}>
-          + Янги маълумот қўшиш
-        </button>
       </div>
       <Table
         loading={loading}
@@ -67,14 +79,15 @@ export function InseminatorForm({ initial, onClose }) {
       width={820}
       initial={{ areas: [], ...initial }}
       fields={[
-        { name: 'passport', label: 'паспорт серияси ва рақами' },
+        { name: 'full_name', label: 'Ф.И.Ш', required: true, span: 2 },
+        { name: 'passport', label: 'паспорт серияси ва рақами', ...PASSPORT },
         { name: 'birth_date', label: 'туғилган санаси', type: 'date' },
-        { name: 'full_name', label: 'Ф.И.Ш', required: true },
-        { name: 'pinfl', label: 'ЖШШИР' },
+        { name: 'pinfl', label: 'ЖШШИР', ...PINFL },
+        { name: 'phone', label: 'телефон рақами', ...PHONE },
         { name: 'education', label: 'маълумоти', type: 'select', options: EDUCATION },
-        { name: 'phone', label: 'телефон рақами' },
-        { name: 'region_id', label: 'савдо нуқтаси вилояти', type: 'region' },
-        { name: 'district_id', label: 'тумани', type: 'district' },
+        { type: 'spacer', name: '_sp' },
+        { name: 'region_id', label: 'савдо нуқтаси вилояти', type: 'region', required: true },
+        { name: 'district_id', label: 'тумани', type: 'district', required: true },
         { name: 'address', label: 'савдо нуқтаси манзили' },
         { name: 'location', label: 'локацияси', placeholder: '40.9, 72.2' },
         { name: 'certificate', label: 'сертификат санаси ва рақами' },

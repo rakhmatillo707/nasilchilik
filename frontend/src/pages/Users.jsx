@@ -75,7 +75,7 @@ export function PasswordModal({ onClose }) {
         { name: 'old_password', type: 'password', label: 'жорий парол', required: true },
         { name: 'new_password', type: 'password', label: 'янги парол (камида 8 белги)', required: true },
       ]}
-      onSave={(s) => api('/auth/password', { method: 'POST', body: s }).then(() => alert('Парол алмаштирилди'))}
+      onSave={(s) => api('/auth/password', { method: 'POST', body: s })}
       onClose={onClose}
     />
   );

@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { api, useApi, qs, CUR_YEAR, fmtNum } from '../api.js';
 
 /* ---------- маълумот ҳуклари ---------- */
 export const useRegions = () => useApi('/regions', []).data || [];
-export const useDistricts = (regionId) => useApi(regionId ? `/districts?region_id=${regionId}` : null, []).data || [];
+export const useDistricts = (regionId) => {
+  const d = useApi(regionId ? `/districts?region_id=${regionId}` : null, []).data;
+  return (regionId && d) || [];
+};
 export const useBreeds = (species) => useApi(`/breeds${qs({ species })}`, []).data || [];
 export const opts = (rows, label = 'name', value = 'id') => rows.map((r) => ({ value: r[value], label: typeof label === 'function' ? label(r) : r[label] }));
 
@@ -13,14 +16,19 @@ export function Modal({ title, onClose, children, width = 720 }) {
   useEffect(() => {
     const h = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
+    document.body.classList.add('modal-open');
+    return () => {
+      window.removeEventListener('keydown', h);
+      document.body.classList.remove('modal-open');
+    };
   }, [onClose]);
+  // Ташқарига тегилганда ёпилмайди — киритилган маълумот йўқолмаслиги учун
   return (
-    <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" style={{ maxWidth: width }}>
+    <div className="modal-back">
+      <div className="modal" style={{ maxWidth: width }} role="dialog" aria-modal="true">
         <div className="modal-head">
           <h3>{title}</h3>
-          <button className="icon-btn" onClick={onClose} title="Ёпиш">×</button>
+          <button type="button" className="icon-btn" onClick={onClose} title="Ёпиш" aria-label="Ёпиш">×</button>
         </div>
         <div className="modal-body">{children}</div>
       </div>
@@ -93,7 +101,7 @@ export function BreedSelect({ species, ...p }) {
 export function Field({ f, value, onChange, all = {} }) {
   if (f.type === 'spacer') return <div className="field" />;
   const set = (v) => onChange(f.name, v);
-  const common = { id: f.name, required: f.required, disabled: f.disabled, placeholder: f.placeholder };
+  const common = { id: f.name, name: f.name, required: f.required, disabled: f.disabled, placeholder: f.placeholder, pattern: f.pattern, inputMode: f.inputMode };
   let input;
   switch (f.type) {
     case 'region':
@@ -186,42 +194,95 @@ export function FormGrid({ fields, value, onChange, cols = 2 }) {
  */
 export function FormModal({ title, fields, initial = {}, onSave, onClose, children, width, cols = 2 }) {
   const [state, setState] = useState(initial);
+  const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
-  const set = (name, v) => setState((s) => ({ ...s, [name]: v }));
-  const setMany = (obj) => setState((s) => ({ ...s, ...obj }));
+  const errRef = useRef(null);
+  const set = (name, v) => (setDirty(true), setState((s) => ({ ...s, [name]: v })));
+  const setMany = (obj) => (setDirty(true), setState((s) => ({ ...s, ...obj })));
   const list = typeof fields === 'function' ? fields(state, setMany) : fields || [];
+
+  useEffect(() => {
+    if (error) errRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [error]);
+
+  const close = () => {
+    if (dirty && !saving && !window.confirm('Киритилган маълумотлар сақланмайди. Чиқасизми?')) return;
+    onClose(false);
+  };
 
   const submit = async (e) => {
     e.preventDefault();
+    if (saving) return;
     setSaving(true);
     setError(null);
     try {
-      await onSave(state);
-      onClose(true);
+      const res = await onSave(state);
+      toast('Сақланди ✔');
+      onClose(true, res);
     } catch (err) {
       setError(err.message);
-    } finally {
       setSaving(false);
     }
   };
 
+  // Браузер «мажбурий майдон» хатосини кўрсатганда — ўша майдонга скролл
+  const lastInvalid = useRef(0);
+  const onInvalid = (e) => {
+    // фақат биринчи хато майдонни кўрсатамиз
+    if (Date.now() - lastInvalid.current < 300) return;
+    lastInvalid.current = Date.now();
+    const label = e.target.closest('.field')?.querySelector('label')?.textContent?.replace('*', '') || '';
+    const v = e.target.validity;
+    setError(v.valueMissing ? `«${label}» майдонини тўлдиринг` : `«${label}» нотўғри киритилган`);
+  };
+
   return (
-    <Modal title={title} onClose={() => onClose(false)} width={width}>
-      <form onSubmit={submit}>
+    <Modal title={title} onClose={close} width={width}>
+      <form onSubmit={submit} onInvalidCapture={onInvalid} noValidate={false}>
+        {error && (
+          <div className="alert" ref={errRef}>
+            {error}
+          </div>
+        )}
         <FormGrid fields={list} value={state} onChange={set} cols={cols} />
         {children && children(state, set, setMany)}
-        {error && <div className="alert">{error}</div>}
         <div className="form-actions">
           <button className="btn btn-primary" disabled={saving}>
             {saving ? 'Сақланмоқда…' : 'Сақлаш'}
           </button>
-          <button type="button" className="btn" onClick={() => onClose(false)}>
+          <button type="button" className="btn" onClick={close}>
             Чиқиш
           </button>
         </div>
       </form>
     </Modal>
+  );
+}
+
+/* ---------- Хабарнома (toast) ---------- */
+export function toast(text, tone = 'ok') {
+  window.dispatchEvent(new CustomEvent('toast', { detail: { text, tone, id: Date.now() + Math.random() } }));
+}
+export function Toaster() {
+  const [items, setItems] = useState([]);
+  useEffect(() => {
+    const h = (e) => {
+      const t = e.detail;
+      setItems((s) => [...s, t]);
+      setTimeout(() => setItems((s) => s.filter((x) => x.id !== t.id)), 2600);
+    };
+    window.addEventListener('toast', h);
+    return () => window.removeEventListener('toast', h);
+  }, []);
+  return (
+    <div className="toaster">
+      {items.map((t) => (
+        <div key={t.id} className={'toast ' + t.tone}>
+          {t.text}
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -359,10 +420,48 @@ export async function confirmDelete(path, reload) {
   if (!window.confirm('Ҳақиқатан ҳам ўчирмоқчимисиз?')) return;
   try {
     await api(path, { method: 'DELETE' });
+    toast('Ўчирилди');
     reload();
   } catch (e) {
-    alert(e.message);
+    toast(e.message, 'err');
   }
+}
+
+/** Чорвадорни исм/тел/паспорт бўйича қидириб танлаш (ҳар қандай даражадан) */
+export function FarmerPicker({ onPick, endpoint = '/farmers', placeholder = 'Чорвадорни қидириш: ФИШ, тел, паспорт…' }) {
+  const [text, setText] = useState('');
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setQ(text.trim()), 300);
+    return () => clearTimeout(t);
+  }, [text]);
+  const { data, loading } = useApi(q.length >= 2 ? `${endpoint}${qs({ search: q })}` : null, []);
+  const rows = q.length >= 2 ? (data || []).slice(0, 12) : [];
+  return (
+    <div className="picker" onBlur={() => setTimeout(() => setOpen(false), 150)}>
+      <input
+        className="search"
+        value={text}
+        placeholder={placeholder}
+        onFocus={() => setOpen(true)}
+        onChange={(e) => (setText(e.target.value), setOpen(true))}
+      />
+      {open && q.length >= 2 && (
+        <div className="picker-list">
+          {loading && <div className="picker-item muted">Қидирилмоқда…</div>}
+          {!loading && !rows.length && <div className="picker-item muted">Топилмади</div>}
+          {!loading &&
+            rows.map((f) => (
+              <button type="button" key={f.id} className="picker-item" onMouseDown={(e) => e.preventDefault()} onClick={() => (setOpen(false), setText(''), onPick(f))}>
+                <b>{f.full_name}</b>
+                <small>{[f.region_name, f.district_name, f.mahalla, f.phone].filter(Boolean).join(' · ')}</small>
+              </button>
+            ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function RowActions({ onEdit, onDelete, children }) {
@@ -434,7 +533,7 @@ export function DrillCrumbs({ drill, base = [] }) {
  * Республика / вилоят жамланма жадвали.
  * Туман танланганда children(drill) кўрсатилади.
  */
-export function DrillReport({ endpoint, columns, title, extra = {}, children, actions }) {
+export function DrillReport({ endpoint, columns, title, extra = {}, children, actions, toolbar }) {
   const drill = useDrill();
   const { region, district, year, go } = drill;
   const { regionName, districtName } = useGeoNames(region, district);
@@ -450,6 +549,7 @@ export function DrillReport({ endpoint, columns, title, extra = {}, children, ac
         <YearSelect value={year} onChange={(y) => go({ year: y })} />
       </PageHeader>
       <DrillCrumbs drill={drill} />
+      {toolbar && <div className="toolbar">{toolbar}</div>}
       {error && <div className="alert">{error}</div>}
       {district ? (
         children(drill)

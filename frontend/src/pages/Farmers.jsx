@@ -3,12 +3,27 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { api, useApi, qs, fmtDate, SPECIES, ANIMAL_STATUS, SEX } from '../api.js';
 import {
   DrillReport, Table, FormModal, RowActions, confirmDelete, SearchBox, PageHeader, Crumbs, StatusBadge, Tabs, FormGrid, BreedSelect, useBreeds, opts,
+  useDrill, FarmerPicker,
 } from '../components/ui.jsx';
 
+export const PASSPORT = { pattern: '[A-Za-zА-Яа-я]{2}\\s?\\d{7}', hint: 'масалан: AB1234567' };
+export const PINFL = { pattern: '\\d{14}', inputMode: 'numeric', hint: '14 та рақам' };
+export const PHONE = { inputMode: 'tel', placeholder: '+998 90 123 45 67' };
+
 export function FarmersPage() {
+  const nav = useNavigate();
+  const drill = useDrill();
+  const [add, setAdd] = useState(null);
   return (
+    <>
     <DrillReport
       endpoint="farmers"
+      actions={
+        <button className="btn btn-primary" onClick={() => setAdd({ region_id: drill.region, district_id: drill.district })}>
+          + Янги чорвадор қўшиш
+        </button>
+      }
+      toolbar={drill.district ? null : <FarmerPicker onPick={(f) => nav(`/farmers/${f.id}`)} />}
       title={({ level, regionName, districtName }) =>
         level === 'resp'
           ? 'Республика бўйича чорвадорлар маълумотлари'
@@ -24,6 +39,8 @@ export function FarmersPage() {
     >
       {(drill) => <FarmerList drill={drill} />}
     </DrillReport>
+      {add && <FarmerForm initial={add} onClose={(saved, row) => (setAdd(null), saved && row?.id && nav(`/farmers/${row.id}`))} />}
+    </>
   );
 }
 
@@ -36,9 +53,6 @@ function FarmerList({ drill }) {
     <>
       <div className="toolbar">
         <SearchBox value={search} onChange={setSearch} />
-        <button className="btn btn-primary" onClick={() => setEdit({ region_id: drill.region, district_id: drill.district })}>
-          + Янги маълумот қўшиш
-        </button>
       </div>
       <Table
         loading={loading}
@@ -66,15 +80,15 @@ export function FarmerForm({ initial, onClose }) {
       title="Янги маълумот қўшиш / таҳрирлаш"
       initial={initial}
       fields={[
-        { name: 'passport', label: 'паспорт серияси ва рақами' },
+        { name: 'full_name', label: 'Ф.И.Ш', required: true, span: 2 },
+        { name: 'passport', label: 'паспорт серияси ва рақами', ...PASSPORT },
         { name: 'birth_date', label: 'туғилган санаси', type: 'date' },
-        { name: 'full_name', label: 'Ф.И.Ш', required: true },
-        { name: 'pinfl', label: 'ЖШШИР' },
+        { name: 'pinfl', label: 'ЖШШИР', ...PINFL },
+        { name: 'phone', label: 'телефон рақами', ...PHONE },
         { name: 'region_id', label: 'вилоят', type: 'region', required: true },
         { name: 'district_id', label: 'тумани', type: 'district', required: true },
         { name: 'mahalla', label: 'МФЙ', type: 'datalist', options: mahallas },
         { name: 'address', label: 'манзили' },
-        { name: 'phone', label: 'телефон рақами' },
         { name: 'location', label: 'локацияси', placeholder: '40.9, 72.2' },
       ]}
       onSave={(s) => (s.id ? api(`/farmers/${s.id}`, { method: 'PUT', body: s }) : api('/farmers', { method: 'POST', body: s }))}

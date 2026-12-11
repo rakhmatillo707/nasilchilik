@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useApi, qs, fmtDate, today } from '../api.js';
-import { DrillReport, Table, PageHeader, Crumbs, StatusBadge, Tabs, Badge } from '../components/ui.jsx';
+import { DrillReport, Table, PageHeader, Crumbs, StatusBadge, Tabs, Badge, FarmerPicker } from '../components/ui.jsx';
 import { ResultForm, InseminationForm } from './Inseminations.jsx';
 
 const ST = { before: ['уруғлантиришгача', 'amber'], inseminated: ['уруғлантирилган', 'green'], overdue: ['муддати ўтган', 'red'], male: ['эркак', 'blue'] };
@@ -32,11 +32,13 @@ export function StatusPage() {
   const [sp] = useSearchParams();
   const sex = sp.get('sex') || 'female';
   const female = sex === 'female';
+  const nav = useNavigate();
   return (
     <div>
       <SexTabs />
       <DrillReport
         endpoint="status"
+        toolbar={<FarmerPicker onPick={(f) => nav(`/status/farmer/${f.id}${female ? '' : '?sex=male'}`)} />}
         extra={{ sex }}
         title={({ level, regionName, districtName }) =>
           level === 'resp'

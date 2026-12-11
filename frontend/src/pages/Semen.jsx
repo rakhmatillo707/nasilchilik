@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, useApi, qs, fmtDate, fmtNum, today, CUR_YEAR, SPECIES } from '../api.js';
 import {
-  DrillReport, Table, FormModal, RowActions, confirmDelete, PageHeader, Crumbs, StatusBadge, Tabs, YearSelect, FormGrid, RegionSelect, BreedSelect,
+  DrillReport, Table, FormModal, RowActions, confirmDelete, PageHeader, Crumbs, StatusBadge, Tabs, YearSelect, FormGrid, RegionSelect, BreedSelect, FarmerPicker,
 } from '../components/ui.jsx';
 
 export function SemenPage() {
@@ -24,9 +24,11 @@ export function SemenPage() {
 }
 
 function SemenDrill() {
+  const nav = useNavigate();
   return (
     <DrillReport
       endpoint="semen"
+      toolbar={<FarmerPicker endpoint="/inseminators" placeholder="Осеменаторни қидириш: ФИШ, тел, паспорт…" onPick={(i) => nav(`/semen/inseminator/${i.id}`)} />}
       title={({ level, regionName, districtName }) =>
         level === 'resp' ? 'Республика бўйича уруғ ҳисоби' : level === 'region' ? `${regionName} вилояти бўйича уруғ ҳисоби` : `${districtName} тумани бўйича уруғ ҳисоби`
       }

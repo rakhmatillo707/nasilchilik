@@ -16,7 +16,9 @@ export default function MarketPage() {
         </button>
       </PageHeader>
       <div className="market">
-        <aside className="filters">
+        <details className="filters" open={window.innerWidth > 900}>
+          <summary>Фильтр{[f.species, f.region_id, f.search].filter(Boolean).length ? ' •' : ''}</summary>
+          <div className="filters-body">
           <label>тури</label>
           <select value={f.species} onChange={(e) => setF((s) => ({ ...s, species: e.target.value, breed_id: '' }))}>
             <option value="">барчаси</option>
@@ -32,7 +34,8 @@ export default function MarketPage() {
           <DistrictSelect regionId={f.region_id} value={f.district_id} onChange={(v) => set('district_id', v)} />
           <label>қидириш</label>
           <SearchBox value={f.search} onChange={(v) => set('search', v)} placeholder="ФИШ, тел, маълумот…" />
-        </aside>
+          </div>
+        </details>
         <section className="cards">
           {loading && <div className="muted">Юкланмоқда…</div>}
           {!loading && !data?.length && <div className="muted">Эълонлар топилмади</div>}

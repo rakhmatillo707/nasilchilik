@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, useApi, qs, fmtDate, fmtMln, today, addDays } from '../api.js';
-import { DrillReport, Table, FormModal, RowActions, confirmDelete, PageHeader, Crumbs, Tabs, Badge } from '../components/ui.jsx';
+import { DrillReport, Table, FormModal, RowActions, confirmDelete, PageHeader, Crumbs, Tabs, Badge, FarmerPicker } from '../components/ui.jsx';
 
 export function BillingPage() {
+  const nav = useNavigate();
   return (
     <DrillReport
       endpoint="billing"
+      toolbar={<FarmerPicker placeholder="Тўлов қўшиш учун чорвадорни қидиринг: ФИШ, тел…" onPick={(f) => nav(`/billing/farmer/${f.id}`)} />}
       title={({ level, regionName, districtName }) =>
         level === 'resp'
           ? 'Фойдаланувчилар билан ҳисоб-китоблар'

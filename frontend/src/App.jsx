@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { api, session } from './api.js';
+import { Toaster } from './components/ui.jsx';
 import Login from './pages/Login.jsx';
 import UsersPage, { PasswordModal } from './pages/Users.jsx';
 import DataPage from './pages/Data.jsx';
@@ -34,6 +35,8 @@ const initials = (s = '') =>
 export default function App() {
   const [user, setUser] = useState(session.token ? session.user : null);
   const [pwd, setPwd] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const location = useLocation();
 
   useEffect(() => {
     const sync = () => setUser(session.token ? session.user : null);
@@ -43,11 +46,34 @@ export default function App() {
     return () => window.removeEventListener('session', sync);
   }, []);
 
-  if (!user) return <Login />;
+  // мобилда саҳифа алмашганда менюни ёпиш
+  useEffect(() => {
+    setMenu(false);
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
+
+  if (!user)
+    return (
+      <>
+        <Login />
+        <Toaster />
+      </>
+    );
 
   const name = user.full_name || user.username;
+  const current = [...MENU, { to: '/users', label: 'Фойдаланувчилар' }].find((m) => location.pathname.startsWith(m.to));
   return (
-    <div className="layout">
+    <div className={'layout' + (menu ? ' menu-open' : '')}>
+      <header className="topbar">
+        <button className="burger" onClick={() => setMenu(true)} aria-label="Меню">
+          <span />
+          <span />
+          <span />
+        </button>
+        <b>{current?.label || 'Насилчилик'}</b>
+        <div className="avatar sm">{initials(name)}</div>
+      </header>
+      <div className="backdrop" onClick={() => setMenu(false)} />
       <aside className="sidebar">
         <div className="brand">
           <div className="logo">Н</div>
@@ -62,7 +88,7 @@ export default function App() {
             <b>{name}</b>
             <small>{user.position || user.role}</small>
             <div className="user-links">
-              <a onClick={() => setPwd(true)}>парол</a>
+              <a onClick={() => (setPwd(true), setMenu(false))}>парол</a>
               <a onClick={() => session.clear()}>чиқиш</a>
             </div>
           </div>
@@ -81,7 +107,6 @@ export default function App() {
             </NavLink>
           )}
         </nav>
-        {pwd && <PasswordModal onClose={() => setPwd(false)} />}
         <div className="side-note">Дастурий маҳсулотни ишлаб чиқиш жараёнида зарурат юзасидан шаклларга ўзгариш ва қўшимчалар киритилиши мумкин.</div>
       </aside>
       <main className="content">
@@ -106,6 +131,8 @@ export default function App() {
           <Route path="*" element={<div className="empty-page">Саҳифа топилмади</div>} />
         </Routes>
       </main>
+      {pwd && <PasswordModal onClose={() => setPwd(false)} />}
+      <Toaster />
     </div>
   );
 }

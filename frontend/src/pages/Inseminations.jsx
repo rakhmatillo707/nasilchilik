@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, useApi, qs, fmtDate, fmtMln, today } from '../api.js';
-import { DrillReport, Table, FormModal, RowActions, confirmDelete, PageHeader, Crumbs, StatusBadge, useBreeds, opts } from '../components/ui.jsx';
+import { DrillReport, Table, FormModal, RowActions, confirmDelete, PageHeader, Crumbs, StatusBadge, useBreeds, opts, FarmerPicker } from '../components/ui.jsx';
 
 export function InseminationsPage() {
+  const nav = useNavigate();
   return (
     <DrillReport
       endpoint="inseminations"
+      toolbar={<FarmerPicker placeholder="Уруғлантириш қўшиш учун чорвадорни қидиринг: ФИШ, тел…" onPick={(f) => nav(`/inseminations/farmer/${f.id}`)} />}
       title={({ level, regionName, districtName }) =>
         level === 'resp'
           ? 'Республика бўйича уруғлантириш бўйича маълумотлар'
