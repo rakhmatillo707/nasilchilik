@@ -1,0 +1,189 @@
+import { useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { api, useApi, qs, fmtDate, fmtMln, today } from '../api.js';
+import { DrillReport, Table, FormModal, RowActions, confirmDelete, PageHeader, Crumbs, StatusBadge, useBreeds, opts } from '../components/ui.jsx';
+
+export function InseminationsPage() {
+  return (
+    <DrillReport
+      endpoint="inseminations"
+      title={({ level, regionName, districtName }) =>
+        level === 'resp'
+          ? 'Республика бўйича уруғлантириш бўйича маълумотлар'
+          : level === 'region'
+          ? `${regionName} вилояти бўйича уруғлантириш бўйича маълумотлар`
+          : `${districtName} тумани бўйича уруғлантириш бўйича маълумотлар`
+      }
+      columns={[
+        { key: 'total', label: 'сони', group: 'уруғлантирилди', num: true },
+        { key: 'total_sum', label: 'млн. сўм', group: 'уруғлантирилди', num: true, fmt: fmtMln, render: (r) => fmtMln(r.total_sum) },
+        { key: 'progress', label: 'сони', group: 'жараёнда', num: true },
+        { key: 'progress_sum', label: 'млн. сўм', group: 'жараёнда', num: true, fmt: fmtMln, render: (r) => fmtMln(r.progress_sum) },
+        { key: 'positive', label: 'сони', group: 'натижаси ижобий', num: true },
+        { key: 'positive_sum', label: 'млн. сўм', group: 'натижаси ижобий', num: true, fmt: fmtMln, render: (r) => fmtMln(r.positive_sum) },
+        { key: 'negative', label: 'сони', group: 'қайта уруғлантиришга', num: true },
+        { key: 'negative_sum', label: 'млн. сўм', group: 'қайта уруғлантиришга', num: true, fmt: fmtMln, render: (r) => fmtMln(r.negative_sum) },
+      ]}
+    >
+      {(drill) => <DistrictFarmers drill={drill} />}
+    </DrillReport>
+  );
+}
+
+function DistrictFarmers({ drill }) {
+  const nav = useNavigate();
+  const { data, loading } = useApi(`/reports/inseminations/farmers${qs({ district_id: drill.district, year: drill.year })}`, []);
+  return (
+    <Table
+      loading={loading}
+      rows={data}
+      totals
+      onRowClick={(r) => nav(`/inseminations/farmer/${r.id}`)}
+      columns={[
+        { key: 'mahalla', label: 'МФЙ', group: 'чорвадор' },
+        { key: 'full_name', label: 'ФИШ', group: 'чорвадор', render: (r) => <a className="link">{r.full_name}</a> },
+        { key: 'phone', label: 'тел рақами', group: 'чорвадор' },
+        { key: 'animals', label: 'жами', group: 'чорва сони', num: true },
+        { key: 'inseminated', label: 'уруғлан-ди', group: 'чорва сони', num: true },
+        { key: 'positive', label: 'ижобий', group: 'натижаси', num: true },
+        { key: 'negative', label: 'салбий', group: 'натижаси', num: true },
+        { key: 'progress', label: 'жараёнда', num: true },
+      ]}
+    />
+  );
+}
+
+export function FarmerInseminations() {
+  const { id } = useParams();
+  const { data: f } = useApi(`/farmers/${id}`);
+  const { data, loading, reload } = useApi(`/inseminations?farmer_id=${id}`, []);
+  const [edit, setEdit] = useState(null);
+  const [result, setResult] = useState(null);
+  if (!f) return <div className="muted">Юкланмоқда…</div>;
+  return (
+    <div>
+      <PageHeader title={`${f.district_name || ''} туманидаги чорвадор ${f.full_name}нинг чорваси бўйича уруғлантириш маълумотлари`}>
+        <button className="btn btn-primary" onClick={() => setEdit({ insem_date: today() })}>
+          + Янги маълумот қўшиш
+        </button>
+      </PageHeader>
+      <Crumbs items={[{ label: 'Уруғлантириш', to: `/inseminations?region=${f.region_id || ''}&district=${f.district_id || ''}` }, { label: f.full_name }]} />
+      <Table
+        loading={loading}
+        rows={data}
+        columns={[
+          { key: 'inseminator_name', label: 'ФИШ', group: 'осеменатор' },
+          { key: 'inseminator_phone', label: 'тел рақами', group: 'осеменатор' },
+          { key: 'species', label: 'тури', group: 'чорва' },
+          { key: 'animal_breed', label: 'зоти', group: 'чорва' },
+          { key: 'tag_number', label: 'рақами', group: 'чорва' },
+          { key: 'insem_date', label: 'сана', group: 'уруғлантирилган', render: (r) => fmtDate(r.insem_date) },
+          { key: 'semen_breed', label: 'зот', group: 'уруғлантирилган' },
+          { key: 'check', label: 'аниқлаш санаси', render: (r) => fmtDate(r.check1_date || r.check_end) },
+          { key: 'result_status', label: 'натижаси', render: (r) => <StatusBadge value={r.check1_result === 'қайта уруғлантириш' ? 'қайта уруғлантириш' : r.result_status} /> },
+          { key: 'bs', label: 'бошл', group: 'туғиш даври', render: (r) => (r.result_status === 'салбий' ? '' : fmtDate(r.birth_start)) },
+          { key: 'be', label: 'якун', group: 'туғиш даври', render: (r) => (r.result_status === 'салбий' ? '' : fmtDate(r.birth_end)) },
+          { key: 'birth_date', label: 'санаси', group: 'туғилди', render: (r) => fmtDate(r.birth_date) },
+          { key: 'calves_count', label: 'сони', group: 'туғилди' },
+          {
+            key: 'act',
+            label: '',
+            render: (r) => (
+              <RowActions onEdit={() => setEdit(r)} onDelete={() => confirmDelete(`/inseminations/${r.id}`, reload)}>
+                <button className="btn btn-xs btn-primary" onClick={() => setResult(r)}>
+                  текширув
+                </button>
+              </RowActions>
+            ),
+          },
+        ]}
+      />
+      {edit && <InseminationForm farmer={f} initial={edit} onClose={(s) => (setEdit(null), s && reload())} />}
+      {result && <ResultForm initial={result} onClose={(s) => (setResult(null), s && reload())} />}
+    </div>
+  );
+}
+
+export function InseminationForm({ farmer, initial, onClose }) {
+  const animals = (useApi(`/animals?farmer_id=${farmer.id}&sex=урғочи&status=боқувда`, []).data || []);
+  const local = useApi(`/inseminators?district_id=${farmer.district_id || ''}`, []).data || [];
+  const all = useApi(`/inseminators`, []).data || [];
+  const inseminators = local.length ? [...local, ...all.filter((a) => !local.some((l) => l.id === a.id))] : all;
+  const breeds = useBreeds();
+  return (
+    <FormModal
+      title="Янги маълумот қўшиш / таҳрирлаш — уруғлантириш"
+      width={820}
+      initial={initial}
+      fields={(s) => {
+        const animal = animals.find((a) => String(a.id) === String(s.animal_id));
+        return [
+          { name: 'region', label: 'вилояти', disabled: true, placeholder: farmer.region_name },
+          { name: 'district', label: 'тумани', disabled: true, placeholder: farmer.district_name },
+          { name: 'mahalla', label: 'МФЙ', disabled: true, placeholder: farmer.mahalla || '' },
+          { name: 'farmer', label: 'Ф.И.Ш', disabled: true, placeholder: farmer.full_name },
+          {
+            name: 'animal_id',
+            label: 'чорваси',
+            type: 'select',
+            required: true,
+            options: opts(animals, (a) => `${a.species} — ${a.breed_name || ''} ${a.tag_number || ''} ${a.nickname || ''}`),
+          },
+          {
+            name: 'inseminator_id',
+            label: 'осеменатор',
+            type: 'select',
+            options: opts(inseminators, (i) => `${i.full_name} (${i.district_name || ''})`),
+          },
+          { name: 'insem_date', label: 'уруғлантирилган сана', type: 'date', required: true },
+          { name: 'semen_batch', label: 'уруғ партияси', placeholder: '01.11.2026 №55' },
+          {
+            name: 'semen_breed_id',
+            label: 'уруғ маълумоти (зоти)',
+            type: 'select',
+            options: opts(breeds.filter((b) => !animal || b.species === animal.species), (b) => b.name_cyr),
+          },
+          { name: 'price', label: 'хизмат нархи, сўм', type: 'number' },
+          { name: 'semen_info', label: 'уруғ ҳақида қўшимча', type: 'textarea' },
+          { name: 'note', label: 'изоҳ', type: 'textarea' },
+          { name: 'photo', label: 'расми', type: 'photo' },
+        ];
+      }}
+      onSave={(s) => (s.id ? api(`/inseminations/${s.id}`, { method: 'PUT', body: s }) : api('/inseminations', { method: 'POST', body: s }))}
+      onClose={onClose}
+    />
+  );
+}
+
+export function ResultForm({ initial, onClose }) {
+  const plan = (d) => (d ? `режа: ${fmtDate(d)}` : '');
+  return (
+    <FormModal
+      title={`Текширув натижалари — ${initial.tag_number || ''} ${initial.nickname || ''}`}
+      width={760}
+      initial={initial}
+      cols={3}
+      fields={(s) => [
+        { name: 'check1_date', label: 'бўғозлик 1-текшируви санаси', type: 'date', hint: `режа: ${fmtDate(initial.check_start)} – ${fmtDate(initial.check_end)}` },
+        { name: 'check1_result', label: 'натижаси', type: 'select', options: ['бўғоз', 'қайта уруғлантириш'] },
+        { name: '_s1', type: 'spacer' },
+        s.check1_result === 'бўғоз' && { name: 'uzd_date', label: 'УЗИ санаси', type: 'date', hint: plan(initial.uzd_plan) },
+        s.check1_result === 'бўғоз' && { name: 'uzd_result', label: 'натижаси', type: 'select', options: ['тасдиқ', 'рад'] },
+        s.check1_result === 'бўғоз' && { name: '_s2', type: 'spacer' },
+        s.check1_result === 'бўғоз' && { name: 'rectal_date', label: 'ректал текширув санаси', type: 'date', hint: plan(initial.rectal_plan) },
+        s.check1_result === 'бўғоз' && { name: 'rectal_result', label: 'натижаси', type: 'select', options: ['тасдиқ', 'рад'] },
+        s.check1_result === 'бўғоз' && { name: '_s3', type: 'spacer' },
+        s.check1_result === 'бўғоз' && { name: 'birth_date', label: 'туғилган санаси', type: 'date', hint: `тахм.: ${fmtDate(initial.birth_start)} – ${fmtDate(initial.birth_end)}` },
+        s.check1_result === 'бўғоз' && { name: 'birth_result', label: 'натижаси', type: 'select', options: ['ғуножин', 'буқача', 'эгизак', 'ўлик туғилди'] },
+        s.check1_result === 'бўғоз' && { name: 'calves_count', label: 'сони', type: 'number', min: 0 },
+      ]}
+      onSave={(s) => {
+        const body = { ...s };
+        if (body.check1_result !== 'бўғоз') Object.assign(body, { uzd_date: null, uzd_result: null, rectal_date: null, rectal_result: null, birth_date: null, birth_result: null, calves_count: null });
+        return api(`/inseminations/${s.id}`, { method: 'PUT', body });
+      }}
+      onClose={onClose}
+    />
+  );
+}
+

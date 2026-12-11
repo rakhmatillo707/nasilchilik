@@ -1,0 +1,96 @@
+import { Router } from 'express';
+import { pool, q, one } from './db.js';
+
+export class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/** Танланган майдонларни олади; бўш сатр → NULL */
+export function pick(body, fields) {
+  const out = {};
+  for (const f of fields) {
+    if (body[f] === undefined) continue;
+    let v = body[f];
+    if (v === '') v = null;
+    if (v !== null && typeof v === 'object') v = JSON.stringify(v);
+    out[f] = v;
+  }
+  return out;
+}
+
+export async function insertRow(db, table, data) {
+  const cols = Object.keys(data);
+  if (!cols.length) throw new HttpError(400, 'Маълумот бўш');
+  const sql = `INSERT INTO ${table} (${cols.join(',')}) VALUES (${cols.map((_, i) => '$' + (i + 1)).join(',')}) RETURNING *`;
+  return (await db.query(sql, Object.values(data))).rows[0];
+}
+
+export async function updateRow(db, table, id, data) {
+  const cols = Object.keys(data);
+  if (!cols.length) return (await db.query(`SELECT * FROM ${table} WHERE id=$1`, [id])).rows[0];
+  const sql = `UPDATE ${table} SET ${cols.map((c, i) => `${c}=$${i + 1}`).join(',')} WHERE id=$${cols.length + 1} RETURNING *`;
+  const row = (await db.query(sql, [...Object.values(data), id])).rows[0];
+  if (!row) throw new HttpError(404, 'Топилмади');
+  return row;
+}
+
+/** WHERE шартларини query параметрлардан қуради */
+export function buildWhere(query, filters = {}, search = []) {
+  const where = [];
+  const params = [];
+  for (const [key, col] of Object.entries(filters)) {
+    const v = query[key];
+    if (v === undefined || v === '') continue;
+    params.push(v);
+    where.push(`${col} = $${params.length}`);
+  }
+  if (query.search && search.length) {
+    params.push(`%${query.search}%`);
+    where.push(`(${search.map((c) => `${c}::text ILIKE $${params.length}`).join(' OR ')})`);
+  }
+  return { where: where.length ? 'WHERE ' + where.join(' AND ') : '', params };
+}
+
+/**
+ * Стандарт CRUD роутер.
+ * select — "SELECT ... FROM table t ..." (WHERE-сиз)
+ */
+export function crud(table, fields, opts = {}) {
+  const { select = `SELECT t.* FROM ${table} t`, filters = {}, search = [], order = 't.id DESC', required = [] } = opts;
+  const r = Router();
+
+  r.get('/', async (req, res) => {
+    const { where, params } = buildWhere(req.query, filters, search);
+    res.json(await q(`${select} ${where} ORDER BY ${order}`, params));
+  });
+
+  r.get('/:id', async (req, res) => {
+    const row = await one(`SELECT * FROM (${select}) x WHERE x.id = $1`, [req.params.id]);
+    if (!row) throw new HttpError(404, 'Топилмади');
+    res.json(row);
+  });
+
+  r.post('/', async (req, res) => {
+    for (const f of required) if (req.body[f] === undefined || req.body[f] === '' || req.body[f] === null) throw new HttpError(400, `Мажбурий майдон: ${f}`);
+    const data = pick(req.body, fields);
+    const row = opts.create ? await opts.create(req.body, data) : await insertRow(pool, table, data);
+    res.status(201).json(row);
+  });
+
+  r.put('/:id', async (req, res) => {
+    const data = pick(req.body, fields);
+    const row = opts.update ? await opts.update(req.params.id, req.body, data) : await updateRow(pool, table, req.params.id, data);
+    res.json(row);
+  });
+
+  r.delete('/:id', async (req, res) => {
+    const row = await one(`DELETE FROM ${table} WHERE id=$1 RETURNING id`, [req.params.id]);
+    if (!row) throw new HttpError(404, 'Топилмади');
+    res.json({ ok: true });
+  });
+
+  return r;
+}

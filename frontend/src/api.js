@@ -1,0 +1,96 @@
+import { useCallback, useEffect, useState } from 'react';
+
+/* ---------- сессия ---------- */
+const TOKEN_KEY = 'nasl_token';
+const USER_KEY = 'nasl_user';
+export const session = {
+  get token() {
+    return localStorage.getItem(TOKEN_KEY);
+  },
+  get user() {
+    try {
+      return JSON.parse(localStorage.getItem(USER_KEY));
+    } catch {
+      return null;
+    }
+  },
+  set({ token, user }) {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
+    window.dispatchEvent(new Event('session'));
+  },
+  clear() {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    window.dispatchEvent(new Event('session'));
+  },
+};
+
+export async function api(path, { method = 'GET', body } = {}) {
+  const headers = {};
+  if (body) headers['Content-Type'] = 'application/json';
+  if (session.token) headers.Authorization = 'Bearer ' + session.token;
+  let res;
+  try {
+    res = await fetch('/api' + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  } catch {
+    throw new Error('Сервер билан алоқа йўқ. Интернетни текширинг');
+  }
+  const data = await res.json().catch(() => null);
+  if (res.status === 401 && !path.startsWith('/auth/login')) session.clear();
+  if (!res.ok) throw new Error(data?.error || `Хато: ${res.status}`);
+  return data;
+}
+
+export const qs = (obj) => {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(obj)) if (v !== undefined && v !== null && v !== '') p.set(k, v);
+  const s = p.toString();
+  return s ? '?' + s : '';
+};
+
+/** GET сўровни юклайди; path=null бўлса юкламайди */
+export function useApi(path, initial = null) {
+  const [data, setData] = useState(initial);
+  const [loading, setLoading] = useState(!!path);
+  const [error, setError] = useState(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!path) return;
+    let alive = true;
+    setLoading(true);
+    api(path)
+      .then((d) => alive && (setData(d), setError(null)))
+      .catch((e) => alive && setError(e.message))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [path, tick]);
+  const reload = useCallback(() => setTick((t) => t + 1), []);
+  return { data, loading, error, reload };
+}
+
+/* ---------- форматлаш ---------- */
+export const fmtDate = (d) => {
+  if (!d) return '';
+  const s = String(d).slice(0, 10);
+  const [y, m, day] = s.split('-');
+  return day ? `${day}.${m}.${y}` : s;
+};
+export const fmtNum = (n, digits = 0) =>
+  n === null || n === undefined || n === '' ? '' : Number(n).toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+export const fmtMln = (n) => fmtNum(n, 2);
+export const today = () => new Date().toISOString().slice(0, 10);
+export const addDays = (d, n) => {
+  if (!d) return '';
+  const x = new Date(d + 'T00:00:00Z');
+  x.setUTCDate(x.getUTCDate() + Number(n));
+  return x.toISOString().slice(0, 10);
+};
+export const CUR_YEAR = new Date().getFullYear();
+
+export const SPECIES = ['қорамол', 'қўй', 'эчки', 'от'];
+export const ANIMAL_STATUS = ['боқувда', 'сотилган', 'сўйилган'];
+export const SEX = ['урғочи', 'буқа', 'эркак'];
+export const EDUCATION = ['олий', 'ўрта махсус', 'ўрта'];

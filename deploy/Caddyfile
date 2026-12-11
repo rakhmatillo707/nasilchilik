@@ -1,0 +1,16 @@
+# Домен .env даги DOMAIN дан олинади.
+# HTTPS сертификат (Let's Encrypt) автоматик олинади ва янгиланади.
+{$DOMAIN}, www.{$DOMAIN} {
+	@www host www.{$DOMAIN}
+	redir @www https://{$DOMAIN}{uri} permanent
+
+	encode zstd gzip
+	request_body {
+		max_size 20MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	reverse_proxy app:4000
+}

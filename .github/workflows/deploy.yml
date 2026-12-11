@@ -1,0 +1,46 @@
+name: CI / Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Frontend build
+        working-directory: frontend
+        run: npm ci && npm run build
+      - name: Backend syntax check
+        working-directory: backend
+        run: npm ci --omit=dev && for f in src/*.js; do node --check "$f"; done
+      - name: Docker image build
+        run: docker build -t nasilchilik-app .
+
+  # main'га push қилинганда серверни автоматик янгилайди.
+  # GitHub → Settings → Secrets and variables → Actions да қуйидагиларни қўшинг:
+  #   SSH_HOST (сервер IP), SSH_USER (масалан root), SSH_KEY (private key), APP_DIR (масалан /opt/nasilchilik)
+  deploy:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+    steps:
+      - name: Skip (secrets not set)
+        if: env.SSH_HOST == ''
+        run: echo "SSH_HOST берилмаган — автоматик deploy ўтказиб юборилди"
+      - name: Deploy via SSH
+        if: env.SSH_HOST != ''
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: cd ${{ secrets.APP_DIR || '/opt/nasilchilik' }} && bash deploy/update.sh

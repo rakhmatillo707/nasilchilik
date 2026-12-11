@@ -1,0 +1,247 @@
+import { Router } from 'express';
+import { q } from './db.js';
+import { INSEM_SELECT } from './routes.js';
+
+const r = Router();
+
+const yearOf = (req) => Number(req.query.year) || new Date().getFullYear();
+
+/**
+ * Республика (вилоятлар бўйича) ёки вилоят (туманлар бўйича) жамловчи сўров.
+ * base(ph) — ҳар бир қаторида region_id, district_id бўлган SQL
+ * aggs — "SUM(b.x) AS x" кўринишидаги ифодалар
+ */
+async function aggregate(req, base, aggs) {
+  const params = [];
+  const ph = (v) => {
+    params.push(v);
+    return '$' + params.length;
+  };
+  const baseSql = base(ph);
+  let groupSql, key;
+  if (req.query.region_id) {
+    groupSql = `SELECT id, name, name AS sort FROM districts WHERE region_id = ${ph(req.query.region_id)}`;
+    key = 'district_id';
+  } else {
+    groupSql = `SELECT id, name, lpad(id::text, 4, '0') AS sort FROM regions`;
+    key = 'region_id';
+  }
+  return q(
+    `WITH g AS (${groupSql}), b AS (${baseSql})
+     SELECT g.id, g.name, ${aggs.join(', ')}
+     FROM g LEFT JOIN b ON b.${key} = g.id
+     GROUP BY g.id, g.name, g.sort ORDER BY g.sort`,
+    params
+  );
+}
+
+/* ---------- 1. Осеменатор ---------- */
+r.get('/inseminators', async (req, res) => {
+  const rows = await aggregate(
+    req,
+    (ph) => {
+      const y = ph(yearOf(req));
+      return `SELECT ins.id, ins.region_id, ins.district_id,
+        count(i.id) AS svc,
+        count(i.id) FILTER (WHERE a.species='қорамол') AS svc_cattle,
+        count(i.id) FILTER (WHERE a.species='қўй') AS svc_sheep,
+        count(i.id) FILTER (WHERE a.species NOT IN ('қорамол','қўй')) AS svc_other
+       FROM inseminators ins
+       LEFT JOIN inseminations i ON i.inseminator_id=ins.id AND extract(year from i.insem_date)=${y}
+       LEFT JOIN animals a ON a.id=i.animal_id
+       GROUP BY ins.id`;
+    },
+    [
+      'count(b.id)::int AS count',
+      'coalesce(sum(b.svc),0)::int AS service_count',
+      'coalesce(sum(b.svc_cattle),0)::int AS svc_cattle',
+      'coalesce(sum(b.svc_sheep),0)::int AS svc_sheep',
+      'coalesce(sum(b.svc_other),0)::int AS svc_other',
+    ]
+  );
+  res.json(rows);
+});
+
+/* ---------- 2. Чорвадорлар ---------- */
+r.get('/farmers', async (req, res) => {
+  res.json(
+    await aggregate(
+      req,
+      () => `SELECT f.id, f.region_id, f.district_id,
+        count(a.id) FILTER (WHERE a.species='қорамол') AS cattle,
+        count(a.id) FILTER (WHERE a.species='қўй') AS sheep,
+        count(a.id) AS animals
+       FROM farmers f LEFT JOIN animals a ON a.farmer_id=f.id AND a.status='боқувда'
+       GROUP BY f.id`,
+      [
+        'count(b.id)::int AS count',
+        'coalesce(sum(b.cattle),0)::int AS cattle',
+        'coalesce(sum(b.sheep),0)::int AS sheep',
+        'coalesce(sum(b.animals),0)::int AS animals',
+      ]
+    )
+  );
+});
+
+/* ---------- 3. Уруғлантириш ---------- */
+const insemBase = (req) => (ph) => {
+  const y = ph(yearOf(req));
+  return `SELECT x.* FROM (${INSEM_SELECT}) x WHERE extract(year from x.insem_date)=${y}`;
+};
+
+r.get('/inseminations', async (req, res) => {
+  res.json(
+    await aggregate(req, insemBase(req), [
+      'count(b.id)::int AS total',
+      'coalesce(sum(b.price),0)/1e6 AS total_sum',
+      `count(b.id) FILTER (WHERE b.result_status='жараёнда')::int AS progress`,
+      `coalesce(sum(b.price) FILTER (WHERE b.result_status='жараёнда'),0)/1e6 AS progress_sum`,
+      `count(b.id) FILTER (WHERE b.result_status IN ('ижобий','туғилди'))::int AS positive`,
+      `coalesce(sum(b.price) FILTER (WHERE b.result_status IN ('ижобий','туғилди')),0)/1e6 AS positive_sum`,
+      `count(b.id) FILTER (WHERE b.result_status='салбий')::int AS negative`,
+      `coalesce(sum(b.price) FILTER (WHERE b.result_status='салбий'),0)/1e6 AS negative_sum`,
+    ])
+  );
+});
+
+// туман бўйича чорвадорлар кесимида
+r.get('/inseminations/farmers', async (req, res) => {
+  const y = yearOf(req);
+  res.json(
+    await q(
+      `SELECT f.id, f.mahalla, f.full_name, f.phone,
+        (SELECT count(*)::int FROM animals a WHERE a.farmer_id=f.id AND a.status='боқувда') AS animals,
+        count(DISTINCT x.animal_id)::int AS inseminated,
+        count(x.id) FILTER (WHERE x.result_status IN ('ижобий','туғилди'))::int AS positive,
+        count(x.id) FILTER (WHERE x.result_status='салбий')::int AS negative,
+        count(x.id) FILTER (WHERE x.result_status='жараёнда')::int AS progress
+       FROM farmers f
+       LEFT JOIN (${INSEM_SELECT}) x ON x.farmer_id=f.id AND extract(year from x.insem_date)=$2
+       WHERE f.district_id=$1
+       GROUP BY f.id ORDER BY f.mahalla NULLS LAST, f.full_name`,
+      [req.query.district_id, y]
+    )
+  );
+});
+
+/* ---------- 4. Уруғ ҳисоби ---------- */
+const semenBase = (req) => (ph) => {
+  const y = ph(yearOf(req));
+  return `SELECT ins.id, ins.region_id, ins.district_id, ins.full_name, ins.phone,
+      coalesce(sum(CASE WHEN extract(year from t.tx_date) < ${y} THEN CASE WHEN t.tx_type='кирим' THEN t.qty ELSE -t.qty END END),0) AS start_qty,
+      coalesce(sum(t.qty) FILTER (WHERE extract(year from t.tx_date)=${y} AND t.tx_type='кирим'),0) AS bought,
+      coalesce(sum(t.qty) FILTER (WHERE extract(year from t.tx_date)=${y} AND t.tx_type='чиқим'),0) AS used
+    FROM inseminators ins LEFT JOIN semen_transactions t ON t.inseminator_id=ins.id
+    GROUP BY ins.id`;
+};
+
+r.get('/semen', async (req, res) => {
+  res.json(
+    await aggregate(req, semenBase(req), [
+      'count(b.id) FILTER (WHERE b.start_qty>0)::int AS start_staff',
+      'coalesce(sum(b.start_qty),0)::int AS start_qty',
+      'count(b.id) FILTER (WHERE b.bought>0)::int AS bought_staff',
+      'coalesce(sum(b.bought),0)::int AS bought',
+      'count(b.id) FILTER (WHERE b.used>0)::int AS used_staff',
+      'coalesce(sum(b.used),0)::int AS used',
+      'count(b.id) FILTER (WHERE b.start_qty+b.bought-b.used>0)::int AS end_staff',
+      'coalesce(sum(b.start_qty+b.bought-b.used),0)::int AS end_qty',
+    ])
+  );
+});
+
+r.get('/semen/inseminators', async (req, res) => {
+  const params = [];
+  const base = semenBase(req)((v) => (params.push(v), '$' + params.length));
+  params.push(req.query.district_id);
+  res.json(
+    await q(
+      `SELECT b.*, (b.start_qty + b.bought - b.used)::int AS balance, d.name AS district_name
+       FROM (${base}) b LEFT JOIN districts d ON d.id=b.district_id
+       WHERE b.district_id = $${params.length} ORDER BY b.full_name`,
+      params
+    )
+  );
+});
+
+/* ---------- 5. Жорий ҳолат ---------- */
+const STATUS_ANIMALS = `
+  SELECT a.id, a.farmer_id, a.species, a.nickname, a.sex, a.tag_number, a.birth_year, a.last_calving_date,
+    b.name_cyr AS breed_name, f.region_id, f.district_id,
+    li.id AS insem_id, li.insem_date, li.check1_date, li.check1_result, li.uzd_date, li.uzd_result,
+    li.rectal_date, li.rectal_result, li.birth_date, li.birth_result,
+    li.insem_date + p.check1_min AS check_start, li.insem_date + p.check1_max AS check_end,
+    li.insem_date + p.uzd_days AS uzd_plan, li.insem_date + p.rectal_days AS rectal_plan,
+    li.insem_date + p.birth_min AS birth_start, li.insem_date + p.birth_max AS birth_end,
+    CASE
+      WHEN li.id IS NOT NULL AND li.birth_date IS NULL
+           AND (li.check1_result='қайта уруғлантириш' OR li.uzd_result='рад' OR li.rectal_result='рад')
+        THEN coalesce(li.check1_date, li.insem_date + p.check1_max)
+      ELSE a.last_calving_date + coalesce(p.first_insem_min, 40)
+    END AS next_insem_date,
+    CASE
+      WHEN a.sex <> 'урғочи' THEN 'male'
+      WHEN li.id IS NOT NULL AND li.birth_date IS NULL
+           AND coalesce(li.check1_result,'') <> 'қайта уруғлантириш'
+           AND coalesce(li.uzd_result,'') <> 'рад' AND coalesce(li.rectal_result,'') <> 'рад' THEN 'inseminated'
+      WHEN li.id IS NOT NULL AND li.birth_date IS NULL
+           AND current_date > coalesce(li.check1_date, li.insem_date + p.check1_max) + 21 THEN 'overdue'
+      WHEN li.id IS NOT NULL AND li.birth_date IS NULL THEN 'before'
+      WHEN a.last_calving_date IS NOT NULL AND current_date > a.last_calving_date + coalesce(p.first_insem_max, 60) THEN 'overdue'
+      ELSE 'before'
+    END AS st
+  FROM animals a
+  JOIN farmers f ON f.id=a.farmer_id
+  LEFT JOIN breeds b ON b.id=a.breed_id
+  LEFT JOIN bio_periods p ON p.species=a.species
+  LEFT JOIN LATERAL (SELECT * FROM inseminations i WHERE i.animal_id=a.id ORDER BY i.insem_date DESC, i.id DESC LIMIT 1) li ON true
+  WHERE a.status='боқувда'`;
+
+const sexCond = (req) => (req.query.sex === 'male' ? `a.sex <> 'урғочи'` : `a.sex = 'урғочи'`);
+
+r.get('/status', async (req, res) => {
+  res.json(
+    await aggregate(req, () => `${STATUS_ANIMALS} AND ${sexCond(req)}`, [
+      'count(DISTINCT b.farmer_id)::int AS farmers',
+      'count(b.id)::int AS animals',
+      `count(b.id) FILTER (WHERE b.st='before')::int AS before`,
+      `count(b.id) FILTER (WHERE b.st='inseminated')::int AS inseminated`,
+      `count(b.id) FILTER (WHERE b.st='overdue')::int AS overdue`,
+    ])
+  );
+});
+
+r.get('/status/farmers', async (req, res) => {
+  res.json(
+    await q(
+      `SELECT f.id, f.mahalla, f.full_name, f.phone,
+        count(s.id)::int AS animals,
+        count(s.id) FILTER (WHERE s.st='before')::int AS before,
+        count(s.id) FILTER (WHERE s.st='inseminated')::int AS inseminated,
+        count(s.id) FILTER (WHERE s.st='overdue')::int AS overdue
+       FROM farmers f
+       LEFT JOIN (${STATUS_ANIMALS} AND ${sexCond(req)}) s ON s.farmer_id=f.id
+       WHERE f.district_id=$1
+       GROUP BY f.id ORDER BY f.mahalla NULLS LAST, f.full_name`,
+      [req.query.district_id]
+    )
+  );
+});
+
+r.get('/status/animals', async (req, res) => {
+  res.json(await q(`SELECT * FROM (${STATUS_ANIMALS} AND ${sexCond(req)}) s WHERE s.farmer_id=$1 ORDER BY s.id`, [req.query.farmer_id]));
+});
+
+/* ---------- 7. Биллинг ---------- */
+r.get('/billing', async (req, res) => {
+  res.json(
+    await aggregate(
+      req,
+      (ph) => `SELECT p.id, p.farmer_id, p.amount, f.region_id, f.district_id
+        FROM payments p JOIN farmers f ON f.id=p.farmer_id WHERE extract(year from p.pay_date)=${ph(yearOf(req))}`,
+      ['count(DISTINCT b.farmer_id)::int AS users', 'coalesce(sum(b.amount),0)/1e6 AS amount']
+    )
+  );
+});
+
+export default r;
