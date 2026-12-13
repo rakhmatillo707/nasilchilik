@@ -1,6 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { api, useApi, qs, CUR_YEAR, fmtNum } from '../api.js';
+import { DateInput, YearInput, YearSelect } from './date.jsx';
+import { Select, Combo } from './select.jsx';
+import { PhotoInput, Trash } from './photo.jsx';
+import { ask } from './dialog.jsx';
+export { DateInput, YearSelect, Select, Trash, ask };
 
 /* ---------- маълумот ҳуклари ---------- */
 export const useRegions = () => useApi('/regions', []).data || [];
@@ -11,8 +16,62 @@ export const useDistricts = (regionId) => {
 export const useBreeds = (species) => useApi(`/breeds${qs({ species })}`, []).data || [];
 export const opts = (rows, label = 'name', value = 'id') => rows.map((r) => ({ value: r[value], label: typeof label === 'function' ? label(r) : r[label] }));
 
+/* ---------- Эффектлар ---------- */
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wait = (ms) => new Promise((r) => setTimeout(r, calm() ? 0 : ms));
+
+const saved = { at: 0, id: null, created: false }; // охирги сақланган ёзув
+let lastClick = null; // ўчириш тугмаси қайси қатор/карточкада босилганини билиш учун
+document.addEventListener('click', (e) => (lastClick = e.target), true);
+
+/**
+ * Сақлашдан кейин янгиланган рўйхатда қайси қатор янги/ўзгарганини топади.
+ * Қайтаради: { [id]: 'row-new' | 'row-upd' }
+ * fresh — рўйхат энди очилган бўлса ҳам янги ёзувни белгилаш (масалан, қўшилгандан сўнг очилган саҳифа)
+ */
+export function useRowFx(rows, ready, fresh = false) {
+  const prev = useRef(null);
+  const [fx, setFx] = useState({});
+  useLayoutEffect(() => {
+    if (!ready || !rows) return;
+    const old = prev.current;
+    prev.current = rows;
+    if (Date.now() - saved.at > 4000 || (!old && !fresh)) return;
+    const before = new Map((old || []).map((r) => [r.id, r]));
+    const added = rows.filter((r) => r.id != null && !before.has(r.id) && (old || r.id === saved.id));
+    const next = {};
+    const mine = added.filter((r) => r.id === saved.id); // фильтр ўзгарганда чиққан бошқа ёзувлар «янги» эмас
+    if (saved.created) for (const r of mine.length ? mine : added) next[r.id] = 'row-new';
+    if (!Object.keys(next).length && old) {
+      const changed = rows.filter((r) => before.has(r.id) && JSON.stringify(before.get(r.id)) !== JSON.stringify(r));
+      const own = changed.filter((r) => r.id === saved.id);
+      for (const r of own.length ? own : changed) next[r.id] = 'row-upd';
+    }
+    if (!Object.keys(next).length) return;
+    saved.at = 0;
+    setFx(next);
+  }, [rows, ready]); // eslint-disable-line
+  useEffect(() => {
+    if (!Object.keys(fx).length) return;
+    // янги ёзув экрандан ташқарида бўлса — унга олиб борамиз
+    const el = document.querySelector('.row-new, .row-upd');
+    const box = el?.getBoundingClientRect();
+    if (box && (box.top < 60 || box.bottom > window.innerHeight - 20)) el.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
+    const t = setTimeout(() => setFx({}), 2600);
+    return () => clearTimeout(t);
+  }, [fx]);
+  return fx;
+}
+
+/** Чорвадор/осеменатор маълумот карточкаси: қўшилганда ва таҳрирланганда ажралиб кўринади */
+export function InfoCard({ data, children }) {
+  const rows = useMemo(() => [data], [data]);
+  const fx = useRowFx(rows, true, true);
+  return <div className={'info-card ' + (fx[data.id] || '')}>{children}</div>;
+}
+
 /* ---------- Modal ---------- */
-export function Modal({ title, onClose, children, width = 720 }) {
+export function Modal({ title, onClose, children, width = 720, closing = false }) {
   useEffect(() => {
     const h = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', h);
@@ -24,7 +83,7 @@ export function Modal({ title, onClose, children, width = 720 }) {
   }, [onClose]);
   // Ташқарига тегилганда ёпилмайди — киритилган маълумот йўқолмаслиги учун
   return (
-    <div className="modal-back">
+    <div className={'modal-back' + (closing ? ' closing' : '')}>
       <div className="modal" style={{ maxWidth: width }} role="dialog" aria-modal="true">
         <div className="modal-head">
           <h3>{title}</h3>
@@ -36,78 +95,47 @@ export function Modal({ title, onClose, children, width = 720 }) {
   );
 }
 
-/* ---------- Расм ---------- */
-export function PhotoInput({ value, onChange }) {
-  const onFile = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const img = new Image();
-    const reader = new FileReader();
-    reader.onload = () => {
-      img.onload = () => {
-        const max = 900;
-        const k = Math.min(1, max / Math.max(img.width, img.height));
-        const c = document.createElement('canvas');
-        c.width = Math.round(img.width * k);
-        c.height = Math.round(img.height * k);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        onChange(c.toDataURL('image/jpeg', 0.82));
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  };
-  return (
-    <div className="photo-input">
-      {value ? <img src={value} alt="" /> : <div className="photo-empty">расм йўқ</div>}
-      <div className="photo-actions">
-        <label className="btn btn-sm">
-          Танлаш
-          <input type="file" accept="image/*" hidden onChange={onFile} />
-        </label>
-        {value && (
-          <button type="button" className="btn btn-sm btn-ghost" onClick={() => onChange(null)}>
-            Ўчириш
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
+/* ---------- Юкланиш ва бўш ҳолат ---------- */
+export const PageLoading = () => (
+  <div className="page-skel" aria-label="Юкланмоқда">
+    <span style={{ width: '46%', height: 22 }} />
+    <span style={{ width: '24%' }} />
+    <span style={{ height: 96 }} />
+    <span style={{ height: 180 }} />
+  </div>
+);
+export const Empty = ({ children }) => (
+  <div className="empty">
+    <svg viewBox="0 0 48 48" width="46" height="46" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M8 27l6-15h20l6 15v10a2 2 0 01-2 2H10a2 2 0 01-2-2z" />
+      <path d="M8 27h10l2.5 4.5h7L30 27h10" />
+    </svg>
+    <span>{children}</span>
+  </div>
+);
 
 /* ---------- Форма майдони ---------- */
-function OptionsSelect({ options, value, onChange, ...rest }) {
-  return (
-    <select {...rest} value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
-      <option value="">— танланг —</option>
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
-  );
-}
 export function RegionSelect(p) {
-  return <OptionsSelect {...p} options={opts(useRegions())} />;
+  return <Select {...p} options={opts(useRegions())} />;
 }
 export function DistrictSelect({ regionId, ...p }) {
-  return <OptionsSelect {...p} options={opts(useDistricts(regionId))} />;
+  return <Select {...p} options={opts(useDistricts(regionId))} emptyText={regionId ? 'Рўйхат бўш' : 'Аввал вилоятни танланг'} />;
 }
 export function BreedSelect({ species, ...p }) {
-  return <OptionsSelect {...p} options={opts(useBreeds(species), 'name_cyr')} />;
+  return <Select {...p} options={opts(useBreeds(species), 'name_cyr')} />;
 }
 
 export function Field({ f, value, onChange, all = {} }) {
   if (f.type === 'spacer') return <div className="field" />;
   const set = (v) => onChange(f.name, v);
   const common = { id: f.name, name: f.name, required: f.required, disabled: f.disabled, placeholder: f.placeholder, pattern: f.pattern, inputMode: f.inputMode };
+  const pickProps = { id: f.name, name: f.name, required: f.required, disabled: f.disabled, placeholder: f.placeholder, title: f.label };
   let input;
   switch (f.type) {
     case 'region':
       input = (
         <RegionSelect
-          {...common}
+          {...pickProps}
           value={value}
           onChange={(v) => {
             set(v);
@@ -117,48 +145,31 @@ export function Field({ f, value, onChange, all = {} }) {
       );
       break;
     case 'district':
-      input = <DistrictSelect {...common} regionId={all[f.regionKey || 'region_id']} value={value} onChange={set} />;
+      input = <DistrictSelect {...pickProps} regionId={all[f.regionKey || 'region_id']} value={value} onChange={set} />;
       break;
     case 'breed':
-      input = <BreedSelect {...common} species={all[f.speciesKey || 'species']} value={value} onChange={set} />;
+      input = <BreedSelect {...pickProps} species={all[f.speciesKey || 'species']} value={value} onChange={set} />;
       break;
-    case 'select': {
-      const options = (f.options || []).map((o) => (typeof o === 'object' ? o : { value: o, label: o }));
-      input = (
-        <select {...common} value={value ?? ''} onChange={(e) => set(e.target.value)}>
-          <option value="">— танланг —</option>
-          {options.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      );
+    case 'select':
+      input = <Select {...pickProps} options={f.options} value={value} onChange={set} />;
       break;
-    }
     case 'textarea':
       input = <textarea {...common} rows={f.rows || 3} value={value ?? ''} onChange={(e) => set(e.target.value)} />;
       break;
     case 'photo':
-      input = <PhotoInput value={value} onChange={set} />;
+      input = <PhotoInput id={f.name} value={value} onChange={set} onError={(m) => toast(m, 'err')} />;
       break;
     case 'number':
       input = <input {...common} type="number" step={f.step || 'any'} min={f.min} value={value ?? ''} onChange={(e) => set(e.target.value)} />;
       break;
     case 'date':
-      input = <input {...common} type="date" value={value ? String(value).slice(0, 10) : ''} onChange={(e) => set(e.target.value)} />;
+      input = <DateInput {...common} pattern={undefined} value={value} onChange={set} />;
+      break;
+    case 'year':
+      input = <YearInput id={f.name} name={f.name} required={f.required} disabled={f.disabled} value={value} onChange={set} />;
       break;
     case 'datalist':
-      input = (
-        <>
-          <input {...common} list={f.name + '-list'} value={value ?? ''} onChange={(e) => set(e.target.value)} />
-          <datalist id={f.name + '-list'}>
-            {(f.options || []).map((o) => (
-              <option key={o} value={o} />
-            ))}
-          </datalist>
-        </>
-      );
+      input = <Combo {...common} value={value} onChange={set} options={f.options} />;
       break;
     default:
       input = (
@@ -196,7 +207,15 @@ export function FormModal({ title, fields, initial = {}, onSave, onClose, childr
   const [state, setState] = useState(initial);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [done, setDone] = useState(false); // сақланди — тугмада ✔
+  const [closing, setClosing] = useState(false); // ойна ёпилиш анимацияси
   const [error, setError] = useState(null);
+  const [tried, setTried] = useState(false); // хато майдонлар қизил кўринади
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => void (alive.current = false);
+  }, []);
   const errRef = useRef(null);
   const set = (name, v) => (setDirty(true), setState((s) => ({ ...s, [name]: v })));
   const setMany = (obj) => (setDirty(true), setState((s) => ({ ...s, ...obj })));
@@ -206,9 +225,16 @@ export function FormModal({ title, fields, initial = {}, onSave, onClose, childr
     if (error) errRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [error]);
 
-  const close = () => {
-    if (dirty && !saving && !window.confirm('Киритилган маълумотлар сақланмайди. Чиқасизми?')) return;
-    onClose(false);
+  const leave = async (...args) => {
+    setClosing(true);
+    await wait(170);
+    if (alive.current) onClose(...args);
+  };
+
+  const close = async () => {
+    if (closing || saving) return;
+    if (dirty && !(await ask({ tone: 'warn', title: 'Сақламай чиқасизми?', text: 'Киритилган маълумотлар сақланмайди.', ok: 'Чиқиш', cancel: 'Давом этиш' }))) return;
+    if (alive.current) leave(false);
   };
 
   const submit = async (e) => {
@@ -218,8 +244,12 @@ export function FormModal({ title, fields, initial = {}, onSave, onClose, childr
     setError(null);
     try {
       const res = await onSave(state);
-      toast('Сақланди ✔');
-      onClose(true, res);
+      Object.assign(saved, { at: Date.now(), id: res?.id ?? state.id ?? null, created: !state.id });
+      toast(state.id ? 'Сақланди' : 'Қўшилди');
+      setDone(true);
+      await wait(380);
+      saved.at = Date.now();
+      await leave(true, res);
     } catch (err) {
       setError(err.message);
       setSaving(false);
@@ -229,27 +259,45 @@ export function FormModal({ title, fields, initial = {}, onSave, onClose, childr
   // Браузер «мажбурий майдон» хатосини кўрсатганда — ўша майдонга скролл
   const lastInvalid = useRef(0);
   const onInvalid = (e) => {
-    // фақат биринчи хато майдонни кўрсатамиз
+    e.preventDefault(); // браузернинг ўз хабари ўрнига майдон остида ёзамиз
+    const field = e.target.closest('.field, td');
+    if (field) field.dataset.err = e.target.validity.valueMissing ? 'Тўлдирилиши шарт' : 'Нотўғри киритилган';
+    setTried(true);
+    setError(null);
+    // фақат биринчи хато майдонга олиб борамиз
     if (Date.now() - lastInvalid.current < 300) return;
     lastInvalid.current = Date.now();
-    const label = e.target.closest('.field')?.querySelector('label')?.textContent?.replace('*', '') || '';
-    const v = e.target.validity;
-    setError(v.valueMissing ? `«${label}» майдонини тўлдиринг` : `«${label}» нотўғри киритилган`);
+    field?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'center' });
+    e.target.focus({ preventScroll: true });
   };
+  // тўғриланган майдондан хато ёзувини олиб ташлаймиз
+  const formRef = useRef(null);
+  useEffect(() => {
+    formRef.current?.querySelectorAll('[data-err]').forEach((el) => el.querySelector(':invalid') || delete el.dataset.err);
+  });
 
   return (
-    <Modal title={title} onClose={close} width={width}>
-      <form onSubmit={submit} onInvalidCapture={onInvalid} noValidate={false}>
+    <Modal title={title} onClose={close} width={width} closing={closing}>
+      <form ref={formRef} className={tried ? 'tried' : ''} onSubmit={submit} onInvalidCapture={onInvalid} noValidate={false}>
         {error && (
-          <div className="alert" ref={errRef}>
+          <div className="alert" ref={errRef} key={error}>
             {error}
           </div>
         )}
         <FormGrid fields={list} value={state} onChange={set} cols={cols} />
         {children && children(state, set, setMany)}
         <div className="form-actions">
-          <button className="btn btn-primary" disabled={saving}>
-            {saving ? 'Сақланмоқда…' : 'Сақлаш'}
+          <button className={'btn btn-primary btn-save' + (done ? ' done' : '')} disabled={saving}>
+            {saving && !done && <span className="spin" />}
+            {done ? (
+              <>
+                <Check /> {state.id ? 'Сақланди' : 'Қўшилди'}
+              </>
+            ) : saving ? (
+              'Сақланмоқда…'
+            ) : (
+              'Сақлаш'
+            )}
           </button>
           <button type="button" className="btn" onClick={close}>
             Чиқиш
@@ -259,6 +307,12 @@ export function FormModal({ title, fields, initial = {}, onSave, onClose, childr
     </Modal>
   );
 }
+
+const Check = () => (
+  <svg className="check" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+    <path d="M4 10.5l4 4 8-9" pathLength="1" />
+  </svg>
+);
 
 /* ---------- Хабарнома (toast) ---------- */
 export function toast(text, tone = 'ok') {
@@ -279,6 +333,7 @@ export function Toaster() {
     <div className="toaster">
       {items.map((t) => (
         <div key={t.id} className={'toast ' + t.tone}>
+          {t.tone === 'ok' && <Check />}
           {t.text}
         </div>
       ))}
@@ -287,8 +342,24 @@ export function Toaster() {
 }
 
 /* ---------- Жадвал ---------- */
-export function Table({ columns, rows, onRowClick, totals, empty = 'Маълумот йўқ', loading, numbered = true, skeleton = 0, activeId }) {
-  const cols = numbered ? [{ key: '__n', label: '№', render: (_r, i) => i + 1, align: 'center', width: 40 }, ...columns] : columns;
+// Телефонда ҳар бир қатор карточка бўлади: сарлавҳаси — шу устунлардан биринчи тўлдирилгани
+const TITLE_KEYS = ['full_name', 'farmer_name', 'inseminator_name', 'nickname', 'tag_number', 'name_cyr'];
+const titleCol = (cols, r) => {
+  const key = TITLE_KEYS.find((k) => r[k] && cols.some((c) => c.key === k));
+  return cols.find((c) => (key ? c.key === key : c.key !== '__n'))?.key;
+};
+const cardLabel = (c) => (c.group ? `${c.group}: ${c.label}` : c.label || '').replace(/([а-яўқғҳ])-([а-яўқғҳ])/g, '$1$2');
+
+/** onOpen — ёзув ичига фақат номи босилганда кирилади (қаторнинг бошқа жойи босилмайди).
+    stack={false} — телефонда ҳам жадвал бўлиб қолади (ҳудудлар жамланмаси) */
+export function Table({ columns, rows, onOpen, totals, empty = 'Маълумот йўқ', loading, numbered = true, skeleton = 0, activeId, stack = true }) {
+  // қайта юкланаётганда эски қаторлар жойида туради — жадвал «милтилламайди»
+  const refreshing = loading && rows?.length > 0;
+  if (refreshing) loading = false;
+  const fx = useRowFx(rows, !loading && !refreshing);
+  const cols = numbered ? [{ key: '__n', label: '№', render: (_r, i) => i + 1, align: 'center', width: 40 }, ...columns] : [...columns];
+  const actAt = cols.findIndex((c) => c.key === 'act');
+  if (actAt >= 0) cols[actAt] = { ...cols[actAt], label: 'амаллар', width: 1 }; // устун тугмалар энича
   const hasGroups = cols.some((c) => c.group);
   const headRow1 = [];
   const headRow2 = [];
@@ -308,7 +379,7 @@ export function Table({ columns, rows, onRowClick, totals, empty = 'Маълум
   }
   const cell = (c, r, i) => (c.render ? c.render(r, i) : r[c.key]);
   return (
-    <div className="table-wrap">
+    <div className={'table-wrap' + (refreshing ? ' refreshing' : '') + (stack ? ' stack' : ' pinned')}>
       <table className="table">
         <thead>
           {hasGroups ? (
@@ -326,7 +397,7 @@ export function Table({ columns, rows, onRowClick, totals, empty = 'Маълум
         </thead>
         <tbody>
           {loading &&
-            Array.from({ length: skeleton }, (_, i) => (
+            Array.from({ length: skeleton || 4 }, (_, i) => (
               <tr key={'s' + i} className="skeleton">
                 {cols.map((c) => (
                   <td key={c.key}>
@@ -335,32 +406,49 @@ export function Table({ columns, rows, onRowClick, totals, empty = 'Маълум
                 ))}
               </tr>
             ))}
-          {loading && !skeleton && (
-            <tr>
-              <td colSpan={cols.length} className="muted center">Юкланмоқда…</td>
-            </tr>
-          )}
           {!loading && !rows?.length && (
-            <tr>
-              <td colSpan={cols.length} className="muted center">{empty}</td>
+            <tr className="msg">
+              <td colSpan={cols.length} className="muted center">
+                <Empty>{empty}</Empty>
+              </td>
             </tr>
           )}
           {!loading &&
-            rows?.map((r, i) => (
-              <tr key={r.id ?? i} style={{ '--i': Math.min(i, 20) }} className={(onRowClick ? 'clickable' : '') + (activeId && activeId === r.id ? ' picked' : '')} onClick={onRowClick ? () => onRowClick(r) : undefined}>
-                {cols.map((c) => (
-                  <td key={c.key} className={c.align ? 'al-' + c.align : c.num ? 'al-right' : ''}>
-                    {cell(c, r, i)}
-                  </td>
-                ))}
+            rows?.map((r, i) => {
+              const main = titleCol(cols, r);
+              return (
+              <tr key={r.id ?? i} style={{ '--i': Math.min(i, 20) }} className={(activeId && activeId === r.id ? ' picked' : '') + (fx[r.id] ? ' ' + fx[r.id] : '')}>
+                {cols.map((c) => {
+                  const v = cell(c, r, i);
+                  const opens = onOpen && c.key === main;
+                  const cls = [
+                    c.align ? 'al-' + c.align : c.num ? 'al-right' : '',
+                    c.key === '__n' ? 'c-n' : c.key === 'act' ? 'c-act' : c.key === main ? 'c-main' : '',
+                    c.num && !Number(r[c.key]) ? 'zero' : '',
+                    opens ? '' : v == null || v === '' || v === '-' || v === '—' ? 'blank' : '',
+                  ];
+                  return (
+                    <td key={c.key} data-label={cardLabel(c)} className={cls.filter(Boolean).join(' ')}>
+                      {opens ? (
+                        <button type="button" className="link row-link" onClick={() => onOpen(r)}>
+                          {v || '—'}
+                          <span className="chev" aria-hidden="true">›</span>
+                        </button>
+                      ) : (
+                        v
+                      )}
+                    </td>
+                  );
+                })}
               </tr>
-            ))}
+              );
+            })}
         </tbody>
         {totals && !loading && rows?.length > 0 && (
           <tfoot>
             <tr>
               {cols.map((c, idx) => (
-                <td key={c.key} className={c.num ? 'al-right' : ''}>
+                <td key={c.key} data-label={cardLabel(c)} className={idx === (numbered ? 1 : 0) ? 'c-main' : c.num ? 'al-right' : 'blank'}>
                   {idx === (numbered ? 1 : 0) ? 'Жами' : c.num ? (c.fmt || fmtNum)(rows.reduce((s, r) => s + (Number(r[c.key]) || 0), 0)) : ''}
                 </td>
               ))}
@@ -377,7 +465,7 @@ export function Tabs({ tabs, value, onChange }) {
   return (
     <div className="tabs">
       {tabs.map((t) => (
-        <button key={t.key} className={'tab' + (value === t.key ? ' active' : '')} onClick={() => onChange(t.key)}>
+        <button type="button" key={t.key} className={'tab' + (value === t.key ? ' active' : '')} onClick={() => onChange(t.key)}>
           {t.label}
         </button>
       ))}
@@ -391,20 +479,6 @@ export function PageHeader({ title, children }) {
       <h2>{title}</h2>
       <div className="page-actions">{children}</div>
     </div>
-  );
-}
-
-export function YearSelect({ value, onChange }) {
-  const years = [];
-  for (let y = CUR_YEAR + 1; y >= CUR_YEAR - 5; y--) years.push(y);
-  return (
-    <select className="year-select" value={value} onChange={(e) => onChange(e.target.value)}>
-      {years.map((y) => (
-        <option key={y} value={y}>
-          {y} йил
-        </option>
-      ))}
-    </select>
   );
 }
 
@@ -422,15 +496,23 @@ export function Badge({ children, tone }) {
 }
 
 export const statusTone = (s) =>
-  ({ актив: 'green', 'бекор қилинган': 'red', 'бекор қилинди': 'red', етказилди: 'blue', ижобий: 'green', салбий: 'red', жараёнда: 'amber', туғилди: 'blue', боқувда: 'green', сотилган: 'blue', сўйилган: 'gray', бўғоз: 'green', 'қайта уруғлантириш': 'red', тасдиқ: 'green', рад: 'red' }[s] || '');
+  ({ актив: 'green', 'бекор қилинган': 'red', 'бекор қилинди': 'red', етказилди: 'blue', ижобий: 'green', салбий: 'red', жараёнда: 'amber', туғилди: 'blue', боқувда: 'green', сотилган: 'blue', сотилди: 'blue', ёпилган: 'gray', сўйилган: 'gray', бўғоз: 'green', 'қайта уруғлантириш': 'red', тасдиқ: 'green', рад: 'red' }[s] || '');
 
 export const StatusBadge = ({ value }) => (value ? <Badge tone={statusTone(value)}>{value}</Badge> : null);
 
 export async function confirmDelete(path, reload) {
-  if (!window.confirm('Ҳақиқатан ҳам ўчирмоқчимисиз?')) return;
+  const row = lastClick?.closest?.('tr, .card');
+  const name = row?.querySelector('.c-main, .card-title')?.textContent.replace('›', '').trim();
+  const text = `${name ? `«${name}» ўчирилади. ` : ''}Бу амални қайтариб бўлмайди.`;
+  if (!(await ask({ tone: 'danger', title: 'Ўчирилсинми?', text, ok: 'Ўчириш' }))) return;
   try {
     await api(path, { method: 'DELETE' });
     toast('Ўчирилди');
+    if (row) {
+      row.classList.add('row-out');
+      setTimeout(() => row.classList.remove('row-out'), 3000);
+      await wait(260);
+    }
     reload();
   } catch (e) {
     toast(e.message, 'err');
@@ -474,17 +556,38 @@ export function FarmerPicker({ onPick, endpoint = '/farmers', placeholder = 'Ч�
   );
 }
 
+const ICONS = {
+  edit: 'M4 16l.8-3.4 8.4-8.4a1.6 1.6 0 012.3 0l.3.3a1.6 1.6 0 010 2.3l-8.4 8.4L4 16zM11.8 5.6l2.6 2.6',
+  check: 'M8 4.5H5.5v11.5h9V4.5H12M8 3.2h4v2.6H8zM7.6 11l1.8 1.8 3.2-3.6',
+};
+const Icon = ({ name }) => (
+  <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={ICONS[name]} />
+  </svg>
+);
+
+/** Қатордаги «текширув» тугмаси */
+export const CheckAction = ({ onClick }) => (
+  <button type="button" className="act act-check" onClick={onClick}>
+    <Icon name="check" />
+    текширув
+  </button>
+);
+
+/** Қатор/карточка амаллари — ҳамма жойда бир хил кўринишда */
 export function RowActions({ onEdit, onDelete, children }) {
   return (
-    <span className="row-actions" onClick={(e) => e.stopPropagation()}>
+    <span className="row-actions">
       {children}
       {onEdit && (
-        <button className="btn btn-xs" onClick={onEdit}>
+        <button type="button" className="act act-edit" onClick={onEdit}>
+          <Icon name="edit" />
           таҳрир
         </button>
       )}
       {onDelete && (
-        <button className="btn btn-xs btn-danger" onClick={onDelete}>
+        <button type="button" className="act act-del" onClick={onDelete}>
+          <Trash />
           ўчир
         </button>
       )}
@@ -596,6 +699,7 @@ export function DrillReport({ endpoint, columns, title, extra = {}, children, ac
       ) : (
         <div key={place} className={`drill-view drill-rows ${dir}${picked ? ' leaving' : ''}`}>
         <Table
+          stack={false}
           loading={!ready}
           skeleton={region ? 12 : 14}
           activeId={picked}
@@ -605,16 +709,10 @@ export function DrillReport({ endpoint, columns, title, extra = {}, children, ac
             {
               key: 'name',
               label: region ? 'Туман / шаҳар' : 'Ҳудудлар',
-              render: (r) => (
-                <a className="link drill-link">
-                  {r.name}
-                  <span className="chev">›</span>
-                </a>
-              ),
             },
             ...columns,
           ]}
-          onRowClick={open}
+          onOpen={open}
         />
         </div>
       )}

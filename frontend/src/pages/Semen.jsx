@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, useApi, qs, fmtDate, fmtNum, today, CUR_YEAR, SPECIES } from '../api.js';
 import {
-  DrillReport, Table, FormModal, RowActions, confirmDelete, PageHeader, Crumbs, StatusBadge, Tabs, YearSelect, FormGrid, RegionSelect, BreedSelect, FarmerPicker,
+  DrillReport, PageLoading, Select, Trash, ask, Table, FormModal, RowActions, confirmDelete, PageHeader, Crumbs, StatusBadge, Tabs, YearSelect, FormGrid, RegionSelect, BreedSelect, FarmerPicker,
 } from '../components/ui.jsx';
 
 export function SemenPage() {
@@ -56,10 +56,10 @@ function DistrictInseminators({ drill }) {
       loading={loading}
       rows={data}
       totals
-      onRowClick={(r) => nav(`/semen/inseminator/${r.id}?year=${drill.year}`)}
+      onOpen={(r) => nav(`/semen/inseminator/${r.id}?year=${drill.year}`)}
       columns={[
         { key: 'district_name', label: 'Туман номи' },
-        { key: 'full_name', label: 'осеменатор', render: (r) => <a className="link">{r.full_name}</a> },
+        { key: 'full_name', label: 'осеменатор' },
         { key: 'phone', label: 'тел рақами' },
         { key: 'start_qty', label: 'йил бошига', num: true },
         { key: 'bought', label: 'сотиб олди', num: true },
@@ -100,15 +100,10 @@ function AllOrders() {
         <YearSelect value={year} onChange={setYear} />
       </PageHeader>
       <div className="toolbar">
-        <RegionSelect value={region} onChange={setRegion} />
-        <select value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">барча ҳолатлар</option>
-          <option>актив</option>
-          <option>етказилди</option>
-          <option>бекор қилинди</option>
-        </select>
+        <RegionSelect empty="барча вилоятлар" value={region} onChange={setRegion} />
+        <Select empty="барча ҳолатлар" options={['актив', 'етказилди', 'бекор қилинди']} value={status} onChange={setStatus} />
       </div>
-      <Table loading={loading} rows={data} totals columns={orderColumns(true)} onRowClick={(r) => nav(`/semen/inseminator/${r.inseminator_id}?tab=orders`)} />
+      <Table loading={loading} rows={data} totals columns={orderColumns(true)} onOpen={(r) => nav(`/semen/inseminator/${r.inseminator_id}?tab=orders`)} />
     </div>
   );
 }
@@ -119,7 +114,7 @@ export function SemenInseminator() {
   const tab = sp.get('tab') || 'ledger';
   const year = sp.get('year') || String(CUR_YEAR);
   const { data: ins } = useApi(`/inseminators/${id}`);
-  if (!ins) return <div className="muted">Юкланмоқда…</div>;
+  if (!ins) return <PageLoading />;
   return (
     <div>
       <PageHeader title={`${ins.region_name || ''} ${ins.district_name || ''}да фаолият кўрсатувчи осеменатор ${ins.full_name} бўйича ${tab === 'ledger' ? 'уруғ ҳисоби' : 'уруғ буюртмалари'}`}>
@@ -150,7 +145,7 @@ function Ledger({ insId, year }) {
   const withBal = rows.map((t) => ({ ...t, balance: (bal += t.tx_type === 'кирим' ? t.qty : -t.qty) }));
   const editRow = async (t) => {
     if (t.batch_id) setBatch(await api(`/semen-batches/${t.batch_id}`));
-    else if (t.insemination_id) alert('Бу ёзув уруғлантириш маълумотидан автоматик яратилган. Уни «Уруғлантириш» бўлимидан ўзгартиринг.');
+    else if (t.insemination_id) ask({ title: 'Автоматик ёзув', text: 'Бу ёзув уруғлантириш маълумотидан яратилган. Уни «Уруғлантириш» бўлимидан ўзгартиринг.', cancel: null });
     else setManual(t);
   };
   return (
@@ -245,7 +240,7 @@ function BatchForm({ initial, onClose }) {
         { name: 'breed_id', label: 'зоти', type: 'breed' },
         { name: 'bull_nickname', label: 'лақаби' },
         { name: 'bull_number', label: 'рақами' },
-        { name: 'bull_birth_year', label: 'туғилган йили', type: 'number' },
+        { name: 'bull_birth_year', label: 'туғилган йили', type: 'year' },
         { name: 'country', label: 'давлати' },
       ]}
       onSave={(s) => (s.id ? api(`/semen-batches/${s.id}`, { method: 'PUT', body: s }) : api('/semen-batches', { method: 'POST', body: s }))}
@@ -315,7 +310,7 @@ function OrderItems({ items, onChange }) {
   return (
     <fieldset className="sub-block">
       <legend>буюртма таркиби</legend>
-      <table className="table compact">
+      <table className="table compact edit">
         <thead>
           <tr>
             <th>тури</th>
@@ -323,32 +318,28 @@ function OrderItems({ items, onChange }) {
             <th>сони</th>
             <th>баҳоси</th>
             <th>суммаси</th>
-            <th>қўшиш / ўчириш</th>
+            <th></th>
           </tr>
         </thead>
         <tbody>
           {items.map((it, i) => (
             <tr key={i}>
-              <td>
-                <select value={it.species || ''} onChange={(e) => upd(i, { species: e.target.value, breed_id: '' })}>
-                  {SPECIES.map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
+              <td data-label="тури">
+                <Select required options={SPECIES} value={it.species} onChange={(v) => upd(i, { species: v, breed_id: '' })} />
               </td>
-              <td>
+              <td data-label="зоти">
                 <BreedSelect species={it.species} value={it.breed_id} onChange={(v) => upd(i, { breed_id: v })} />
               </td>
-              <td>
+              <td data-label="сони">
                 <input type="number" value={it.qty ?? ''} onChange={(e) => upd(i, { qty: e.target.value })} />
               </td>
-              <td>
+              <td data-label="баҳоси">
                 <input type="number" value={it.price ?? ''} onChange={(e) => upd(i, { price: e.target.value })} />
               </td>
-              <td className="al-right">{fmtNum((Number(it.qty) || 0) * (Number(it.price) || 0))}</td>
-              <td>
-                <button type="button" className="btn btn-xs btn-danger" onClick={() => onChange(items.filter((_, j) => j !== i))}>
-                  −
+              <td data-label="суммаси" className="al-right">{fmtNum((Number(it.qty) || 0) * (Number(it.price) || 0))}</td>
+              <td className="c-del">
+                <button type="button" className="icon-del" title="Қаторни ўчириш" aria-label="Қаторни ўчириш" onClick={() => onChange(items.filter((_, j) => j !== i))}>
+                  <Trash />
                 </button>
               </td>
             </tr>

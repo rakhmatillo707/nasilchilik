@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Насилчилик — ахборот тизими",
+  "short_name": "Насилчилик",
+  "description": "Чорвачиликда насилчилик ишлари ҳисоби",
+  "lang": "uz-Cyrl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#17352a",
+  "theme_color": "#17352a",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

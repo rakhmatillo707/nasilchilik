@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, useApi, qs, fmtDate, fmtNum, SPECIES, EDUCATION } from '../api.js';
 import {
-  DrillReport, Table, FormModal, RowActions, confirmDelete, SearchBox, Tabs, PageHeader, Crumbs, StatusBadge, RegionSelect, DistrictSelect, useDrill,
+  DrillReport, PageLoading, Trash, InfoCard, Table, FormModal, RowActions, confirmDelete, SearchBox, Tabs, PageHeader, Crumbs, StatusBadge, RegionSelect, DistrictSelect, useDrill,
 } from '../components/ui.jsx';
 import { PASSPORT, PINFL, PHONE } from './Farmers.jsx';
 
@@ -57,10 +57,10 @@ function InseminatorList({ drill }) {
       <Table
         loading={loading}
         rows={data}
-        onRowClick={(r) => nav(`/inseminators/${r.id}`)}
+        onOpen={(r) => nav(`/inseminators/${r.id}`)}
         columns={[
           { key: 'district_name', label: 'Туман номи' },
-          { key: 'full_name', label: 'ФИШ', render: (r) => <a className="link">{r.full_name}</a> },
+          { key: 'full_name', label: 'ФИШ' },
           { key: 'phone', label: 'тел рақами' },
           { key: 'education', label: 'маълумоти' },
           { key: 'service_count', label: 'хизмат сони', num: true },
@@ -110,8 +110,8 @@ function AreasEditor({ areas, onChange }) {
         <div className="inline-row" key={i}>
           <RegionSelect value={a.region_id} onChange={(v) => upd(i, { region_id: v, district_id: '' })} />
           <DistrictSelect regionId={a.region_id} value={a.district_id} onChange={(v) => upd(i, { district_id: v })} />
-          <button type="button" className="btn btn-sm btn-danger" onClick={() => onChange(areas.filter((_, j) => j !== i))}>
-            −
+          <button type="button" className="icon-del" title="Қаторни ўчириш" aria-label="Қаторни ўчириш" onClick={() => onChange(areas.filter((_, j) => j !== i))}>
+            <Trash />
           </button>
         </div>
       ))}
@@ -127,7 +127,7 @@ export function InseminatorDetail() {
   const { data: ins, reload } = useApi(`/inseminators/${id}`);
   const [tab, setTab] = useState('services');
   const [edit, setEdit] = useState(false);
-  if (!ins) return <div className="muted">Юкланмоқда…</div>;
+  if (!ins) return <PageLoading />;
   const back = `/inseminators?region=${ins.region_id || ''}&district=${ins.district_id || ''}`;
   return (
     <div>
@@ -135,7 +135,7 @@ export function InseminatorDetail() {
         <button className="btn" onClick={() => setEdit(true)}>Маълумотни таҳрирлаш</button>
       </PageHeader>
       <Crumbs items={[{ label: 'Осеменаторлар', to: back }, { label: ins.full_name }]} />
-      <div className="info-card">
+      <InfoCard data={ins}>
         {ins.photo && <img src={ins.photo} alt="" className="avatar-lg" />}
         <dl>
           <dt>Паспорт</dt><dd>{ins.passport}</dd>
@@ -148,7 +148,7 @@ export function InseminatorDetail() {
           <dt>Хизмат ҳудудлари</dt>
           <dd>{(ins.areas || []).map((a) => [a.region_name, a.district_name].filter(Boolean).join(', ')).join('; ')}</dd>
         </dl>
-      </div>
+      </InfoCard>
       <Tabs
         value={tab}
         onChange={setTab}

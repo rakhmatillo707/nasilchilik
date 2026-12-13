@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useApi, qs, fmtDate, today } from '../api.js';
-import { DrillReport, Table, PageHeader, Crumbs, StatusBadge, Tabs, Badge, FarmerPicker } from '../components/ui.jsx';
+import { DrillReport, PageLoading, Table, PageHeader, Crumbs, StatusBadge, Tabs, Badge, RowActions, CheckAction, FarmerPicker } from '../components/ui.jsx';
 import { ResultForm, InseminationForm } from './Inseminations.jsx';
 
 const ST = { before: ['уруғлантиришгача', 'amber'], inseminated: ['уруғлантирилган', 'green'], overdue: ['муддати ўтган', 'red'], male: ['эркак', 'blue'] };
@@ -74,10 +74,10 @@ function StatusFarmers({ drill, sex }) {
       loading={loading}
       rows={data}
       totals
-      onRowClick={(r) => nav(`/status/farmer/${r.id}${female ? '' : '?sex=male'}`)}
+      onOpen={(r) => nav(`/status/farmer/${r.id}${female ? '' : '?sex=male'}`)}
       columns={[
         { key: 'mahalla', label: 'МФЙ' },
-        { key: 'full_name', label: 'Чорвадор', render: (r) => <a className="link">{r.full_name}</a> },
+        { key: 'full_name', label: 'Чорвадор' },
         { key: 'animals', label: 'жами чорва сони', num: true },
         ...(female
           ? [
@@ -114,7 +114,7 @@ export function StatusFarmer() {
   const nav = useNavigate();
   const { data: f } = useApi(`/farmers/${id}`);
   const { data, loading } = useApi(`/reports/status/animals${qs({ farmer_id: id, sex })}`, []);
-  if (!f) return <div className="muted">Юкланмоқда…</div>;
+  if (!f) return <PageLoading />;
   const female = sex === 'female';
   return (
     <div>
@@ -123,11 +123,11 @@ export function StatusFarmer() {
       <Table
         loading={loading}
         rows={data}
-        onRowClick={(r) => nav(`/status/animal/${r.id}`)}
+        onOpen={(r) => nav(`/status/animal/${r.id}`)}
         columns={[
           { key: 'species', label: 'тури' },
           { key: 'breed_name', label: 'зоти' },
-          { key: 'nickname', label: 'лақаби', render: (r) => <a className="link">{r.nickname || '—'}</a> },
+          { key: 'nickname', label: 'лақаби' },
           { key: 'sex', label: 'жинси' },
           { key: 'tag_number', label: 'рақами' },
           { key: 'birth_year', label: 'туғилган йили' },
@@ -152,7 +152,7 @@ export function StatusAnimal() {
   const { data, loading, reload } = useApi(`/inseminations?animal_id=${id}`, []);
   const [check, setCheck] = useState(null);
   const [add, setAdd] = useState(null);
-  if (!a || !f) return <div className="muted">Юкланмоқда…</div>;
+  if (!a || !f) return <PageLoading />;
   const rows = [...(data || [])].reverse();
   return (
     <div>
@@ -180,9 +180,9 @@ export function StatusAnimal() {
             key: 'act',
             label: '',
             render: (r) => (
-              <button className="btn btn-xs btn-primary" onClick={(e) => (e.stopPropagation(), setCheck(r))}>
-                текширув
-              </button>
+              <RowActions>
+                <CheckAction onClick={() => setCheck(r)} />
+              </RowActions>
             ),
           },
         ]}

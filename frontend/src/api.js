@@ -82,7 +82,11 @@ export const fmtDate = (d) => {
 export const fmtNum = (n, digits = 0) =>
   n === null || n === undefined || n === '' ? '' : Number(n).toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 export const fmtMln = (n) => fmtNum(n, 2);
-export const today = () => new Date().toISOString().slice(0, 10);
+// маҳаллий вақт бўйича (UTC'да тунги 5 соат кечаги сана чиқарди)
+export const today = () => {
+  const d = new Date();
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+};
 export const addDays = (d, n) => {
   if (!d) return '';
   const x = new Date(d + 'T00:00:00Z');

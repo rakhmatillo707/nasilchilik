@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api, session } from '../api.js';
+import { InstallButton } from '../components/install.jsx';
 
 export default function Login() {
   const [f, setF] = useState({ username: '', password: '' });
@@ -32,7 +33,7 @@ export default function Login() {
         <h2>Тизимга кириш</h2>
         <div className="field">
           <label htmlFor="username">Логин</label>
-          <input id="username" autoFocus autoComplete="username" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} required />
+          <input id="username" autoFocus autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} required />
         </div>
         <div className="field">
           <label htmlFor="password">Парол</label>
@@ -42,6 +43,7 @@ export default function Login() {
         <button className="btn btn-primary btn-block" disabled={busy}>
           {busy ? 'Текширилмоқда…' : 'Кириш'}
         </button>
+        <InstallButton />
       </form>
     </div>
   );

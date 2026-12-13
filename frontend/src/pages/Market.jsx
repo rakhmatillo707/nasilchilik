@@ -1,12 +1,23 @@
 import { useState } from 'react';
 import { api, useApi, qs, fmtNum, fmtDate, SPECIES } from '../api.js';
-import { PageHeader, FormModal, SearchBox, RegionSelect, DistrictSelect, BreedSelect, confirmDelete } from '../components/ui.jsx';
+import { Select, StatusBadge, PageLoading, Empty, PageHeader, FormModal, SearchBox, RegionSelect, DistrictSelect, BreedSelect, confirmDelete, RowActions, useRowFx } from '../components/ui.jsx';
+import { isMobile } from '../components/popover.jsx';
+
+const STATUS = ['актив', 'сотилди', 'ёпилган'];
+
+/** Сақланган эълонни яшириб қўядиган фильтрларни бўшатади — янги ёзув доим кўриниб туради */
+const showing = (f, row) => {
+  const hides = (k, v) =>
+    k === 'search' ? ![row.full_name, row.phone, row.info].some((t) => String(t || '').toLowerCase().includes(v.toLowerCase())) : String(row[k] ?? '') !== String(v);
+  return Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v && hides(k, v) ? '' : v]));
+};
 
 export default function MarketPage() {
-  const [f, setF] = useState({ species: '', breed_id: '', region_id: '', district_id: '', search: '' });
+  const [f, setF] = useState({ species: '', breed_id: '', region_id: '', district_id: '', status: '', search: '' });
   const set = (k, v) => setF((s) => ({ ...s, [k]: v }));
-  const { data, loading, reload } = useApi(`/market${qs({ ...f, status: 'актив' })}`, []);
+  const { data, loading, error, reload } = useApi(`/market${qs(f)}`, []);
   const [edit, setEdit] = useState(null);
+  const fx = useRowFx(data, !loading);
 
   return (
     <div>
@@ -16,34 +27,35 @@ export default function MarketPage() {
         </button>
       </PageHeader>
       <div className="market">
-        <details className="filters" open={window.innerWidth > 900}>
-          <summary>Фильтр{[f.species, f.region_id, f.search].filter(Boolean).length ? ' •' : ''}</summary>
+        <details className="filters" open={!isMobile()}>
+          <summary>Фильтр{Object.values(f).some(Boolean) ? ' •' : ''}</summary>
           <div className="filters-body">
           <label>тури</label>
-          <select value={f.species} onChange={(e) => setF((s) => ({ ...s, species: e.target.value, breed_id: '' }))}>
-            <option value="">барчаси</option>
-            {SPECIES.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
+          <Select empty="барчаси" options={SPECIES} value={f.species} onChange={(v) => setF((s) => ({ ...s, species: v, breed_id: '' }))} />
           <label>зоти</label>
-          <BreedSelect species={f.species} value={f.breed_id} onChange={(v) => set('breed_id', v)} />
+          <BreedSelect empty="барчаси" species={f.species} value={f.breed_id} onChange={(v) => set('breed_id', v)} />
           <label>вилояти</label>
-          <RegionSelect value={f.region_id} onChange={(v) => setF((s) => ({ ...s, region_id: v, district_id: '' }))} />
+          <RegionSelect empty="барчаси" value={f.region_id} onChange={(v) => setF((s) => ({ ...s, region_id: v, district_id: '' }))} />
           <label>тумани</label>
-          <DistrictSelect regionId={f.region_id} value={f.district_id} onChange={(v) => set('district_id', v)} />
+          <DistrictSelect empty="барчаси" regionId={f.region_id} value={f.district_id} onChange={(v) => set('district_id', v)} />
+          <label>ҳолати</label>
+          <Select empty="барчаси" options={STATUS} value={f.status} onChange={(v) => set('status', v)} />
           <label>қидириш</label>
           <SearchBox value={f.search} onChange={(v) => set('search', v)} placeholder="ФИШ, тел, маълумот…" />
           </div>
         </details>
         <section className="cards">
-          {loading && <div className="muted">Юкланмоқда…</div>}
-          {!loading && !data?.length && <div className="muted">Эълонлар топилмади</div>}
-          {data?.map((m) => (
-            <div className="card" key={m.id}>
-              <div className="card-img">{m.photo ? <img src={m.photo} alt="" /> : <span>расм йўқ</span>}</div>
+          {loading && !data?.length && <PageLoading />}
+          {error && <div className="alert">{error}</div>}
+          {!loading && !error && !data?.length && <Empty>Эълонлар топилмади</Empty>}
+          {data?.map((m, i) => (
+            <div className={'card ' + (m.status === 'актив' ? '' : 'off ') + (fx[m.id] || '')} style={{ '--i': Math.min(i, 12) }} key={m.id}>
+              <div className="card-img">
+                {m.photo ? <img src={m.photo} alt="" /> : <span>расм йўқ</span>}
+                <StatusBadge value={m.status} />
+              </div>
               <div className="card-body">
-                <div className="card-price">{fmtNum(m.price)} сўм</div>
+                <div className="card-price">{m.price == null ? 'Келишилган нархда' : `${fmtNum(m.price)} сўм`}</div>
                 <div className="card-title">
                   {m.species}
                   {m.breed_name ? ` — ${m.breed_name}` : ''}
@@ -56,10 +68,7 @@ export default function MarketPage() {
                 </div>
                 <div className="card-foot">
                   <span className="muted small">{fmtDate(m.created_at)}</span>
-                  <span>
-                    <button className="btn btn-xs" onClick={() => setEdit(m)}>таҳрир</button>
-                    <button className="btn btn-xs btn-danger" onClick={() => confirmDelete(`/market/${m.id}`, reload)}>ўчир</button>
-                  </span>
+                  <RowActions onEdit={() => setEdit(m)} onDelete={() => confirmDelete(`/market/${m.id}`, reload)} />
                 </div>
               </div>
             </div>
@@ -78,12 +87,12 @@ export default function MarketPage() {
             { name: 'full_name', label: 'ФИШ', required: true },
             { name: 'phone', label: 'тел', required: true },
             { name: 'price', label: 'баҳоси, сўм', type: 'number' },
-            { name: 'status', label: 'ҳолати', type: 'select', options: ['актив', 'сотилди', 'ёпилган'] },
+            { name: 'status', label: 'ҳолати', type: 'select', options: STATUS, required: true },
             { name: 'info', label: 'қўшимча маълумот', type: 'textarea', span: 2 },
             { name: 'photo', label: 'расм', type: 'photo' },
           ]}
           onSave={(s) => (s.id ? api(`/market/${s.id}`, { method: 'PUT', body: s }) : api('/market', { method: 'POST', body: s }))}
-          onClose={(s) => (setEdit(null), s && reload())}
+          onClose={(s, row) => (setEdit(null), s && (row && setF((x) => showing(x, row)), reload()))}
         />
       )}
     </div>

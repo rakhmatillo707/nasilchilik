@@ -344,6 +344,7 @@ api.use(
       LEFT JOIN regions r ON r.id=t.region_id LEFT JOIN districts d ON d.id=t.district_id`,
     filters: { species: 't.species', breed_id: 't.breed_id', region_id: 't.region_id', district_id: 't.district_id', status: 't.status' },
     search: ['t.full_name', 't.phone', 't.info', 'b.name_cyr'],
+    order: "(t.status = 'актив') DESC, t.id DESC", // сотилган/ёпилганлари охирида
     required: ['species'],
   })
 );

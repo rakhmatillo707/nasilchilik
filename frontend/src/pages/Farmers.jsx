@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, useApi, qs, fmtDate, SPECIES, ANIMAL_STATUS, SEX } from '../api.js';
 import {
-  DrillReport, Table, FormModal, RowActions, confirmDelete, SearchBox, PageHeader, Crumbs, StatusBadge, Tabs, FormGrid, BreedSelect, useBreeds, opts,
+  DrillReport, PageLoading, InfoCard, DateInput, Select, Trash, Table, FormModal, RowActions, confirmDelete, SearchBox, PageHeader, Crumbs, StatusBadge, Tabs, FormGrid, BreedSelect, useBreeds, opts,
   useDrill, FarmerPicker,
 } from '../components/ui.jsx';
 
@@ -58,10 +58,10 @@ function FarmerList({ drill }) {
         loading={loading}
         rows={data}
         totals
-        onRowClick={(r) => nav(`/farmers/${r.id}`)}
+        onOpen={(r) => nav(`/farmers/${r.id}`)}
         columns={[
           { key: 'mahalla', label: 'МФЙ' },
-          { key: 'full_name', label: 'ФИШ', render: (r) => <a className="link">{r.full_name}</a> },
+          { key: 'full_name', label: 'ФИШ' },
           { key: 'phone', label: 'тел рақами' },
           { key: 'cattle_count', label: 'қорамол сони', num: true },
           { key: 'sheep_count', label: 'қўй сони', num: true },
@@ -105,28 +105,23 @@ export function FarmerDetail() {
   const breeds = useBreeds();
   const [edit, setEdit] = useState(null);
   const [editFarmer, setEditFarmer] = useState(false);
-  if (!f) return <div className="muted">Юкланмоқда…</div>;
+  if (!f) return <PageLoading />;
   return (
     <div>
       <PageHeader title={`Чорвадор ${f.full_name}нинг чорва маълумотлари`}>
         <button className="btn" onClick={() => setEditFarmer(true)}>Маълумотни таҳрирлаш</button>
       </PageHeader>
       <Crumbs items={[{ label: 'Чорвадорлар', to: `/farmers?region=${f.region_id || ''}&district=${f.district_id || ''}` }, { label: f.full_name }]} />
-      <div className="info-card">
+      <InfoCard data={f}>
         <dl>
           <dt>Ҳудуд</dt><dd>{[f.region_name, f.district_name, f.mahalla].filter(Boolean).join(', ')}</dd>
           <dt>Манзил</dt><dd>{f.address}</dd>
           <dt>Телефон</dt><dd>{f.phone}</dd>
           <dt>Паспорт / ЖШШИР</dt><dd>{[f.passport, f.pinfl].filter(Boolean).join(' / ')}</dd>
         </dl>
-      </div>
+      </InfoCard>
       <div className="toolbar">
-        <select value={breed} onChange={(e) => setBreed(e.target.value)}>
-          <option value="">зоти бўйича: барчаси</option>
-          {breeds.map((b) => (
-            <option key={b.id} value={b.id}>{b.species} — {b.name_cyr}</option>
-          ))}
-        </select>
+        <Select empty="зоти бўйича: барчаси" options={opts(breeds, (b) => `${b.species} — ${b.name_cyr}`)} value={breed} onChange={setBreed} />
         <button className="btn btn-primary" onClick={() => setEdit({ farmer_id: Number(id), species: 'қорамол', sex: 'урғочи', status: 'боқувда', mother: {}, father: {}, calves: [] })}>
           + Янги маълумот қўшиш
         </button>
@@ -173,7 +168,7 @@ export function AnimalForm({ initial, farmerId, onClose }) {
         { name: 'nickname', label: 'лақаби' },
         { name: 'sex', label: 'жинси', type: 'select', options: SEX, required: true },
         { name: 'tag_number', label: 'рақами' },
-        { name: 'birth_year', label: 'туғилган йили', type: 'number' },
+        { name: 'birth_year', label: 'туғилган йили', type: 'year' },
         { name: 'color', label: 'ранги' },
         { name: 'status', label: 'ҳозирда', type: 'select', options: ANIMAL_STATUS },
         s.sex === 'урғочи' && { name: 'last_calving_date', label: 'охирги туққан санаси', type: 'date' },
@@ -254,7 +249,7 @@ function ParentForm({ value, onChange, species, candidates }) {
         fields={[
           { name: 'number', label: 'рақами' },
           { name: 'nickname', label: 'лақаби' },
-          { name: 'birth_year', label: 'туғилган йили', type: 'number' },
+          { name: 'birth_year', label: 'туғилган йили', type: 'year' },
           { name: 'color', label: 'ранги' },
           { name: 'notes', label: 'қўшимча маълумот', span: 2 },
         ]}
@@ -267,7 +262,7 @@ function CalvesEditor({ calves, onChange, species }) {
   const upd = (i, patch) => onChange(calves.map((c, j) => (j === i ? { ...c, ...patch } : c)));
   return (
     <div>
-      <table className="table compact">
+      <table className="table compact edit">
         <thead>
           <tr>
             <th>№</th>
@@ -280,23 +275,19 @@ function CalvesEditor({ calves, onChange, species }) {
         <tbody>
           {calves.map((c, i) => (
             <tr key={i}>
-              <td>{i + 1}</td>
-              <td>
-                <input type="date" value={c.birth_date || ''} onChange={(e) => upd(i, { birth_date: e.target.value })} />
+              <td className="c-n">{i + 1}</td>
+              <td data-label="туққан санаси">
+                <DateInput value={c.birth_date} onChange={(v) => upd(i, { birth_date: v })} />
               </td>
-              <td>
+              <td data-label="отаси зоти">
                 <BreedSelect species={species} value={c.father_breed_id} onChange={(v) => upd(i, { father_breed_id: v })} />
               </td>
-              <td>
-                <select value={c.sex || ''} onChange={(e) => upd(i, { sex: e.target.value })}>
-                  <option value="">—</option>
-                  <option>урғочи</option>
-                  <option>эркак</option>
-                </select>
+              <td data-label="жинси">
+                <Select options={['урғочи', 'эркак']} value={c.sex} onChange={(v) => upd(i, { sex: v })} />
               </td>
-              <td>
-                <button type="button" className="btn btn-xs btn-danger" onClick={() => onChange(calves.filter((_, j) => j !== i))}>
-                  −
+              <td className="c-del">
+                <button type="button" className="icon-del" title="Қаторни ўчириш" aria-label="Қаторни ўчириш" onClick={() => onChange(calves.filter((_, j) => j !== i))}>
+                  <Trash />
                 </button>
               </td>
             </tr>

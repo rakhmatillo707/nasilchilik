@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { api, session } from './api.js';
 import { Toaster } from './components/ui.jsx';
+import { ConfirmHost } from './components/dialog.jsx';
+import { InstallButton } from './components/install.jsx';
 import Login from './pages/Login.jsx';
 import UsersPage, { PasswordModal } from './pages/Users.jsx';
 import DataPage from './pages/Data.jsx';
@@ -56,6 +58,7 @@ export default function App() {
     return (
       <>
         <Login />
+        <ConfirmHost />
         <Toaster />
       </>
     );
@@ -107,31 +110,35 @@ export default function App() {
             </NavLink>
           )}
         </nav>
+        <InstallButton className="in-menu" />
         <div className="side-note">Дастурий маҳсулотни ишлаб чиқиш жараёнида зарурат юзасидан шаклларга ўзгариш ва қўшимчалар киритилиши мумкин.</div>
       </aside>
       <main className="content">
-        <Routes>
-          <Route path="/" element={<Navigate to="/data" replace />} />
-          <Route path="/data" element={<DataPage />} />
-          <Route path="/inseminators" element={<InseminatorsPage />} />
-          <Route path="/inseminators/:id" element={<InseminatorDetail />} />
-          <Route path="/farmers" element={<FarmersPage />} />
-          <Route path="/farmers/:id" element={<FarmerDetail />} />
-          <Route path="/inseminations" element={<InseminationsPage />} />
-          <Route path="/inseminations/farmer/:id" element={<FarmerInseminations />} />
-          <Route path="/semen" element={<SemenPage />} />
-          <Route path="/semen/inseminator/:id" element={<SemenInseminator />} />
-          <Route path="/status" element={<StatusPage />} />
-          <Route path="/status/farmer/:id" element={<StatusFarmer />} />
-          <Route path="/status/animal/:id" element={<StatusAnimal />} />
-          <Route path="/market" element={<MarketPage />} />
-          <Route path="/billing" element={<BillingPage />} />
-          <Route path="/billing/farmer/:id" element={<BillingFarmer />} />
-          {user.role === 'admin' && <Route path="/users" element={<UsersPage />} />}
-          <Route path="*" element={<div className="empty-page">Саҳифа топилмади</div>} />
-        </Routes>
+        <div key={location.pathname} className="page-in">
+          <Routes>
+            <Route path="/" element={<Navigate to="/data" replace />} />
+            <Route path="/data" element={<DataPage />} />
+            <Route path="/inseminators" element={<InseminatorsPage />} />
+            <Route path="/inseminators/:id" element={<InseminatorDetail />} />
+            <Route path="/farmers" element={<FarmersPage />} />
+            <Route path="/farmers/:id" element={<FarmerDetail />} />
+            <Route path="/inseminations" element={<InseminationsPage />} />
+            <Route path="/inseminations/farmer/:id" element={<FarmerInseminations />} />
+            <Route path="/semen" element={<SemenPage />} />
+            <Route path="/semen/inseminator/:id" element={<SemenInseminator />} />
+            <Route path="/status" element={<StatusPage />} />
+            <Route path="/status/farmer/:id" element={<StatusFarmer />} />
+            <Route path="/status/animal/:id" element={<StatusAnimal />} />
+            <Route path="/market" element={<MarketPage />} />
+            <Route path="/billing" element={<BillingPage />} />
+            <Route path="/billing/farmer/:id" element={<BillingFarmer />} />
+            {user.role === 'admin' && <Route path="/users" element={<UsersPage />} />}
+            <Route path="*" element={<div className="empty-page">Саҳифа топилмади</div>} />
+          </Routes>
+        </div>
       </main>
       {pwd && <PasswordModal onClose={() => setPwd(false)} />}
+      <ConfirmHost />
       <Toaster />
     </div>
   );

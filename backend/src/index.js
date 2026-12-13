@@ -53,7 +53,7 @@ app.use('/api', (_req, res) => res.status(404).json({ error: 'API топилма
 // React build'ни шу сервер орқали бериш
 const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../frontend/dist');
 if (fs.existsSync(dist)) {
-  app.use(express.static(dist, { maxAge: '7d', index: false, setHeaders: (res, p) => p.endsWith('.html') && res.setHeader('Cache-Control', 'no-cache') }));
+  app.use(express.static(dist, { maxAge: '7d', index: false, setHeaders: (res, p) => /(\.html|sw\.js|\.webmanifest)$/.test(p) && res.setHeader('Cache-Control', 'no-cache') }));
   app.get(/.*/, (_req, res) => {
     res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(dist, 'index.html'));

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, useApi, fmtDate, SPECIES, qs } from '../api.js';
-import { Table, Tabs, PageHeader, FormModal, RowActions, confirmDelete, StatusBadge } from '../components/ui.jsx';
+import { Select, Table, Tabs, PageHeader, FormModal, RowActions, confirmDelete, StatusBadge } from '../components/ui.jsx';
 
 export default function DataPage() {
   const [tab, setTab] = useState('breeds');
@@ -28,12 +28,7 @@ function Breeds() {
   return (
     <>
       <div className="toolbar">
-        <select value={species} onChange={(e) => setSpecies(e.target.value)}>
-          <option value="">Барча турлар</option>
-          {SPECIES.map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
+        <Select empty="Барча турлар" options={SPECIES} value={species} onChange={setSpecies} />
         <button className="btn btn-primary" onClick={() => setEdit({ species: 'қорамол', status: 'актив' })}>
           + Янги маълумот қўшиш
         </button>

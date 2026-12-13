@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, useApi, qs, fmtDate, fmtMln, today } from '../api.js';
-import { DrillReport, Table, FormModal, RowActions, confirmDelete, PageHeader, Crumbs, StatusBadge, useBreeds, opts, FarmerPicker } from '../components/ui.jsx';
+import { DrillReport, PageLoading, Table, FormModal, RowActions, CheckAction, confirmDelete, PageHeader, Crumbs, StatusBadge, useBreeds, opts, FarmerPicker } from '../components/ui.jsx';
 
 export function InseminationsPage() {
   const nav = useNavigate();
@@ -40,10 +40,10 @@ function DistrictFarmers({ drill }) {
       loading={loading}
       rows={data}
       totals
-      onRowClick={(r) => nav(`/inseminations/farmer/${r.id}`)}
+      onOpen={(r) => nav(`/inseminations/farmer/${r.id}`)}
       columns={[
         { key: 'mahalla', label: 'МФЙ', group: 'чорвадор' },
-        { key: 'full_name', label: 'ФИШ', group: 'чорвадор', render: (r) => <a className="link">{r.full_name}</a> },
+        { key: 'full_name', label: 'ФИШ', group: 'чорвадор' },
         { key: 'phone', label: 'тел рақами', group: 'чорвадор' },
         { key: 'animals', label: 'жами', group: 'чорва сони', num: true },
         { key: 'inseminated', label: 'уруғлан-ди', group: 'чорва сони', num: true },
@@ -61,7 +61,7 @@ export function FarmerInseminations() {
   const { data, loading, reload } = useApi(`/inseminations?farmer_id=${id}`, []);
   const [edit, setEdit] = useState(null);
   const [result, setResult] = useState(null);
-  if (!f) return <div className="muted">Юкланмоқда…</div>;
+  if (!f) return <PageLoading />;
   return (
     <div>
       <PageHeader title={`${f.district_name || ''}даги чорвадор ${f.full_name}нинг чорваси бўйича уруғлантириш маълумотлари`}>
@@ -92,9 +92,7 @@ export function FarmerInseminations() {
             label: '',
             render: (r) => (
               <RowActions onEdit={() => setEdit(r)} onDelete={() => confirmDelete(`/inseminations/${r.id}`, reload)}>
-                <button className="btn btn-xs btn-primary" onClick={() => setResult(r)}>
-                  текширув
-                </button>
+                <CheckAction onClick={() => setResult(r)} />
               </RowActions>
             ),
           },

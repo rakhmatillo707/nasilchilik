@@ -68,6 +68,10 @@ cd frontend; npm run build
 
 Сўнг `backend` да `npm start` — сервер `frontend/dist` ни ҳам http://localhost:4000 орқали беради.
 
+## Мобил илова (Android / iOS)
+
+`mobile/` папкасида Flutter иловаси: [mobile/README.md](mobile/README.md) — телефонга ўрнатиш ва йиғиш.
+
 ## Тузилиши
 
 ```
@@ -76,5 +80,6 @@ backend/src/routes.js    — CRUD API (/api/...)
 backend/src/reports.js   — жамланма ҳисоботлар (/api/reports/...)
 frontend/src/pages/      — ҳар бир бўлим саҳифаси
 frontend/src/components/ui.jsx — умумий жадвал, форма, модал компонентлари
+mobile/lib/              — Flutter мобил илова
 ```
 # nasilchilik

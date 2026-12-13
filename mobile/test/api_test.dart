@@ -1,0 +1,51 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nasilchilik/api.dart';
+import 'package:nasilchilik/pages/semen.dart';
+import 'package:nasilchilik/ui/form.dart';
+
+void main() {
+  test('сервер манзили', () {
+    expect(normalizeServer(' 192.168.1.5 '), 'http://192.168.1.5:4000');
+    expect(normalizeServer('http://10.0.0.2:5173/'), 'http://10.0.0.2:5173');
+    expect(normalizeServer('nasilchilik.uz'), 'https://nasilchilik.uz');
+    // интернетдаги серверга http ёзилса ҳам https бўлади
+    expect(normalizeServer('http://nasilchilik.uz/login'), 'https://nasilchilik.uz');
+    expect(normalizeServer('http://8.8.8.8'), 'https://8.8.8.8');
+    expect(() => normalizeServer(''), throwsA(isA<ApiError>()));
+  });
+
+  test('сон ва сана', () {
+    expect(fmtNum(1250000), '1\u00a0250\u00a0000');
+    expect(fmtNum('999'), '999');
+    expect(fmtNum(-1234.5, 2), '−1\u00a0234,50');
+    expect(fmtNum(null), '');
+    expect(fmtDate('2026-02-09'), '09.02.2026');
+    expect(addDays('2026-02-28', 1), '2026-03-01');
+  });
+
+  test('сўров манзили', () {
+    expect(path('/a', {'x': null, 'y': ''}), '/a');
+    expect(path('/a', {'sex': 'урғочи'}), '/a?sex=%D1%83%D1%80%D2%93%D0%BE%D1%87%D0%B8');
+  });
+
+  test('уруғ қолдиғи', () {
+    final rows = [
+      {'tx_date': '2025-05-01', 'tx_type': 'кирим', 'qty': 10},
+      {'tx_date': '2025-06-01', 'tx_type': 'чиқим', 'qty': 3},
+      {'tx_date': '2026-01-01', 'tx_type': 'кирим', 'qty': 5},
+      {'tx_date': '2026-02-01', 'tx_type': 'чиқим', 'qty': 1},
+    ];
+    expect(semenBalance(rows, 2025), 7);
+    expect(semenBalance(rows, 2026), 11);
+    expect(semenLedger(rows, 2026).map((r) => r['balance']), [11, 12]);
+  });
+
+  test('форма текшируви', () {
+    final passport = F('p', 'паспорт', pattern: passportRe);
+    expect(fieldError(passport, 'AB1234567'), isNull);
+    expect(fieldError(passport, 'A123'), isNotNull);
+    expect(fieldError(passport, ''), isNull);
+    expect(fieldError(const F('x', 'x', required: true), '  '), isNotNull);
+    expect(fieldError(const F('n', 'n', type: T.decimal), '1 200,5'), isNull);
+  });
+}

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, useApi, qs, fmtDate, fmtMln, today, addDays } from '../api.js';
-import { DrillReport, Table, FormModal, RowActions, confirmDelete, PageHeader, Crumbs, Tabs, Badge, FarmerPicker } from '../components/ui.jsx';
+import { DrillReport, PageLoading, Table, FormModal, RowActions, confirmDelete, PageHeader, Crumbs, Tabs, Badge, FarmerPicker } from '../components/ui.jsx';
 
 export function BillingPage() {
   const nav = useNavigate();
@@ -34,9 +34,9 @@ function DistrictPayments({ drill }) {
       loading={loading}
       rows={data}
       totals
-      onRowClick={(r) => nav(`/billing/farmer/${r.farmer_id}`)}
+      onOpen={(r) => nav(`/billing/farmer/${r.farmer_id}`)}
       columns={[
-        { key: 'farmer_name', label: 'Ф.И.Ш', group: 'Чорвадор', render: (r) => <a className="link">{r.farmer_name}</a> },
+        { key: 'farmer_name', label: 'Ф.И.Ш', group: 'Чорвадор' },
         { key: 'farmer_id', label: 'айди', group: 'Чорвадор' },
         { key: 'farmer_phone', label: 'телефон рақами', group: 'Чорвадор' },
         { key: 'pay_date', label: 'санаси', group: 'тўлов', render: (r) => fmtDate(r.pay_date) },
@@ -54,7 +54,7 @@ export function BillingFarmer() {
   const pays = useApi(`/payments?farmer_id=${id}`, []);
   const subs = useApi(`/subscriptions?farmer_id=${id}`, []);
   const [edit, setEdit] = useState(null);
-  if (!f) return <div className="muted">Юкланмоқда…</div>;
+  if (!f) return <PageLoading />;
   const reload = () => (pays.reload(), subs.reload());
   const active = (subs.data || []).some((s) => s.start_date <= today() && s.end_date >= today());
   return (

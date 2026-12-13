@@ -11,3 +11,6 @@ createRoot(document.getElementById('root')).render(
     </BrowserRouter>
   </React.StrictMode>
 );
+
+// илова (PWA): фақат тайёр сайтда, ишлаб чиқиш пайтида халақит бермасин
+if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
