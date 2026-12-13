@@ -26,8 +26,10 @@ Excel шакллари (0–7) асосида қурилган веб-илова
 
 Талаб: Node.js 20+. Биринчи ишга тушишда админ: `admin` / `admin12345`.
 
-**Энг осон йўли:** `start.bat` ни икки марта босинг (ёки `node dev.mjs`) — база, API ва сайт бирга ишга тушади ва
-http://localhost:5173 очилади. Ойнани ёпсангиз ҳаммаси тўхтайди. Олдин бир марта `backend` ва `frontend` да `npm install` қилинган бўлиши керак.
+**Энг осон йўли:** `start.bat` ни икки марта босинг (ёки асосий папкада `npm run dev`) — база, API ва сайт бирга ишга тушади ва
+http://localhost:5173 очилади. Ойнани ёпсангиз ҳаммаси тўхтайди. Янги компьютерда олдин бир марта `npm run setup` қилинг.
+
+PowerShell «running scripts is disabled» деса — `npm` ўрнига `npm.cmd` ёзинг: `npm.cmd run dev`.
 
 Қуйида — ҳар бирини алоҳида ишга тушириш.
 
@@ -75,3 +77,4 @@ backend/src/reports.js   — жамланма ҳисоботлар (/api/reports
 frontend/src/pages/      — ҳар бир бўлим саҳифаси
 frontend/src/components/ui.jsx — умумий жадвал, форма, модал компонентлари
 ```
+# nasilchilik
