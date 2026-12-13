@@ -24,6 +24,8 @@ app.use(
         styleSrc: ["'self'", "'unsafe-inline'"],
         scriptSrc: ["'self'"],
         connectSrc: ["'self'"],
+        // маҳаллий тармоқда (http://192.168...) сайт https'сиз очилади — акс ҳолда телефонда оқ саҳифа чиқади
+        upgradeInsecureRequests: PROD ? [] : null,
       },
     },
     crossOriginEmbedderPolicy: false,

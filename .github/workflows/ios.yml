@@ -1,0 +1,44 @@
+name: iPhone илова (IPA)
+
+# Mac'сиз IPA йиғиш. Натижа: Actions → шу иш → Artifacts → Nasilchilik-iPhone.
+# Файл имзоланмаган: iPhone'га Sideloadly орқали ўз Apple ID билан имзолаб ўрнатилади.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/ios.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@1508160852fb97248640997f7cfb38da241df0ba # v2.9.1
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter build ios --release --no-codesign
+      - name: IPA йиғиш
+        run: |
+          set -euo pipefail
+          mkdir -p build/ipa/Payload
+          ditto build/ios/iphoneos/Runner.app build/ipa/Payload/Runner.app
+          cd build/ipa
+          zip -qry Nasilchilik.ipa Payload
+          ls -lh Nasilchilik.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nasilchilik-iPhone
+          path: mobile/build/ipa/Nasilchilik.ipa
+          if-no-files-found: error
