@@ -28,8 +28,8 @@ export function FarmersPage() {
         level === 'resp'
           ? 'Республика бўйича чорвадорлар маълумотлари'
           : level === 'region'
-          ? `${regionName} вилояти бўйича чорвадорлар маълумотлари`
-          : `${districtName} тумани бўйича чорвадорлар тўғрисида маълумотлар`
+          ? `${regionName} бўйича чорвадорлар маълумотлари`
+          : `${districtName} бўйича чорвадорлар тўғрисида маълумотлар`
       }
       columns={[
         { key: 'count', label: 'сони', num: true },

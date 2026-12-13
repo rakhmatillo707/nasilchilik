@@ -278,3 +278,34 @@ body.modal-open { overflow: hidden; }
   .cards { grid-template-columns: 1fr; }
   .card-img { height: 180px; }
 }
+
+/* ---------- вилоят → туман анимацияси ---------- */
+.content { overflow-x: clip; }
+.drill-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.drill-link .chev { color: #a9b5bf; font-size: 17px; line-height: 1; transition: transform .18s, color .18s; }
+tr.clickable:hover .chev { transform: translateX(4px); color: var(--brand); }
+
+.skeleton td span { display: block; height: 12px; margin: 3px 0; border-radius: 4px; background: #e9edf0; animation: sk-pulse 1s ease-in-out infinite alternate; }
+@keyframes sk-pulse { to { opacity: .45; } }
+
+.drill-view.fwd { animation: drill-fwd .34s cubic-bezier(.2,.7,.2,1) backwards; }
+.drill-view.back { animation: drill-back .34s cubic-bezier(.2,.7,.2,1) backwards; }
+@keyframes drill-fwd { from { transform: translateX(56px); opacity: 0; } }
+@keyframes drill-back { from { transform: translateX(-56px); opacity: 0; } }
+
+.drill-rows.fwd tbody tr:not(.skeleton) { animation: row-fwd .32s cubic-bezier(.2,.7,.2,1) backwards; animation-delay: calc(var(--i) * 24ms); }
+.drill-rows.back tbody tr:not(.skeleton) { animation: row-back .28s ease-out backwards; animation-delay: calc(var(--i) * 12ms); }
+@keyframes row-fwd { from { transform: translateX(34px); opacity: 0; } }
+@keyframes row-back { from { transform: translateX(-24px); opacity: 0; } }
+
+/* босилган қатор ажралиб туради, қолганлари чиқиб кетади */
+.drill-rows tbody tr { transition: opacity .2s ease-in, transform .2s ease-in; }
+.drill-rows.leaving { pointer-events: none; }
+.drill-rows.leaving tbody tr:not(.picked), .drill-rows.leaving tfoot { opacity: 0; transform: translateX(-30px); }
+.drill-rows.leaving tbody tr.picked td { background: var(--brand) !important; color: #fff; transition: background .12s; }
+.drill-rows.leaving tbody tr.picked .link, .drill-rows.leaving tbody tr.picked .chev { color: #fff; }
+.drill-rows.leaving tbody tr.picked .chev { transform: translateX(8px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .drill-view, .drill-rows tbody tr, .skeleton td span { animation: none !important; transition: none !important; }
+}

@@ -27,8 +27,8 @@ export function InseminatorsPage() {
         level === 'resp'
           ? 'Республика бўйича осеменатор ходимлари тўғрисида маълумотлар'
           : level === 'region'
-          ? `${regionName} вилояти бўйича осеменатор ходимлари тўғрисида маълумотлар`
-          : `${districtName} тумани бўйича осеменатор ходимлари`
+          ? `${regionName} бўйича осеменатор ходимлари тўғрисида маълумотлар`
+          : `${districtName} бўйича осеменатор ходимлари`
       }
       columns={[
         { key: 'count', label: 'сони', num: true },
@@ -131,7 +131,7 @@ export function InseminatorDetail() {
   const back = `/inseminators?region=${ins.region_id || ''}&district=${ins.district_id || ''}`;
   return (
     <div>
-      <PageHeader title={`${ins.region_name || ''} вилояти ${ins.district_name || ''} туманида фаолият кўрсатувчи осеменатор ${ins.full_name}`}>
+      <PageHeader title={`${ins.region_name || ''} ${ins.district_name || ''}да фаолият кўрсатувчи осеменатор ${ins.full_name}`}>
         <button className="btn" onClick={() => setEdit(true)}>Маълумотни таҳрирлаш</button>
       </PageHeader>
       <Crumbs items={[{ label: 'Осеменаторлар', to: back }, { label: ins.full_name }]} />

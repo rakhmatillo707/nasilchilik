@@ -30,7 +30,7 @@ function SemenDrill() {
       endpoint="semen"
       toolbar={<FarmerPicker endpoint="/inseminators" placeholder="Осеменаторни қидириш: ФИШ, тел, паспорт…" onPick={(i) => nav(`/semen/inseminator/${i.id}`)} />}
       title={({ level, regionName, districtName }) =>
-        level === 'resp' ? 'Республика бўйича уруғ ҳисоби' : level === 'region' ? `${regionName} вилояти бўйича уруғ ҳисоби` : `${districtName} тумани бўйича уруғ ҳисоби`
+        level === 'resp' ? 'Республика бўйича уруғ ҳисоби' : level === 'region' ? `${regionName} бўйича уруғ ҳисоби` : `${districtName} бўйича уруғ ҳисоби`
       }
       columns={[
         { key: 'start_staff', label: 'ходим сони', group: 'йил бошида', num: true },
@@ -122,7 +122,7 @@ export function SemenInseminator() {
   if (!ins) return <div className="muted">Юкланмоқда…</div>;
   return (
     <div>
-      <PageHeader title={`${ins.region_name || ''} вилояти ${ins.district_name || ''} туманида фаолият кўрсатувчи осеменатор ${ins.full_name} бўйича ${tab === 'ledger' ? 'уруғ ҳисоби' : 'уруғ буюртмалари'}`}>
+      <PageHeader title={`${ins.region_name || ''} ${ins.district_name || ''}да фаолият кўрсатувчи осеменатор ${ins.full_name} бўйича ${tab === 'ledger' ? 'уруғ ҳисоби' : 'уруғ буюртмалари'}`}>
         {tab === 'ledger' && <YearSelect value={year} onChange={(y) => setSp({ tab, year: y })} />}
       </PageHeader>
       <Crumbs items={[{ label: 'Уруғ ҳисоби', to: `/semen?region=${ins.region_id || ''}&district=${ins.district_id || ''}&year=${year}` }, { label: ins.full_name }]} />

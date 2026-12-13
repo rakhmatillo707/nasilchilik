@@ -8,7 +8,7 @@ if ((await one('SELECT count(*)::int AS c FROM farmers')).c > 0) {
   process.exit(0);
 }
 
-const d = await one(`SELECT d.id, d.region_id FROM districts d JOIN regions r ON r.id=d.region_id WHERE r.name='Андижон' AND d.name='Избоскан'`);
+const d = await one(`SELECT d.id, d.region_id FROM districts d JOIN regions r ON r.id=d.region_id WHERE r.name='Андижон вилояти' AND d.name='Избоскан тумани'`);
 const breed = async (n) => (await one('SELECT id FROM breeds WHERE name_cyr=$1', [n])).id;
 const holst = await breed('Голштейн');
 const angus = await breed('Ангус');

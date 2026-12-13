@@ -7,8 +7,8 @@ const api = Router();
 /* ---------- Ҳудудлар ---------- */
 api.get('/regions', async (_req, res) => res.json(await q('SELECT * FROM regions ORDER BY id')));
 api.get('/districts', async (req, res) => {
-  if (req.query.region_id) return res.json(await q('SELECT * FROM districts WHERE region_id=$1 ORDER BY name', [req.query.region_id]));
-  res.json(await q('SELECT * FROM districts ORDER BY name'));
+  if (req.query.region_id) return res.json(await q('SELECT * FROM districts WHERE region_id=$1 ORDER BY sort_order, name', [req.query.region_id]));
+  res.json(await q('SELECT * FROM districts ORDER BY region_id, sort_order, name'));
 });
 api.get('/mahallas', async (req, res) => {
   res.json(

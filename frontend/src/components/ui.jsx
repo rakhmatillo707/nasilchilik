@@ -287,7 +287,7 @@ export function Toaster() {
 }
 
 /* ---------- Жадвал ---------- */
-export function Table({ columns, rows, onRowClick, totals, empty = 'Маълумот йўқ', loading, numbered = true }) {
+export function Table({ columns, rows, onRowClick, totals, empty = 'Маълумот йўқ', loading, numbered = true, skeleton = 0, activeId }) {
   const cols = numbered ? [{ key: '__n', label: '№', render: (_r, i) => i + 1, align: 'center', width: 40 }, ...columns] : columns;
   const hasGroups = cols.some((c) => c.group);
   const headRow1 = [];
@@ -325,7 +325,17 @@ export function Table({ columns, rows, onRowClick, totals, empty = 'Маълум
           )}
         </thead>
         <tbody>
-          {loading && (
+          {loading &&
+            Array.from({ length: skeleton }, (_, i) => (
+              <tr key={'s' + i} className="skeleton">
+                {cols.map((c) => (
+                  <td key={c.key}>
+                    <span />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          {loading && !skeleton && (
             <tr>
               <td colSpan={cols.length} className="muted center">Юкланмоқда…</td>
             </tr>
@@ -337,7 +347,7 @@ export function Table({ columns, rows, onRowClick, totals, empty = 'Маълум
           )}
           {!loading &&
             rows?.map((r, i) => (
-              <tr key={r.id ?? i} className={onRowClick ? 'clickable' : ''} onClick={onRowClick ? () => onRowClick(r) : undefined}>
+              <tr key={r.id ?? i} style={{ '--i': Math.min(i, 20) }} className={(onRowClick ? 'clickable' : '') + (activeId && activeId === r.id ? ' picked' : '')} onClick={onRowClick ? () => onRowClick(r) : undefined}>
                 {cols.map((c) => (
                   <td key={c.key} className={c.align ? 'al-' + c.align : c.num ? 'al-right' : ''}>
                     {cell(c, r, i)}
@@ -346,7 +356,7 @@ export function Table({ columns, rows, onRowClick, totals, empty = 'Маълум
               </tr>
             ))}
         </tbody>
-        {totals && rows?.length > 0 && (
+        {totals && !loading && rows?.length > 0 && (
           <tfoot>
             <tr>
               {cols.map((c, idx) => (
@@ -514,10 +524,12 @@ export function Crumbs({ items }) {
 }
 
 /** Вилоят/туман номлари ва навигация "нон увоқлари" */
+const geoNames = new Map(); // босилган қатор номи дарҳол сарлавҳада чиқиши учун
 export function useGeoNames(region, district) {
   const r = useApi(region ? `/geo/region/${region}` : null).data;
   const d = useApi(district ? `/geo/district/${district}` : null).data;
-  return { regionName: r?.name || '', districtName: d?.name || '' };
+  const pick = (kind, id, row) => (!id ? '' : String(row?.id) === String(id) ? row.name : geoNames.get(kind + id) || '');
+  return { regionName: pick('r', region, r), districtName: pick('d', district, d) };
 }
 
 export function DrillCrumbs({ drill, base = [] }) {
@@ -538,12 +550,38 @@ export function DrillReport({ endpoint, columns, title, extra = {}, children, ac
   const { region, district, year, go } = drill;
   const { regionName, districtName } = useGeoNames(region, district);
   const path = district ? null : `/reports/${endpoint}${qs({ region_id: region, year, ...extra })}`;
-  const { data, loading, error } = useApi(path, []);
+  const { data, error, loadedPath } = useApi(path, []);
+  const ready = loadedPath === path; // эски даража қаторларини янгисида кўрсатмаслик учун
   const level = district ? 'district' : region ? 'region' : 'resp';
   const heading = title({ level, regionName, districtName });
 
+  // Кириш/чиқиш йўналиши: чуқурроқ кирилса — ўнгдан, орқага қайтилса — чапдан
+  const depth = district ? 2 : region ? 1 : 0;
+  const place = `${region}/${district}`;
+  const prev = useRef({ depth, place, dir: '' });
+  if (prev.current.place !== place) prev.current = { depth, place, dir: depth < prev.current.depth ? 'back' : 'fwd' };
+  const dir = prev.current.dir;
+
+  const [picked, setPicked] = useState(null);
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    clearTimeout(timer.current);
+    setPicked(null);
+    if (prev.current.dir) window.scrollTo(0, 0);
+  }, [place]);
+
+  const open = (r) => {
+    if (picked) return;
+    geoNames.set((region ? 'd' : 'r') + r.id, r.name);
+    const next = region ? { district: r.id } : { region: r.id };
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return go(next);
+    setPicked(r.id);
+    timer.current = setTimeout(() => go(next), 220);
+  };
+
   return (
-    <div>
+    <div className="drill">
       <PageHeader title={heading}>
         {actions}
         <YearSelect value={year} onChange={(y) => go({ year: y })} />
@@ -552,22 +590,33 @@ export function DrillReport({ endpoint, columns, title, extra = {}, children, ac
       {toolbar && <div className="toolbar">{toolbar}</div>}
       {error && <div className="alert">{error}</div>}
       {district ? (
-        children(drill)
+        <div key={place} className={`drill-view ${dir}`}>
+          {children(drill)}
+        </div>
       ) : (
+        <div key={place} className={`drill-view drill-rows ${dir}${picked ? ' leaving' : ''}`}>
         <Table
-          loading={loading}
-          rows={data}
+          loading={!ready}
+          skeleton={region ? 12 : 14}
+          activeId={picked}
+          rows={ready && !error ? data : []}
           totals
           columns={[
             {
               key: 'name',
-              label: region ? 'Туман номи' : 'Ҳудудлар',
-              render: (r) => <a className="link">{r.name}</a>,
+              label: region ? 'Туман / шаҳар' : 'Ҳудудлар',
+              render: (r) => (
+                <a className="link drill-link">
+                  {r.name}
+                  <span className="chev">›</span>
+                </a>
+              ),
             },
             ...columns,
           ]}
-          onRowClick={(r) => (region ? go({ district: r.id }) : go({ region: r.id }))}
+          onRowClick={open}
         />
+        </div>
       )}
     </div>
   );

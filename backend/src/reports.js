@@ -20,10 +20,10 @@ async function aggregate(req, base, aggs) {
   const baseSql = base(ph);
   let groupSql, key;
   if (req.query.region_id) {
-    groupSql = `SELECT id, name, name AS sort FROM districts WHERE region_id = ${ph(req.query.region_id)}`;
+    groupSql = `SELECT id, name, sort_order AS sort FROM districts WHERE region_id = ${ph(req.query.region_id)}`;
     key = 'district_id';
   } else {
-    groupSql = `SELECT id, name, lpad(id::text, 4, '0') AS sort FROM regions`;
+    groupSql = `SELECT id, name, id AS sort FROM regions`;
     key = 'region_id';
   }
   return q(

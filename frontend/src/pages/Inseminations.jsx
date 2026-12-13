@@ -13,8 +13,8 @@ export function InseminationsPage() {
         level === 'resp'
           ? 'Республика бўйича уруғлантириш бўйича маълумотлар'
           : level === 'region'
-          ? `${regionName} вилояти бўйича уруғлантириш бўйича маълумотлар`
-          : `${districtName} тумани бўйича уруғлантириш бўйича маълумотлар`
+          ? `${regionName} бўйича уруғлантириш бўйича маълумотлар`
+          : `${districtName} бўйича уруғлантириш бўйича маълумотлар`
       }
       columns={[
         { key: 'total', label: 'сони', group: 'уруғлантирилди', num: true },
@@ -64,7 +64,7 @@ export function FarmerInseminations() {
   if (!f) return <div className="muted">Юкланмоқда…</div>;
   return (
     <div>
-      <PageHeader title={`${f.district_name || ''} туманидаги чорвадор ${f.full_name}нинг чорваси бўйича уруғлантириш маълумотлари`}>
+      <PageHeader title={`${f.district_name || ''}даги чорвадор ${f.full_name}нинг чорваси бўйича уруғлантириш маълумотлари`}>
         <button className="btn btn-primary" onClick={() => setEdit({ insem_date: today() })}>
           + Янги маълумот қўшиш
         </button>

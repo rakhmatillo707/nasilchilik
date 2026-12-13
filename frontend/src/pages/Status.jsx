@@ -44,8 +44,8 @@ export function StatusPage() {
           level === 'resp'
             ? 'Республика бўйича чорва ҳайвонларидаги жорий ҳолат бўйича маълумот'
             : level === 'region'
-            ? `${regionName} вилояти бўйича чорва ҳайвонларининг жорий ҳолати`
-            : `${districtName} тумани бўйича чорва ҳайвонларининг жорий ҳолати`
+            ? `${regionName} бўйича чорва ҳайвонларининг жорий ҳолати`
+            : `${districtName} бўйича чорва ҳайвонларининг жорий ҳолати`
         }
         columns={[
           { key: 'farmers', label: 'чорвадор', group: 'жами', num: true },
@@ -118,7 +118,7 @@ export function StatusFarmer() {
   const female = sex === 'female';
   return (
     <div>
-      <PageHeader title={`${f.region_name || ''} вилояти ${f.district_name || ''} туманидаги чорвадор ${f.full_name}нинг чорва ҳайвонларининг жорий ҳолати`} />
+      <PageHeader title={`${f.region_name || ''} ${f.district_name || ''}даги чорвадор ${f.full_name}нинг чорва ҳайвонларининг жорий ҳолати`} />
       <Crumbs items={[{ label: 'Жорий ҳолат', to: `/status?region=${f.region_id || ''}&district=${f.district_id || ''}${female ? '' : '&sex=male'}` }, { label: f.full_name }]} />
       <Table
         loading={loading}

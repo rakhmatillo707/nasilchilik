@@ -12,6 +12,8 @@ CREATE TABLE IF NOT EXISTS districts (
   UNIQUE (region_id, name)
 );
 
+ALTER TABLE districts ADD COLUMN IF NOT EXISTS sort_order INT NOT NULL DEFAULT 999;
+
 -- 0. Маълумотлар: зот
 CREATE TABLE IF NOT EXISTS breeds (
   id SERIAL PRIMARY KEY,

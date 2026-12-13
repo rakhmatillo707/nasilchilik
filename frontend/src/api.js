@@ -55,20 +55,21 @@ export function useApi(path, initial = null) {
   const [loading, setLoading] = useState(!!path);
   const [error, setError] = useState(null);
   const [tick, setTick] = useState(0);
+  const [loadedPath, setLoadedPath] = useState(null);
   useEffect(() => {
     if (!path) return;
     let alive = true;
     setLoading(true);
     api(path)
-      .then((d) => alive && (setData(d), setError(null)))
-      .catch((e) => alive && setError(e.message))
+      .then((d) => alive && (setData(d), setError(null), setLoadedPath(path)))
+      .catch((e) => alive && (setError(e.message), setLoadedPath(path)))
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;
     };
   }, [path, tick]);
   const reload = useCallback(() => setTick((t) => t + 1), []);
-  return { data, loading, error, reload };
+  return { data, loading, error, reload, loadedPath };
 }
 
 /* ---------- форматлаш ---------- */

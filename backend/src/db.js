@@ -2,7 +2,7 @@ import pg from 'pg';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GEO, BREEDS, PERIODS } from './geo.js';
+import { GEO, DISTRICT_FIXES, BREEDS, PERIODS } from './geo.js';
 
 // DATE → 'YYYY-MM-DD' сатр, NUMERIC/BIGINT → сон
 pg.types.setTypeParser(1082, (v) => v);
@@ -31,17 +31,42 @@ export async function tx(fn) {
   }
 }
 
+/**
+ * Вилоят/туман номларини geo.js билан мослаштиради.
+ * Мавжуд қаторлар id'си сақланган ҳолда қайта номланади, етишмаганлари қўшилади.
+ */
+async function syncGeo(db) {
+  const regions = (await db.query('SELECT id, name FROM regions')).rows;
+  const districts = (await db.query('SELECT id, region_id, name, sort_order FROM districts')).rows;
+
+  for (const [name, { t, s }] of Object.entries(GEO)) {
+    const short = name.replace(/ вилояти$/, '');
+    let region = regions.find((r) => r.name === name) || regions.find((r) => r.name === short);
+    if (!region) region = (await db.query('INSERT INTO regions(name) VALUES ($1) RETURNING id, name', [name])).rows[0];
+    else if (region.name !== name) await db.query('UPDATE regions SET name=$2 WHERE id=$1', [region.id, name]);
+
+    const own = districts.filter((d) => d.region_id === region.id);
+    const wanted = [...t.map((n) => ({ full: `${n} тумани`, old: n })), ...s.map((n) => ({ full: `${n} шаҳри` }))];
+    for (const [i, w] of wanted.entries()) {
+      const row = own.find((d) => d.name === w.full) || (w.old && own.find((d) => (DISTRICT_FIXES[d.name] || d.name) === w.old));
+      if (!row) await db.query('INSERT INTO districts(region_id, name, sort_order) VALUES ($1,$2,$3)', [region.id, w.full, i]);
+      else if (row.name !== w.full || row.sort_order !== i) await db.query('UPDATE districts SET name=$2, sort_order=$3 WHERE id=$1', [row.id, w.full, i]);
+    }
+  }
+
+  // Наманган шаҳри ичидаги туман — алоҳида вилоят тумани эмас; ишлатилмаган бўлсагина олиб ташлаймиз
+  await db.query(`DELETE FROM districts d WHERE d.name='Давлатобод'
+    AND NOT EXISTS (SELECT 1 FROM farmers x WHERE x.district_id=d.id)
+    AND NOT EXISTS (SELECT 1 FROM inseminators x WHERE x.district_id=d.id)
+    AND NOT EXISTS (SELECT 1 FROM inseminator_areas x WHERE x.district_id=d.id)
+    AND NOT EXISTS (SELECT 1 FROM market_listings x WHERE x.district_id=d.id)`);
+}
+
 export async function migrate() {
   const dir = path.dirname(fileURLToPath(import.meta.url));
   await pool.query(fs.readFileSync(path.join(dir, 'schema.sql'), 'utf8'));
 
-  const { c } = await one('SELECT count(*)::int AS c FROM regions');
-  if (c === 0) {
-    for (const [region, districts] of Object.entries(GEO)) {
-      const r = await one('INSERT INTO regions(name) VALUES ($1) RETURNING id', [region]);
-      for (const d of districts) await q('INSERT INTO districts(region_id, name) VALUES ($1,$2)', [r.id, d]);
-    }
-  }
+  await tx(syncGeo);
   if ((await one('SELECT count(*)::int AS c FROM breeds')).c === 0) {
     for (const b of BREEDS) await q('INSERT INTO breeds(species,name_cyr,name_lat,name_ru) VALUES ($1,$2,$3,$4)', b);
   }
