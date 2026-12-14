@@ -77,11 +77,13 @@ void main() {
     await t.tap(find.text('Чорвадорлар'));
     await t.pumpAndSettle();
     expect(sent.first.url.toString(), 'http://192.168.1.5:4000/api/health');
+    expect(find.byTooltip('Чорвадор қўшиш'), findsNothing); // қўшиш фақат туман ичида
 
     await t.tap(find.text('Андижон вилояти'));
     await t.pumpAndSettle();
     expect(sent.last.url.queryParameters['region_id'], '1');
     expect(sent.last.headers['Authorization'], 'Bearer t');
+    expect(find.byTooltip('Чорвадор қўшиш'), findsNothing);
     await t.tap(find.text('Асака тумани'));
     await t.pumpAndSettle();
     expect(find.text('Алиев Вали'), findsOneWidget);

@@ -14,8 +14,6 @@ DrillSpec farmersSpec() => DrillSpec(
       cols: const [Col('count', 'чорвадор', sum: true), Col('cattle', 'қорамол', sum: true), Col('sheep', 'қўй', sum: true)],
       searchHint: 'Чорвадорни қидириш…',
       onPerson: (c, f) => go<void>(c, FarmerPage(f['id'] as int)),
-      addLabel: 'Чорвадор қўшиш',
-      onAdd: addFarmer,
       district: FarmersListPage.new,
     );
 

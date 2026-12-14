@@ -20,8 +20,6 @@ DrillSpec inseminatorsSpec() => DrillSpec(
       searchIn: '/inseminators',
       searchHint: 'Осеменаторни қидириш…',
       onPerson: (c, i) => go<void>(c, InseminatorPage(i['id'] as int)),
-      addLabel: 'Осеменатор қўшиш',
-      onAdd: addInseminator,
       district: InseminatorsListPage.new,
     );
 

@@ -16,12 +16,15 @@ export function InseminatorsPage() {
     <DrillReport
       endpoint="inseminators"
       actions={
-        <button
-          className="btn btn-primary"
-          onClick={() => setAdd({ region_id: drill.region, district_id: drill.district, areas: drill.region ? [{ region_id: drill.region, district_id: drill.district }] : [] })}
-        >
-          + Янги осеменатор қўшиш
-        </button>
+        // ёзув туманга қўшилади — тугма ҳам фақат туман ичида
+        drill.district && (
+          <button
+            className="btn btn-primary"
+            onClick={() => setAdd({ region_id: drill.region, district_id: drill.district, areas: [{ region_id: drill.region, district_id: drill.district }] })}
+          >
+            + Янги осеменатор қўшиш
+          </button>
+        )
       }
       title={({ level, regionName, districtName }) =>
         level === 'resp'

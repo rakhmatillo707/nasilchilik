@@ -26,9 +26,12 @@ export function FarmersPage() {
       endpoint="farmers"
       byYear={false}
       actions={
-        <button className="btn btn-primary" onClick={() => setAdd({ region_id: drill.region, district_id: drill.district })}>
-          + Янги чорвадор қўшиш
-        </button>
+        // ёзув туманга қўшилади — тугма ҳам фақат туман ичида
+        drill.district && (
+          <button className="btn btn-primary" onClick={() => setAdd({ region_id: drill.region, district_id: drill.district })}>
+            + Янги чорвадор қўшиш
+          </button>
+        )
       }
       toolbar={drill.district ? null : <FarmerPicker onPick={(f) => nav(`/farmers/${f.id}`)} />}
       title={({ level, regionName, districtName }) =>

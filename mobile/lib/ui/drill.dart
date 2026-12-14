@@ -32,10 +32,8 @@ class DrillSpec {
   final String? searchHint;
   final String searchIn;
   final void Function(BuildContext context, Rec person)? onPerson;
-  final String? addLabel;
-  final void Function(BuildContext context, Place p, VoidCallback reload)? onAdd;
   final List<Widget> Function(BuildContext context)? top;
-  const DrillSpec({this.tab = '', required this.title, required this.report, this.extra = const {}, required this.cols, this.byYear = true, this.lead = true, required this.district, this.searchHint, this.searchIn = '/farmers', this.onPerson, this.addLabel, this.onAdd, this.top});
+  const DrillSpec({this.tab = '', required this.title, required this.report, this.extra = const {}, required this.cols, this.byYear = true, this.lead = true, required this.district, this.searchHint, this.searchIn = '/farmers', this.onPerson, this.top});
 }
 
 class YearButton extends StatelessWidget {
@@ -87,7 +85,6 @@ class _DrillPageState extends State<DrillPage> {
         sub: here.regionName ?? 'Республика бўйича',
         actions: [if (spec.byYear) YearButton(year, (y) => setState(() => year = y))],
         search: spec.onPerson == null ? null : SearchLauncher(hint: spec.searchHint!, onTap: () => go(context, PersonSearchPage(endpoint: spec.searchIn, hint: 'ФИШ, телефон ёки паспорт', onPick: spec.onPerson!))),
-        add: spec.onAdd == null ? null : AddButton(spec.addLabel!, () => spec.onAdd!(context, here, () => list.currentState?.reload())),
         body: DataList(
           key: list,
           path: path('/reports/${spec.report}', {'region_id': here.regionId, 'year': year, ...spec.extra}),
