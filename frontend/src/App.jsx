@@ -5,9 +5,9 @@ import { Toaster } from './components/ui.jsx';
 import { ConfirmHost } from './components/dialog.jsx';
 import { InstallButton } from './components/install.jsx';
 import { Avatar } from './components/avatar.jsx';
-import { Glyph, TabBar, useMobile } from './components/mobile.jsx';
+import { Glyph, TabBar, signOut, useMobile } from './components/mobile.jsx';
 import Login from './pages/Login.jsx';
-import UsersPage, { PasswordModal } from './pages/Users.jsx';
+import UsersPage, { PasswordModal, ROLE_LABEL } from './pages/Users.jsx';
 import ProfilePage from './pages/Profile.jsx';
 import TodayPage from './pages/Today.jsx';
 import DataPage from './pages/Data.jsx';
@@ -99,19 +99,25 @@ export default function App() {
         <InstallButton className="in-menu" />
         <div className="side-note">Дастурий маҳсулотни ишлаб чиқиш жараёнида зарурат юзасидан шаклларга ўзгариш ва қўшимчалар киритилиши мумкин.</div>
         <div className="user">
-          <Link to="/profile" title="Профиль">
+          <NavLink to="/profile" className="user-card" title={`${name} — профилни очиш`}>
             <Avatar user={user} />
-          </Link>
-          <div className="user-info">
-            <Link to="/profile" className="user-main">
+            <span className="user-info">
               <b>{name}</b>
-            </Link>
-            <small>{user.position || user.role}</small>
-            <div className="user-links">
-              <Link to="/profile">профиль</Link>
-              <a onClick={() => setPwd(true)}>парол</a>
-              <a onClick={() => session.clear()}>чиқиш</a>
-            </div>
+              <small>{user.position || ROLE_LABEL[user.role]}</small>
+            </span>
+            <svg className="user-go" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 5l7 7-7 7" />
+            </svg>
+          </NavLink>
+          <div className="user-acts">
+            <button type="button" onClick={() => setPwd(true)}>
+              <Glyph name="key" size={16} />
+              Парол
+            </button>
+            <button type="button" className="out" onClick={signOut}>
+              <Glyph name="out" size={16} />
+              Чиқиш
+            </button>
           </div>
         </div>
       </aside>

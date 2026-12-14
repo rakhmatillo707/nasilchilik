@@ -30,8 +30,21 @@ a:hover { text-decoration: underline; }
 .brand b { display: block; font-size: 16px; color: #fff; }
 .brand small, .user small { color: #9db0d0; font-size: 12px; }
 .logo { width: 42px; height: 42px; flex-shrink: 0; display: block; }
-.user { display: flex; gap: 10px; align-items: center; flex-shrink: 0; padding: 14px 16px; border-top: 1px solid #ffffff1a; }
-.user b { display: block; color: #fff; }
+.user { flex-shrink: 0; margin: 4px 8px 10px; border: 1px solid #ffffff1f; border-radius: 12px; background: #ffffff0f; overflow: hidden; }
+.user-card { display: flex; align-items: center; gap: 10px; padding: 10px; color: inherit; transition: background .15s; }
+.user-card:hover { background: #ffffff14; text-decoration: none; }
+.user-card .avatar { width: 40px; height: 40px; background: var(--brand); font-size: 15px; font-weight: 600; box-shadow: 0 0 0 2px #ffffff38; }
+.user-info { flex: 1; }
+.user-info b, .user-info small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-info b { color: #fff; font-size: 14px; line-height: 1.35; }
+.user-go { flex-shrink: 0; color: #9db0d0; transition: transform .2s, color .15s; }
+.user-card:hover .user-go, .user-card.active .user-go { color: #fff; transform: translateX(2px); }
+.user-acts { display: flex; border-top: 1px solid #ffffff1f; }
+.user-acts button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 0 6px; border: 0; background: none; color: #c5d5f2; font: inherit; font-size: 13px; cursor: pointer; transition: background .15s, color .15s; }
+.user-acts button + button { border-left: 1px solid #ffffff1f; }
+.user-acts button:hover { background: #ffffff1a; color: #fff; }
+.user-acts .out:hover { background: #c23b3240; color: #ffc9c4; }
+.user-card:focus-visible, .user-acts button:focus-visible { outline: 2px solid #9dbcff; outline-offset: -2px; border-radius: 11px; }
 .avatar { width: 38px; height: 38px; border-radius: 50%; background: #35538a; display: grid; place-items: center; font-size: 12px; }
 nav { padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; }
 .sidebar nav { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #ffffff33 transparent; }
@@ -174,8 +187,6 @@ input:disabled, select:disabled { background: #f3f5f7; }
 .card-foot { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 8px; }
 
 .user-info { min-width: 0; }
-.user-links { display: flex; gap: 10px; margin-top: 2px; font-size: 12px; }
-.user-links a { color: #a9c4f7; }
 
 .login-page { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; background: linear-gradient(135deg, #14233f, #2559c7); padding: 20px; }
 .login-card { background: #fff; border-radius: 12px; padding: 28px; width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 20px 60px #0004; }
@@ -752,8 +763,6 @@ button.menu-item { width: 100%; border: 0; background: none; font: inherit; text
 .avatar-md { width: 48px; height: 48px; font-size: 17px; font-weight: 600; }
 .user-main { display: flex; flex: 1; gap: 10px; align-items: center; min-width: 0; color: inherit; }
 .user-main:hover { text-decoration: none; }
-.user .user-main b { overflow-wrap: anywhere; }
-.user .user-main:hover b { text-decoration: underline; }
 /* саҳифа бутун экранни эгаллайди: .content четларидаги бўш жой (--px, --pt, --pb) қопланади */
 .profile { --px: 28px; --pt: 22px; --pb: 60px; display: flex; flex-direction: column; min-height: 100vh; margin: calc(-1 * var(--pt)) calc(-1 * var(--px)) calc(-1 * var(--pb)); padding: 0 40px 40px; background: var(--panel); }
 .profile-cover { height: 180px; flex-shrink: 0; margin: 0 -40px; background: linear-gradient(120deg, #14233f, var(--brand)); }

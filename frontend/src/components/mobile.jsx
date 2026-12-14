@@ -91,6 +91,10 @@ export function Sheet({ onClose, children, label, rowId }) {
 }
 
 /* ---------- Пастки меню ---------- */
+export const signOut = async () => {
+  if (await ask({ tone: 'warn', title: 'Чиқасизми?', text: 'Қайта кириш учун логин ва парол керак бўлади.', ok: 'Чиқиш' })) session.clear();
+};
+
 export function TabBar({ user, name, onPassword }) {
   const [open, setOpen] = useState(false);
   const { pathname, search } = useLocation();
@@ -99,9 +103,6 @@ export function TabBar({ user, name, onPassword }) {
   const deep = pathname.split('/').filter(Boolean).length > 1 || new URLSearchParams(search).has('region');
   // ҳавола орқали тўғридан-тўғри кирилган бўлса — орқада саҳифа йўқ, бўлим бошига қайтамиз
   const back = () => (window.history.state?.idx > 0 ? nav(-1) : nav('/' + pathname.split('/')[1]));
-  const signOut = async () => {
-    if (await ask({ tone: 'warn', title: 'Чиқасизми?', text: 'Қайта кириш учун логин ва парол керак бўлади.', ok: 'Чиқиш' })) session.clear();
-  };
 
   return (
     <>
