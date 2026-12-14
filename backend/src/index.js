@@ -69,6 +69,8 @@ app.use((err, _req, res, _next) => {
   let message = err.message || 'Сервер хатоси';
   if (err.code === '23503') message = 'Бу ёзувга боғланган маълумотлар бор, аввал уларни ўчиринг';
   if (err.code === '23505') message = 'Бундай ёзув аллақачон мавжуд';
+  if (err.code === '23502') message = `Мажбурий майдон тўлдирилмаган: ${err.column}`;
+  if (err.code?.startsWith('22')) message = 'Киритилган қиймат нотўғри (сана ёки сонни текширинг)';
   if (status >= 500) {
     console.error(err);
     if (PROD) message = 'Сервер хатоси';

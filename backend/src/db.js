@@ -11,7 +11,11 @@ pg.types.setTypeParser(20, (v) => (v === null ? null : parseInt(v, 10)));
 
 export const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL || 'postgres://postgres:postgres@localhost:5432/nasilchilik',
+  // сервер UTC'да бўлса ҳам current_date Тошкент санаси бўлсин
+  options: '-c timezone=Asia/Tashkent',
 });
+// бўш турган уланиш узилса (база қайта ишга тушса) сервер йиқилмасин — pool ўзи қайта уланади
+pool.on('error', (e) => console.error('База уланиши узилди:', e.message));
 
 export const q = async (text, params) => (await pool.query(text, params)).rows;
 export const one = async (text, params) => (await pool.query(text, params)).rows[0] || null;

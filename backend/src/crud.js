@@ -21,7 +21,9 @@ export function pick(body, fields) {
   return out;
 }
 
-export async function insertRow(db, table, data) {
+// Бўш қолдирилган майдон → устуннинг DEFAULT қиймати (нарх → 0, қолганлари → NULL)
+export async function insertRow(db, table, input) {
+  const data = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== null));
   const cols = Object.keys(data);
   if (!cols.length) throw new HttpError(400, 'Маълумот бўш');
   const sql = `INSERT INTO ${table} (${cols.join(',')}) VALUES (${cols.map((_, i) => '$' + (i + 1)).join(',')}) RETURNING *`;
@@ -31,8 +33,10 @@ export async function insertRow(db, table, data) {
 export async function updateRow(db, table, id, data) {
   const cols = Object.keys(data);
   if (!cols.length) return (await db.query(`SELECT * FROM ${table} WHERE id=$1`, [id])).rows[0];
-  const sql = `UPDATE ${table} SET ${cols.map((c, i) => `${c}=$${i + 1}`).join(',')} WHERE id=$${cols.length + 1} RETURNING *`;
-  const row = (await db.query(sql, [...Object.values(data), id])).rows[0];
+  const params = [];
+  const set = cols.map((c) => `${c}=${data[c] === null ? 'DEFAULT' : '$' + params.push(data[c])}`);
+  const sql = `UPDATE ${table} SET ${set.join(',')} WHERE id=$${params.push(id)} RETURNING *`;
+  const row = (await db.query(sql, params)).rows[0];
   if (!row) throw new HttpError(404, 'Топилмади');
   return row;
 }

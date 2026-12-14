@@ -376,8 +376,8 @@ api.use(
       tx(async (db) => {
         const row = await updateRow(db, 'payments', id, data);
         await db.query(
-          `UPDATE subscriptions SET sub_date=$2, amount=$3, start_date=coalesce($4::date,start_date), end_date=coalesce($5::date,end_date) WHERE payment_id=$1`,
-          [id, row.pay_date, row.amount, body.start_date || null, body.end_date || null]
+          `UPDATE subscriptions SET sub_date=$2, amount=$3, start_date=coalesce($4::date,start_date), end_date=coalesce($5::date,end_date), farmer_id=$6 WHERE payment_id=$1`,
+          [id, row.pay_date, row.amount, body.start_date || null, body.end_date || null, row.farmer_id]
         );
         return row;
       }),

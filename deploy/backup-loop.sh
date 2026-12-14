@@ -1,6 +1,7 @@
 #!/bin/sh
 # Ҳар куни Тошкент вақти билан 02:00 да (21:00 UTC) базанинг тўлиқ нусхасини /backups га сақлайди,
 # KEEP_DAYS кундан эскиларини ўчиради.
+set -o pipefail   # pg_dump хато берса, бўш файл «ok» деб сақланмасин
 mkdir -p /backups
 TARGET=$(( ${BACKUP_HOUR_UTC:-21} * 3600 ))
 while true; do

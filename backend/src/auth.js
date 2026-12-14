@@ -47,7 +47,8 @@ export async function requireAuth(req, _res, next) {
   const u = await one('SELECT * FROM users WHERE id=$1', [payload.sub]);
   if (!u || !u.is_active) return next(new HttpError(401, 'Фойдаланувчи фаол эмас'));
   req.user = u;
-  if (u.role === 'viewer' && req.method !== 'GET') return next(new HttpError(403, 'Сизда ўзгартириш ҳуқуқи йўқ'));
+  const ownPassword = req.originalUrl.split('?')[0] === '/api/auth/password'; // ўз паролини ҳамма алмаштира олади
+  if (u.role === 'viewer' && req.method !== 'GET' && !ownPassword) return next(new HttpError(403, 'Сизда ўзгартириш ҳуқуқи йўқ'));
   next();
 }
 

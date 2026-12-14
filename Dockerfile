@@ -9,6 +9,7 @@ RUN npm run build
 # ---------- 2) API сервер ----------
 FROM node:22-alpine
 ENV NODE_ENV=production
+ENV TZ=Asia/Tashkent
 WORKDIR /app/backend
 COPY backend/package.json backend/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
