@@ -1,0 +1,23 @@
+# Бепул синов/намойиш варианти: Render (сайт + API) + Neon (PostgreSQL).
+# Render → New → Blueprint → шу репозиторий. DATABASE_URL сўралганда Neon'даги
+# уланиш сатрини қўйинг («Connection pooling» ўчирилган ҳолда).
+# Ҳақиқий иш учун — DEPLOY.md даги VPS варианти.
+services:
+  - type: web
+    name: nasilchilik
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_USER
+        value: admin
+      - key: ADMIN_PASSWORD # Render → Environment бўлимида кўринади
+        generateValue: true
+      - key: ADMIN_NAME
+        value: Администратор
