@@ -39,12 +39,7 @@ a:hover { text-decoration: underline; }
 .user-info b { color: #fff; font-size: 14px; line-height: 1.35; }
 .user-go { flex-shrink: 0; color: #9db0d0; transition: transform .2s, color .15s; }
 .user-card:hover .user-go, .user-card.active .user-go { color: #fff; transform: translateX(2px); }
-.user-acts { display: flex; border-top: 1px solid #ffffff1f; }
-.user-acts button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 0 6px; border: 0; background: none; color: #c5d5f2; font: inherit; font-size: 13px; cursor: pointer; transition: background .15s, color .15s; }
-.user-acts button + button { border-left: 1px solid #ffffff1f; }
-.user-acts button:hover { background: #ffffff1a; color: #fff; }
-.user-acts .out:hover { background: #c23b3240; color: #ffc9c4; }
-.user-card:focus-visible, .user-acts button:focus-visible { outline: 2px solid #9dbcff; outline-offset: -2px; border-radius: 11px; }
+.user-card:focus-visible { outline: 2px solid #9dbcff; outline-offset: -2px; border-radius: 11px; }
 .avatar { width: 38px; height: 38px; border-radius: 50%; background: #35538a; display: grid; place-items: center; font-size: 12px; }
 nav { padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; }
 .sidebar nav { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #ffffff33 transparent; }
@@ -708,9 +703,6 @@ body.sheet-open { overflow: hidden; }
 .menu-item:active, .menu-item.active { background: var(--brand-2); }
 .menu-ico { width: 40px; height: 40px; flex-shrink: 0; display: grid; place-items: center; border-radius: 10px; background: var(--brand-2); color: var(--brand); }
 .install.in-sheet { flex-shrink: 0; margin: 4px 18px 8px; }
-.menu-foot { flex-shrink: 0; display: flex; gap: 8px; padding: 10px 18px 4px; border-top: 1px solid #edf0f3; }
-.menu-foot button { flex: 1; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 13px; background: #f1f4f6; font: inherit; font-size: 15px; font-weight: 600; color: var(--text); cursor: pointer; }
-.menu-foot .red { background: #fcedeb; color: var(--red); }
 
 @media (max-width: 900px), (max-width: 1000px) and (max-height: 500px) {
   .no-year .year-select { display: none; }
@@ -777,7 +769,8 @@ button.menu-item { width: 100%; border: 0; background: none; font: inherit; text
 .profile-photo label.busy { opacity: .6; }
 .profile-photo label:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
 .profile-photo input { position: absolute; width: 1px; height: 1px; padding: 0; opacity: 0; pointer-events: none; }
-.profile-photo .danger { color: var(--red); }
+.profile .danger { color: var(--red); }
+.profile .danger:hover { background: #fcedeb; border-color: #f0c4c0; }
 .profile-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin: 36px 0 28px; }
 .profile-info > div { display: grid; grid-template-columns: 52px 1fr; column-gap: 16px; align-items: center; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: #fafbfe; }
 .profile-info .menu-ico { grid-row: span 2; width: 52px; height: 52px; border-radius: 13px; }
@@ -785,6 +778,7 @@ button.menu-item { width: 100%; border: 0; background: none; font: inherit; text
 .profile-info dd { align-self: start; min-width: 0; margin: 2px 0 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
 .profile-info .muted { font-weight: 400; }
 .profile-acts { display: flex; flex-wrap: wrap; gap: 12px; }
+.profile-acts .out { margin-left: auto; }
 .menu-profile { flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-top: 1px solid #edf0f3; color: var(--text); }
 .menu-profile:hover { text-decoration: none; }
 .menu-profile b { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
@@ -808,5 +802,5 @@ button.menu-item { width: 100%; border: 0; background: none; font: inherit; text
   .profile-info > div { padding: 14px; }
   .profile-info .menu-ico { width: 46px; height: 46px; }
   .profile-info dd { font-size: 17px; }
-  .profile-acts .btn { flex: 1 1 100%; }
+  .profile-acts .btn { flex: 1 1 100%; margin-left: 0; }
 }

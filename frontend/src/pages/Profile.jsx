@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api, session, fmtDate } from '../api.js';
 import { FormModal, Phone, ask, toast } from '../components/ui.jsx';
 import { readPhoto } from '../components/photo.jsx';
-import { Glyph } from '../components/mobile.jsx';
+import { Glyph, signOut } from '../components/mobile.jsx';
 import { Avatar } from '../components/avatar.jsx';
 import { PHONE } from './Farmers.jsx';
 import { PasswordModal, ROLE_LABEL, ROLE_OPTS } from './Users.jsx';
@@ -91,6 +91,9 @@ export default function ProfilePage({ user }) {
         </button>
         <button type="button" className="btn" onClick={() => setPwd(true)}>
           <Glyph name="key" size={20} /> Паролни алмаштириш
+        </button>
+        <button type="button" className="btn danger out" onClick={signOut}>
+          <Glyph name="out" size={20} /> Чиқиш
         </button>
       </div>
       {edit && (

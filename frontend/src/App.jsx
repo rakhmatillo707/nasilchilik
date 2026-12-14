@@ -5,9 +5,9 @@ import { Toaster } from './components/ui.jsx';
 import { ConfirmHost } from './components/dialog.jsx';
 import { InstallButton } from './components/install.jsx';
 import { Avatar } from './components/avatar.jsx';
-import { Glyph, TabBar, signOut, useMobile } from './components/mobile.jsx';
+import { Glyph, TabBar, useMobile } from './components/mobile.jsx';
 import Login from './pages/Login.jsx';
-import UsersPage, { PasswordModal, ROLE_LABEL } from './pages/Users.jsx';
+import UsersPage, { ROLE_LABEL } from './pages/Users.jsx';
 import ProfilePage from './pages/Profile.jsx';
 import TodayPage from './pages/Today.jsx';
 import DataPage from './pages/Data.jsx';
@@ -34,7 +34,6 @@ const TODAY = new Date().toLocaleDateString('ru-RU', { day: '2-digit', month: '2
 
 export default function App() {
   const [user, setUser] = useState(session.token ? session.user : null);
-  const [pwd, setPwd] = useState(false);
   const mobile = useMobile();
   const location = useLocation();
 
@@ -109,16 +108,6 @@ export default function App() {
               <path d="M9 5l7 7-7 7" />
             </svg>
           </NavLink>
-          <div className="user-acts">
-            <button type="button" onClick={() => setPwd(true)}>
-              <Glyph name="key" size={16} />
-              Парол
-            </button>
-            <button type="button" className="out" onClick={signOut}>
-              <Glyph name="out" size={16} />
-              Чиқиш
-            </button>
-          </div>
         </div>
       </aside>
       <main className="content">
@@ -147,8 +136,7 @@ export default function App() {
           </Routes>
         </div>
       </main>
-      {mobile && <TabBar user={user} name={name} onPassword={() => setPwd(true)} />}
-      {pwd && <PasswordModal onClose={() => setPwd(false)} />}
+      {mobile && <TabBar user={user} name={name} />}
       <ConfirmHost />
       <Toaster />
     </div>

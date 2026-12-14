@@ -128,10 +128,6 @@ class _NavItem extends StatelessWidget {
 class _MenuPage extends StatelessWidget {
   const _MenuPage();
 
-  Future<void> _signOut(BuildContext context) async {
-    if (await ask(context, title: 'Чиқасизми?', text: 'Қайта кириш учун логин ва парол керак бўлади.', ok: 'Чиқиш', icon: Icons.logout)) Session.I.signOut();
-  }
-
   @override
   Widget build(BuildContext context) {
     void open(Widget page) => go<void>(context, page);
@@ -144,8 +140,6 @@ class _MenuPage extends StatelessWidget {
       if (Session.I.isAdmin) MenuRow(Icons.admin_panel_settings_outlined, 'Фойдаланувчилар', 'логин ва ҳуқуқлар', () => open(const UsersPage())),
       const SizedBox(height: 14),
       ProfileRow(() => open(const ProfilePage())),
-      MenuRow(Icons.key_outlined, 'Паролни алмаштириш', null, () => open(passwordForm())),
-      MenuRow(Icons.logout, 'Чиқиш', null, () => _signOut(context), color: C.red),
       const SizedBox(height: 16),
     ]);
   }

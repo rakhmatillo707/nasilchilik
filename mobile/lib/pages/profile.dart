@@ -37,7 +37,7 @@ class ProfileRow extends StatelessWidget {
             contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             leading: Avatar(u),
             title: Text(_name(u), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-            subtitle: const Text('Профиль: расм, логин, телефон', style: TextStyle(color: C.muted, fontSize: 13.5)),
+            subtitle: const Text('Профиль, парол, чиқиш', style: TextStyle(color: C.muted, fontSize: 13.5)),
             trailing: const Icon(Icons.chevron_right, color: C.muted),
             onTap: onTap,
           );
@@ -92,6 +92,10 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _remove() async {
     if (await ask(context, title: 'Расм ўчирилсинми?', text: 'Профилингизда расм ўрнига исмингиз ҳарфлари кўринади.', ok: 'Ўчириш', danger: true, icon: Icons.delete_outline) && mounted) await _savePhoto(null);
+  }
+
+  Future<void> _signOut() async {
+    if (await ask(context, title: 'Чиқасизми?', text: 'Қайта кириш учун логин ва парол керак бўлади.', ok: 'Чиқиш', icon: Icons.logout)) Session.I.signOut();
   }
 
   void _edit(Rec u) => go<void>(
@@ -152,6 +156,8 @@ class _ProfilePageState extends State<ProfilePage> {
               FilledButton.icon(onPressed: () => _edit(u), icon: const Icon(Icons.edit_outlined, size: 19), label: const Text('Таҳрирлаш')),
               const SizedBox(height: 10),
               OutlinedButton.icon(onPressed: () => go<void>(context, passwordForm()), icon: const Icon(Icons.key_outlined, size: 19), label: const Text('Паролни алмаштириш')),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: C.red), onPressed: _signOut, icon: const Icon(Icons.logout, size: 19), label: const Text('Чиқиш')),
             ]);
           },
         ),

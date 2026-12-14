@@ -171,6 +171,15 @@ void main() {
     expect(jsonDecode(sent.last.body), {'full_name': 'Тест Админ', 'username': 'yangi', 'phone': '+998 90 123 45 67', 'position': null, 'role': 'admin'});
     expect(Session.I.user?['username'], 'yangi');
     expect(find.text('+998 90 123 45 67'), findsOneWidget);
+
+    // чиқиш профил ичида
+    await t.ensureVisible(find.text('Чиқиш'));
+    await t.tap(find.text('Чиқиш'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Чиқиш').last);
+    await t.pumpAndSettle();
+    expect(Session.I.signedIn, isFalse);
+    expect(find.text('Кириш'), findsOneWidget);
   });
 
   testWidgets('сессия тугаса кириш саҳифасига қайтади', (t) async {

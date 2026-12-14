@@ -90,12 +90,12 @@ export function Sheet({ onClose, children, label, rowId }) {
   );
 }
 
-/* ---------- Пастки меню ---------- */
 export const signOut = async () => {
   if (await ask({ tone: 'warn', title: 'Чиқасизми?', text: 'Қайта кириш учун логин ва парол керак бўлади.', ok: 'Чиқиш' })) session.clear();
 };
 
-export function TabBar({ user, name, onPassword }) {
+/* ---------- Пастки меню ---------- */
+export function TabBar({ user, name }) {
   const [open, setOpen] = useState(false);
   const { pathname, search } = useLocation();
   const nav = useNavigate();
@@ -154,18 +154,10 @@ export function TabBar({ user, name, onPassword }) {
                 <Avatar user={user} className="avatar-md" />
                 <span className="peer-body">
                   <b>{name}</b>
-                  <small>Профиль: расм, логин, телефон</small>
+                  <small>Профиль, парол, чиқиш</small>
                 </span>
                 <i className="peer-go" />
               </NavLink>
-              <div className="menu-foot">
-                <button type="button" onClick={() => (close(), onPassword())}>
-                  <Glyph name="key" size={20} /> Парол
-                </button>
-                <button type="button" className="red" onClick={() => (close(), signOut())}>
-                  <Glyph name="out" size={20} /> Чиқиш
-                </button>
-              </div>
             </>
           )}
         </Sheet>
