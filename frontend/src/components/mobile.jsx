@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { createPortal } from 'react-dom';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { session } from '../api.js';
-import { MOBILE } from './popover.jsx';
+import { MOBILE, useSwipeClose } from './popover.jsx';
 import { ask } from './dialog.jsx';
 import { InstallButton } from './install.jsx';
 
@@ -59,6 +59,7 @@ export function Sheet({ onClose, children, label, rowId }) {
   const done = useRef(onClose);
   done.current = onClose;
   const close = useCallback(() => setClosing(true), []);
+  useSwipeClose(panel, !closing, close);
   useEffect(() => {
     if (!closing) return;
     const t = setTimeout(() => done.current(), 170);

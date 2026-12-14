@@ -8,6 +8,67 @@ export const MOBILE = '(max-width: 900px), (max-width: 1000px) and (max-height: 
 export const isMobile = () => window.matchMedia(MOBILE).matches;
 
 /**
+ * Пастдан чиққан ойнани бармоқ билан пастга суриб ёпиш. Ичидаги рўйхат сурилган бўлса — аввал рўйхат бошига қайтади.
+ * on — ойна очиқ ва суриш ишлайдими
+ */
+export function useSwipeClose(panel, on, close) {
+  const done = useRef(close);
+  done.current = close;
+  useEffect(() => {
+    const p = panel.current;
+    if (!on || !p) return;
+    p.style.transform = p.style.transition = '';
+    let s = null; // бошланган суриш
+    const scrolled = (el) => {
+      for (; el; el = el.parentElement) {
+        if (el.scrollTop > 0) return true;
+        if (el === p) return false;
+      }
+    };
+    const start = (e) => {
+      s = e.touches.length === 1 && !scrolled(e.target) ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: e.timeStamp, dy: 0, v: 0, drag: false } : null;
+    };
+    const move = (e) => {
+      if (!s) return;
+      const dx = e.touches[0].clientX - s.x;
+      const dy = e.touches[0].clientY - s.y;
+      if (!s.drag) {
+        if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+        if (dy <= Math.abs(dx) || !e.cancelable) return void (s = null); // ёнга ёки юқорига — бу ёпиш эмас
+        s.drag = true;
+        p.style.transition = 'none';
+      }
+      e.preventDefault();
+      const y = Math.max(0, dy);
+      s.v = (y - s.dy) / Math.max(1, e.timeStamp - s.t); // px/ms
+      s.t = e.timeStamp;
+      s.dy = y;
+      p.style.transform = `translateY(${y}px)`;
+    };
+    const end = (e) => {
+      const g = s;
+      s = null;
+      if (!g?.drag) return;
+      const flick = g.v > 0.5 && e.timeStamp - g.t < 80;
+      // ёпилиш анимацияси ойна турган жойдан давом этади
+      if (e.type === 'touchend' && (flick || g.dy > Math.min(110, p.offsetHeight / 3))) return done.current();
+      p.style.transition = 'transform .2s ease-out';
+      p.style.transform = '';
+    };
+    p.addEventListener('touchstart', start, { passive: true });
+    p.addEventListener('touchmove', move, { passive: false });
+    p.addEventListener('touchend', end);
+    p.addEventListener('touchcancel', end);
+    return () => {
+      p.removeEventListener('touchstart', start);
+      p.removeEventListener('touchmove', move);
+      p.removeEventListener('touchend', end);
+      p.removeEventListener('touchcancel', end);
+    };
+  }, [on]); // eslint-disable-line
+}
+
+/**
  * Очиладиган ойнача: компьютерда майдон остида, телефонда пастдан.
  * match — эни майдондан кичик бўлмайди; drop — телефонда ҳам майдон остида қолади (ёзиб туриладиган майдонлар учун)
  */
@@ -16,6 +77,7 @@ export function Popover({ anchor, open, onClose, children, match = false, drop =
   const [shown, setShown] = useState(open);
   const [pos, setPos] = useState({});
   if (open && !shown) setShown(true);
+  useSwipeClose(panel, open && shown && !drop && isPhone(), onClose);
 
   useEffect(() => {
     if (open) return;
