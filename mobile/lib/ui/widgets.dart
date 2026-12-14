@@ -18,6 +18,8 @@ void toast(String text, {bool error = false}) {
     ?..clearSnackBars()
     ..showSnackBar(SnackBar(
       backgroundColor: error ? C.red : const Color(0xFF1D6B42),
+      // пастки тугмаларни ёпиб қўймасин
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 76),
       duration: Duration(milliseconds: error ? 4000 : 2200),
       content: Row(children: [
         Icon(error ? Icons.error_outline : Icons.check_circle_outline, color: Colors.white, size: 20),
@@ -33,7 +35,7 @@ Future<bool> ask(BuildContext context, {required String title, required String t
   final yes = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
-      icon: CircleAvatar(radius: 28, backgroundColor: danger ? C.redSoft : C.brandSoft, child: Icon(icon ?? (danger ? Icons.delete_outline : Icons.info_outline), color: color, size: 28)),
+      icon: Icon(icon ?? (danger ? Icons.delete_outline : Icons.info_outline), color: color, size: 34),
       title: Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
       content: Text(text, textAlign: TextAlign.center, style: const TextStyle(color: C.muted, height: 1.4)),
       actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -78,14 +80,15 @@ Future<void> callPhone(Object? phone) async {
 
 class StatusBadge extends StatelessWidget {
   final String text;
-  const StatusBadge(this.text, {super.key});
+  final String? prefix;
+  const StatusBadge(this.text, {super.key, this.prefix});
   @override
   Widget build(BuildContext context) {
     final (bg, fg) = statusColors(text);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
-      child: Text(text, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: fg)),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(5)),
+      child: Text(prefix == null ? text : '$prefix: $text', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: fg)),
     );
   }
 }
@@ -101,7 +104,7 @@ class Panel extends StatelessWidget {
   Widget build(BuildContext context) => Material(
         color: color,
         clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: C.line)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: const BorderSide(color: C.line)),
         child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
       );
 }
@@ -164,6 +167,87 @@ class _SkeletonState extends State<Skeleton> with SingleTickerProviderStateMixin
       );
 }
 
+/// Рўйхат юкланаётганда: икки чизиқли қаторлар
+class RowSkeleton extends StatelessWidget {
+  const RowSkeleton({super.key});
+  @override
+  Widget build(BuildContext context) {
+    Widget bar(double w) => Container(width: w, height: 12, decoration: BoxDecoration(color: const Color(0xFFE6EBEE), borderRadius: BorderRadius.circular(6)));
+    return Semantics(
+      label: 'Юкланмоқда',
+      child: ColoredBox(
+        color: Colors.white,
+        child: Column(children: [
+          for (var i = 0; i < 7; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+              child: Row(children: [Column(crossAxisAlignment: CrossAxisAlignment.start, children: [bar(150), const SizedBox(height: 9), bar(210)])]),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Бош саҳифадаги бўлимлар қатори ичида эканини билдиради
+class InTabs extends InheritedWidget {
+  final TabController controller;
+  final int index;
+  const InTabs({super.key, required this.controller, required this.index, required super.child});
+  static InTabs? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<InTabs>();
+  @override
+  bool updateShouldNotify(InTabs old) => old.controller != controller || old.index != index;
+}
+
+/// Саҳифа: ҳамма бошқарув пастда, бош бармоқ етадиган қаторда — орқага · қидирув · йил/фильтр · қўшиш.
+/// Бош саҳифадаги бўлимлар ичида сарлавҳа ва «орқага» чиқмайди
+class SectionPage extends StatelessWidget {
+  final String title;
+  final String? sub;
+  final List<Widget> actions;
+  final Widget body;
+  final Widget? search;
+  final AddButton? add;
+  const SectionPage({super.key, required this.title, this.sub, this.actions = const [], required this.body, this.search, this.add});
+
+  @override
+  Widget build(BuildContext context) {
+    final tabs = InTabs.of(context) != null;
+    final back = !tabs && Navigator.canPop(context);
+    final plus = add != null && Session.I.canEdit ? add : null;
+    final bar = [
+      if (back)
+        SizedBox(
+          width: 52,
+          height: 48,
+          child: OutlinedButton(
+            style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
+            onPressed: () => Navigator.maybePop(context),
+            child: const Icon(Icons.arrow_back, semanticLabel: 'Орқага'),
+          ),
+        ),
+      if (search != null) Expanded(child: search!) else if (plus == null && actions.isNotEmpty) const Spacer(),
+      ...actions,
+      // қидирув бўлмаса тугма бутун энини эгаллайди ва номи билан чиқади
+      if (plus != null) search == null ? Expanded(child: plus) : AddButton(plus.label, plus.onTap, compact: true),
+    ];
+    return Scaffold(
+      appBar: tabs ? null : AppBar(automaticallyImplyLeading: false, title: BarTitle(title, sub)),
+      body: Column(children: [
+        Expanded(child: MediaQuery.removePadding(context: context, removeBottom: true, child: body)),
+        if (bar.isNotEmpty)
+          Container(
+            decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: C.line))),
+            child: SafeArea(
+              top: false,
+              child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), child: Row(spacing: 8, children: bar)),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
 /// Битта ёзувни юклаб кўрсатади
 class Loader<T> extends StatefulWidget {
   final Future<T> Function() load;
@@ -198,8 +282,8 @@ class _LoaderState<T> extends State<Loader<T>> {
   @override
   Widget build(BuildContext context) {
     if (data != null) return widget.builder(data as T, _load);
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
+    return SectionPage(
+      title: widget.title,
       body: error != null
           ? Center(child: Message(error!, icon: Icons.cloud_off_outlined, onRetry: _load))
           : const SingleChildScrollView(padding: EdgeInsets.all(12), child: Skeleton()),
@@ -332,14 +416,22 @@ class SearchLauncher extends StatelessWidget {
   final VoidCallback onTap;
   const SearchLauncher({super.key, required this.hint, required this.onTap});
   @override
-  Widget build(BuildContext context) => Panel(
-        onTap: onTap,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        child: Row(children: [
+  Widget build(BuildContext context) => Material(
+        color: C.bg,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: const BorderSide(color: C.line)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(children: [
           const Icon(Icons.search, color: C.muted),
           const SizedBox(width: 10),
-          Expanded(child: Text(hint, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF8A96A3), fontSize: 15))),
-        ]),
+          Expanded(child: Text(hint, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted, fontSize: 15))),
+            ]),
+          ),
+        ),
       );
 }
 
@@ -349,9 +441,13 @@ class ActButton extends StatelessWidget {
   final String label;
   final Color bg, fg;
   final VoidCallback onTap;
-  const ActButton.edit(this.onTap, {super.key}) : icon = Icons.edit_outlined, label = 'таҳрир', bg = C.brandSoft, fg = C.brand;
-  const ActButton.delete(this.onTap, {super.key}) : icon = Icons.delete_outline, label = 'ўчир', bg = C.redSoft, fg = C.red;
-  const ActButton.check(this.onTap, {super.key}) : icon = Icons.fact_check_outlined, label = 'текширув', bg = C.brand, fg = Colors.white;
+
+  /// Қаторда доим кўринадими (акс ҳолда «⋮» ичида)
+  final bool primary;
+  const ActButton.edit(this.onTap, {super.key}) : primary = false, icon = Icons.edit_outlined, label = 'таҳрир', bg = C.brandSoft, fg = C.brand;
+  const ActButton.delete(this.onTap, {super.key}) : primary = false, icon = Icons.delete_outline, label = 'ўчир', bg = C.redSoft, fg = C.red;
+  const ActButton.check(this.onTap, {super.key}) : primary = true, icon = Icons.fact_check_outlined, label = 'текширув', bg = C.brand, fg = Colors.white;
+  String get menuLabel => fg == C.red ? 'Ўчириш' : 'Таҳрирлаш';
   @override
   Widget build(BuildContext context) => FilledButton(
         style: FilledButton.styleFrom(
@@ -366,14 +462,71 @@ class ActButton extends StatelessWidget {
       );
 }
 
+/// Пастдан чиқадиган амаллар рўйхати
+Future<void> showActions(BuildContext context, String title, List<ActButton> actions) async {
+  final a = await showModalBottomSheet<ActButton>(
+    context: context,
+    builder: (c) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+          child: Row(children: [
+            Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600))),
+          ]),
+        ),
+        const Divider(),
+        for (final a in actions)
+          ListTile(
+            minTileHeight: 54,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 28),
+            leading: Icon(a.icon, color: a.fg),
+            title: Text(a.menuLabel, style: TextStyle(fontSize: 16, color: a.fg == C.red ? C.red : C.text)),
+            onTap: () => Navigator.pop(c, a),
+          ),
+        const SizedBox(height: 6),
+      ]),
+    ),
+  );
+  a?.onTap();
+}
+
 class AddButton extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
-  const AddButton(this.label, this.onTap, {super.key});
+
+  /// Фақат «+» (номи босиб турганда чиқади)
+  final bool compact;
+  const AddButton(this.label, this.onTap, {super.key, this.compact = false});
   @override
-  Widget build(BuildContext context) => Session.I.canEdit
-      ? FloatingActionButton.extended(onPressed: onTap, icon: const Icon(Icons.add), label: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)))
-      : const SizedBox.shrink();
+  Widget build(BuildContext context) => compact
+      ? Tooltip(
+          message: label,
+          child: FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(56, 48), padding: EdgeInsets.zero), onPressed: onTap, child: const Icon(Icons.add, size: 26)),
+        )
+      : FilledButton.icon(onPressed: onTap, icon: const Icon(Icons.add), label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis));
+}
+
+/// Меню қатори: белги, номи ва қисқа изоҳи
+class MenuRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? sub;
+  final VoidCallback onTap;
+  final Color color;
+  const MenuRow(this.icon, this.title, this.sub, this.onTap, {super.key, this.color = C.brand});
+  @override
+  Widget build(BuildContext context) => Material(
+        color: Colors.white,
+        child: ListTile(
+          minTileHeight: sub == null ? 54 : 62,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+          shape: const Border(bottom: BorderSide(color: Color(0xFFEEF1F4))),
+          leading: Icon(icon, color: color),
+          title: Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: color == C.red ? C.red : C.text)),
+          subtitle: sub == null ? null : Text(sub!, style: const TextStyle(color: C.muted, fontSize: 13.5)),
+          onTap: onTap,
+        ),
+      );
 }
 
 /// Саҳифа ичидаги бўлимларни алмаштириш
@@ -385,7 +538,7 @@ class Tabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SegmentedButton<int>(
         showSelectedIcon: false,
-        style: SegmentedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: C.muted, selectedBackgroundColor: C.brandSoft, selectedForegroundColor: C.brand, side: const BorderSide(color: C.line), minimumSize: const Size(0, 46)),
+        style: SegmentedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: C.muted, selectedBackgroundColor: C.brandSoft, selectedForegroundColor: C.brand, side: const BorderSide(color: C.line), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)), minimumSize: const Size(0, 44)),
         segments: [for (var i = 0; i < labels.length; i++) ButtonSegment(value: i, label: FittedBox(child: Text(labels[i])))],
         selected: {value},
         onSelectionChanged: (v) => onChanged(v.first),
@@ -400,7 +553,7 @@ class BarTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-        if ((sub ?? '').isNotEmpty) Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: Color(0xFFB5D3C4), fontWeight: FontWeight.w400)),
+        if ((sub ?? '').isNotEmpty) Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: C.muted, fontWeight: FontWeight.w400)),
       ]);
 }
 
@@ -472,22 +625,21 @@ class _PersonSearchPageState extends State<PersonSearchPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Қидириш')),
-        body: Column(children: [
-          Padding(padding: const EdgeInsets.all(12), child: SearchField(hint: widget.hint, onChanged: _search, autofocus: true)),
-          Expanded(
+  Widget build(BuildContext context) => SectionPage(
+        title: 'Қидириш',
+        search: SearchField(hint: widget.hint, onChanged: _search, autofocus: true),
+        body: SizedBox.expand(
             child: q.length < 2
                 ? const SingleChildScrollView(child: Message('Камида 2 та ҳарф ёки рақам ёзинг', icon: Icons.person_search_outlined))
                 : error != null
                     ? SingleChildScrollView(child: Message(error!, icon: Icons.cloud_off_outlined, onRetry: () => _search(q)))
                     : rows == null
-                        ? const SingleChildScrollView(padding: EdgeInsets.symmetric(horizontal: 12), child: Skeleton(count: 3))
+                        ? const SingleChildScrollView(padding: EdgeInsets.all(12), child: Skeleton(count: 3))
                         : rows!.isEmpty
                             ? const SingleChildScrollView(child: Message('Топилмади'))
                             : ListView.separated(
                                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                                padding: EdgeInsets.fromLTRB(12, 0, 12, 20 + MediaQuery.paddingOf(context).bottom),
+                                padding: const EdgeInsets.all(12),
                                 itemCount: rows!.length,
                                 separatorBuilder: (_, _) => const SizedBox(height: 8),
                                 itemBuilder: (c, i) {
@@ -506,7 +658,6 @@ class _PersonSearchPageState extends State<PersonSearchPage> {
                                     ]),
                                   );
                                 }),
-          ),
-        ]),
+        ),
       );
 }

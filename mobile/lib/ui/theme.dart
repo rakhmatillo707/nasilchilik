@@ -14,19 +14,21 @@ class C {
 
 ThemeData appTheme() {
   final scheme = ColorScheme.fromSeed(seedColor: C.brand, primary: C.brand, error: C.red, surface: Colors.white);
-  OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c, width: w));
-  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
+  OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: c, width: w));
+  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(10));
   const strong = TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600);
   return ThemeData(
     colorScheme: scheme,
     scaffoldBackgroundColor: C.bg,
     appBarTheme: const AppBarTheme(
-      backgroundColor: C.dark,
-      foregroundColor: Colors.white,
+      backgroundColor: Colors.white,
+      foregroundColor: C.text,
+      surfaceTintColor: Colors.transparent,
+      shape: Border(bottom: BorderSide(color: C.line)),
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white),
+      titleTextStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: C.text),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -52,10 +54,9 @@ ThemeData appTheme() {
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
       showDragHandle: true,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
     ),
-    dialogTheme: DialogThemeData(backgroundColor: Colors.white, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
-    floatingActionButtonTheme: const FloatingActionButtonThemeData(backgroundColor: C.brand, foregroundColor: Colors.white),
+    dialogTheme: DialogThemeData(backgroundColor: Colors.white, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
     snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, shape: shape),
     dividerTheme: const DividerThemeData(color: C.line, space: 1, thickness: 1),
   );

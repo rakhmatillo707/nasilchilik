@@ -13,6 +13,7 @@ const _orderStatus = ['актив', 'етказилди', 'бекор қилин
 DrillSpec semenSpec() => DrillSpec(
       title: 'Уруғ ҳисоби',
       report: 'semen',
+      lead: false,
       cols: const [
         Col('start_staff', 'йил бошида, ходим', sum: true),
         Col('start_qty', 'йил бошида, уруғ', sum: true),
@@ -50,8 +51,9 @@ class _DistrictPage extends StatefulWidget {
 class _DistrictPageState extends State<_DistrictPage> {
   final list = GlobalKey<DataListState>();
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: BarTitle('Уруғ ҳисоби · ${widget.place.year}', widget.place.districtName)),
+  Widget build(BuildContext context) => SectionPage(
+        title: 'Уруғ ҳисоби · ${widget.place.year}',
+        sub: widget.place.districtName,
         body: DataList(
           key: list,
           path: path('/reports/semen/inseminators', {'district_id': widget.place.districtId, 'year': widget.place.year}),
@@ -97,8 +99,10 @@ class _OrdersPageState extends State<OrdersPage> {
   int year = curYear;
   Object? region, status;
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const BarTitle('Уруғ буюртмалари', 'Республика бўйича'), actions: [YearButton(year, (y) => setState(() => year = y))]),
+  Widget build(BuildContext context) => SectionPage(
+        title: 'Уруғ буюртмалари',
+        sub: 'Республика бўйича',
+        actions: [YearButton(year, (y) => setState(() => year = y))],
         body: DataList(
           key: list,
           path: path('/orders', {'region_id': region, 'status': status, 'year': year}),
@@ -201,12 +205,11 @@ class _SemenInseminatorPageState extends State<SemenInseminatorPage> {
   Widget build(BuildContext context) => Loader<Rec>(
         title: 'Уруғ ҳисоби',
         load: () => apiRec('/inseminators/${widget.id}'),
-        builder: (ins, _) => Scaffold(
-          appBar: AppBar(
-            title: BarTitle('${ins['full_name']}', joinText([ins['region_name'], ins['district_name']])),
-            actions: [if (!orders) YearButton(year, (y) => setState(() => year = y))],
-          ),
-          floatingActionButton: AddButton(orders ? 'Буюртма қўшиш' : 'Кирим / чиқим', _add),
+        builder: (ins, _) => SectionPage(
+          title: '${ins['full_name']}',
+          sub: joinText([ins['region_name'], ins['district_name']]),
+          actions: [if (!orders) YearButton(year, (y) => setState(() => year = y))],
+          add: AddButton(orders ? 'Буюртма қўшиш' : 'Кирим / чиқим', _add),
           body: DataList(
             key: list,
             path: orders ? '/orders?inseminator_id=${widget.id}' : '/semen-transactions?inseminator_id=${widget.id}',
@@ -215,7 +218,6 @@ class _SemenInseminatorPageState extends State<SemenInseminatorPage> {
             },
             transform: orders ? null : (r) => semenLedger(r, year),
             totals: orders,
-            fabSpace: true,
             empty: orders ? 'Буюртма йўқ' : '$year йилда ҳаракат йўқ',
             title: (r) => orders ? 'Буюртма · ${fmtDate(r['order_date'])}' : '${fmtDate(r['tx_date'])} · ${r['tx_type']}',
             header: [

@@ -67,24 +67,21 @@ class _MarketPageState extends State<MarketPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          title: const BarTitle('Маркетплейс', 'чорва савдоси'),
+  Widget build(BuildContext context) => SectionPage(
+          title: 'Маркетплейс',
+          sub: 'чорва савдоси',
           actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: Badge(isLabelVisible: _active > 0, label: Text('$_active'), offset: const Offset(-4, 4), child: IconButton(tooltip: 'Фильтр', onPressed: _filter, icon: const Icon(Icons.tune))),
-            ),
+            _active == 0
+                ? IconButton(tooltip: 'Фильтр', onPressed: _filter, icon: const Icon(Icons.tune, color: C.brand))
+                : TextButton.icon(onPressed: _filter, icon: const Icon(Icons.tune), label: Text('$_active', semanticsLabel: 'Фильтр: $_active')),
           ],
-        ),
-        floatingActionButton: AddButton('Эълон қўшиш', () => _edit({'species': 'қорамол', 'status': 'актив', 'region_id': filter['region_id'], 'district_id': filter['district_id']})),
+        search: SearchField(key: ValueKey(_searchKey), hint: 'ФИШ, телефон, зоти…', initial: search, onChanged: (v) => setState(() => search = v)),
+        add: AddButton('Эълон қўшиш', () => _edit({'species': 'қорамол', 'status': 'актив', 'region_id': filter['region_id'], 'district_id': filter['district_id']})),
         body: DataList(
           key: list,
           path: path('/market', {...filter, 'search': search}),
           title: (_) => '',
-          fabSpace: true,
           empty: 'Эълон топилмади',
-          header: [SearchField(key: ValueKey(_searchKey), hint: 'ФИШ, телефон, зоти…', initial: search, onChanged: (v) => setState(() => search = v))],
           card: (m) => _Listing(
             m,
             onEdit: () => _edit(m),

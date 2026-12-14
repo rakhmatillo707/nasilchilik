@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, useApi, qs, fmtDate, fmtNum, SPECIES, EDUCATION } from '../api.js';
 import {
-  DrillReport, PageLoading, Trash, InfoCard, Table, FormModal, RowActions, confirmDelete, SearchBox, Tabs, PageHeader, Crumbs, StatusBadge, RegionSelect, DistrictSelect, useDrill,
+  DrillReport, PageLoading, Phone, Trash, InfoCard, Table, FormModal, RowActions, confirmDelete, SearchBox, Tabs, PageHeader, Crumbs, StatusBadge, RegionSelect, DistrictSelect, useDrill,
 } from '../components/ui.jsx';
 import { PASSPORT, PINFL, PHONE } from './Farmers.jsx';
 
@@ -31,11 +31,11 @@ export function InseminatorsPage() {
           : `${districtName} бўйича осеменатор ходимлари`
       }
       columns={[
-        { key: 'count', label: 'сони', num: true },
+        { key: 'count', label: 'сони', short: 'осеменатор', num: true },
         { key: 'service_count', label: 'хизмат сони', num: true },
-        { key: 'svc_cattle', label: 'қорамол', group: 'шундан', num: true },
-        { key: 'svc_sheep', label: 'қўй', group: 'шундан', num: true },
-        { key: 'svc_other', label: 'бошқа', group: 'шундан', num: true },
+        { key: 'svc_cattle', label: 'қорамол', short: 'қорамол', group: 'шундан', num: true },
+        { key: 'svc_sheep', label: 'қўй', short: 'қўй', group: 'шундан', num: true },
+        { key: 'svc_other', label: 'бошқа', short: 'бошқа', group: 'шундан', num: true },
       ]}
     >
       {(drill) => <InseminatorList drill={drill} />}
@@ -131,7 +131,7 @@ export function InseminatorDetail() {
   const back = `/inseminators?region=${ins.region_id || ''}&district=${ins.district_id || ''}`;
   return (
     <div>
-      <PageHeader title={`${ins.region_name || ''} ${ins.district_name || ''}да фаолият кўрсатувчи осеменатор ${ins.full_name}`}>
+      <PageHeader title={`${ins.region_name || ''} ${ins.district_name || ''}да фаолият кўрсатувчи осеменатор ${ins.full_name}`} short={ins.full_name}>
         <button className="btn" onClick={() => setEdit(true)}>Маълумотни таҳрирлаш</button>
       </PageHeader>
       <Crumbs items={[{ label: 'Осеменаторлар', to: back }, { label: ins.full_name }]} />
@@ -141,7 +141,7 @@ export function InseminatorDetail() {
           <dt>Паспорт</dt><dd>{ins.passport}</dd>
           <dt>ЖШШИР</dt><dd>{ins.pinfl}</dd>
           <dt>Туғилган сана</dt><dd>{fmtDate(ins.birth_date)}</dd>
-          <dt>Телефон</dt><dd>{ins.phone}</dd>
+          <dt>Телефон</dt><dd><Phone value={ins.phone} /></dd>
           <dt>Маълумоти</dt><dd>{ins.education}</dd>
           <dt>Манзил</dt><dd>{ins.address}</dd>
           <dt>Сертификат</dt><dd>{ins.certificate}</dd>

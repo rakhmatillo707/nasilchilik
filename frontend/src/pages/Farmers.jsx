@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, useApi, qs, fmtDate, SPECIES, ANIMAL_STATUS, SEX } from '../api.js';
 import {
-  DrillReport, PageLoading, InfoCard, DateInput, Select, Trash, Table, FormModal, RowActions, confirmDelete, SearchBox, PageHeader, Crumbs, StatusBadge, Tabs, FormGrid, BreedSelect, useBreeds, opts,
+  DrillReport, PageLoading, Phone, InfoCard, DateInput, Select, Trash, Table, FormModal, RowActions, confirmDelete, SearchBox, PageHeader, Crumbs, StatusBadge, Tabs, FormGrid, BreedSelect, useBreeds, opts,
   useDrill, FarmerPicker,
 } from '../components/ui.jsx';
 
@@ -18,6 +18,7 @@ export function FarmersPage() {
     <>
     <DrillReport
       endpoint="farmers"
+      byYear={false}
       actions={
         <button className="btn btn-primary" onClick={() => setAdd({ region_id: drill.region, district_id: drill.district })}>
           + Янги чорвадор қўшиш
@@ -32,9 +33,9 @@ export function FarmersPage() {
           : `${districtName} бўйича чорвадорлар тўғрисида маълумотлар`
       }
       columns={[
-        { key: 'count', label: 'сони', num: true },
-        { key: 'cattle', label: 'қорамол сони', num: true },
-        { key: 'sheep', label: 'қўй сони', num: true },
+        { key: 'count', label: 'сони', short: 'чорвадор', num: true },
+        { key: 'cattle', label: 'қорамол сони', short: 'қорамол', num: true },
+        { key: 'sheep', label: 'қўй сони', short: 'қўй', num: true },
       ]}
     >
       {(drill) => <FarmerList drill={drill} />}
@@ -63,8 +64,8 @@ function FarmerList({ drill }) {
           { key: 'mahalla', label: 'МФЙ' },
           { key: 'full_name', label: 'ФИШ' },
           { key: 'phone', label: 'тел рақами' },
-          { key: 'cattle_count', label: 'қорамол сони', num: true },
-          { key: 'sheep_count', label: 'қўй сони', num: true },
+          { key: 'cattle_count', label: 'қорамол сони', short: 'қорамол', num: true },
+          { key: 'sheep_count', label: 'қўй сони', short: 'қўй', num: true },
           { key: 'act', label: '', render: (r) => <RowActions onEdit={() => setEdit(r)} onDelete={() => confirmDelete(`/farmers/${r.id}`, reload)} /> },
         ]}
       />
@@ -108,7 +109,7 @@ export function FarmerDetail() {
   if (!f) return <PageLoading />;
   return (
     <div>
-      <PageHeader title={`Чорвадор ${f.full_name}нинг чорва маълумотлари`}>
+      <PageHeader title={`Чорвадор ${f.full_name}нинг чорва маълумотлари`} short={f.full_name}>
         <button className="btn" onClick={() => setEditFarmer(true)}>Маълумотни таҳрирлаш</button>
       </PageHeader>
       <Crumbs items={[{ label: 'Чорвадорлар', to: `/farmers?region=${f.region_id || ''}&district=${f.district_id || ''}` }, { label: f.full_name }]} />
@@ -116,7 +117,7 @@ export function FarmerDetail() {
         <dl>
           <dt>Ҳудуд</dt><dd>{[f.region_name, f.district_name, f.mahalla].filter(Boolean).join(', ')}</dd>
           <dt>Манзил</dt><dd>{f.address}</dd>
-          <dt>Телефон</dt><dd>{f.phone}</dd>
+          <dt>Телефон</dt><dd><Phone value={f.phone} /></dd>
           <dt>Паспорт / ЖШШИР</dt><dd>{[f.passport, f.pinfl].filter(Boolean).join(' / ')}</dd>
         </dl>
       </InfoCard>

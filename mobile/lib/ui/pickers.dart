@@ -189,7 +189,7 @@ class _Cell extends StatelessWidget {
         padding: const EdgeInsets.all(2),
         child: Material(
           color: on ? C.brand : Colors.transparent,
-          shape: StadiumBorder(side: now && !on ? const BorderSide(color: C.brand, width: 1.5) : BorderSide.none),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: now && !on ? const BorderSide(color: C.brand, width: 1.5) : BorderSide.none),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,

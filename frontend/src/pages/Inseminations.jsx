@@ -18,13 +18,13 @@ export function InseminationsPage() {
       }
       columns={[
         { key: 'total', label: 'сони', group: 'уруғлантирилди', num: true },
-        { key: 'total_sum', label: 'млн. сўм', group: 'уруғлантирилди', num: true, fmt: fmtMln, render: (r) => fmtMln(r.total_sum) },
+        { key: 'total_sum', minor: true, label: 'млн. сўм', group: 'уруғлантирилди', num: true, fmt: fmtMln, render: (r) => fmtMln(r.total_sum) },
         { key: 'progress', label: 'сони', group: 'жараёнда', num: true },
-        { key: 'progress_sum', label: 'млн. сўм', group: 'жараёнда', num: true, fmt: fmtMln, render: (r) => fmtMln(r.progress_sum) },
-        { key: 'positive', label: 'сони', group: 'натижаси ижобий', num: true },
-        { key: 'positive_sum', label: 'млн. сўм', group: 'натижаси ижобий', num: true, fmt: fmtMln, render: (r) => fmtMln(r.positive_sum) },
-        { key: 'negative', label: 'сони', group: 'қайта уруғлантиришга', num: true },
-        { key: 'negative_sum', label: 'млн. сўм', group: 'қайта уруғлантиришга', num: true, fmt: fmtMln, render: (r) => fmtMln(r.negative_sum) },
+        { key: 'progress_sum', minor: true, label: 'млн. сўм', group: 'жараёнда', num: true, fmt: fmtMln, render: (r) => fmtMln(r.progress_sum) },
+        { key: 'positive', label: 'сони', short: 'ижобий', group: 'натижаси ижобий', num: true },
+        { key: 'positive_sum', minor: true, label: 'млн. сўм', group: 'натижаси ижобий', num: true, fmt: fmtMln, render: (r) => fmtMln(r.positive_sum) },
+        { key: 'negative', label: 'сони', short: 'қайта', group: 'қайта уруғлантиришга', num: true },
+        { key: 'negative_sum', minor: true, label: 'млн. сўм', group: 'қайта уруғлантиришга', num: true, fmt: fmtMln, render: (r) => fmtMln(r.negative_sum) },
       ]}
     >
       {(drill) => <DistrictFarmers drill={drill} />}
@@ -45,10 +45,10 @@ function DistrictFarmers({ drill }) {
         { key: 'mahalla', label: 'МФЙ', group: 'чорвадор' },
         { key: 'full_name', label: 'ФИШ', group: 'чорвадор' },
         { key: 'phone', label: 'тел рақами', group: 'чорвадор' },
-        { key: 'animals', label: 'жами', group: 'чорва сони', num: true },
-        { key: 'inseminated', label: 'уруғлан-ди', group: 'чорва сони', num: true },
-        { key: 'positive', label: 'ижобий', group: 'натижаси', num: true },
-        { key: 'negative', label: 'салбий', group: 'натижаси', num: true },
+        { key: 'animals', label: 'жами', short: 'чорва', group: 'чорва сони', num: true },
+        { key: 'inseminated', label: 'уруғлан-ди', short: 'уруғланди', group: 'чорва сони', num: true },
+        { key: 'positive', label: 'ижобий', short: 'ижобий', group: 'натижаси', num: true },
+        { key: 'negative', label: 'салбий', short: 'салбий', group: 'натижаси', num: true },
         { key: 'progress', label: 'жараёнда', num: true },
       ]}
     />
@@ -64,7 +64,7 @@ export function FarmerInseminations() {
   if (!f) return <PageLoading />;
   return (
     <div>
-      <PageHeader title={`${f.district_name || ''}даги чорвадор ${f.full_name}нинг чорваси бўйича уруғлантириш маълумотлари`}>
+      <PageHeader title={`${f.district_name || ''}даги чорвадор ${f.full_name}нинг чорваси бўйича уруғлантириш маълумотлари`} short={f.full_name}>
         <button className="btn btn-primary" onClick={() => setEdit({ insem_date: today() })}>
           + Янги маълумот қўшиш
         </button>
@@ -75,7 +75,7 @@ export function FarmerInseminations() {
         rows={data}
         columns={[
           { key: 'inseminator_name', label: 'ФИШ', group: 'осеменатор' },
-          { key: 'inseminator_phone', label: 'тел рақами', group: 'осеменатор' },
+          { key: 'inseminator_phone', label: 'тел рақами', minor: true, group: 'осеменатор' },
           { key: 'species', label: 'тури', group: 'чорва' },
           { key: 'animal_breed', label: 'зоти', group: 'чорва' },
           { key: 'tag_number', label: 'рақами', group: 'чорва' },

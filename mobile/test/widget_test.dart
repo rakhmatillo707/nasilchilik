@@ -41,6 +41,12 @@ void main() {
           {'id': 1, 'name': r.url.queryParameters['region_id'] == null ? 'Андижон вилояти' : 'Асака тумани', 'count': 2, 'cattle': 5, 'sheep': 0},
         ]);
       }
+      if (p == '/api/reports/tasks') {
+        return reply([
+          {'id': 3, 'kind': 'check', 'bucket': 'late', 'total': 1, 'due_from': '2026-12-01', 'due_to': '2026-12-04', 'late_days': 10, 'in_days': -13, 'insem_id': 9, 'species': 'қорамол', 'tag_number': '123', 'farmer_id': 7, 'farmer_name': 'Алиев Вали', 'farmer_phone': '901234567', 'mahalla': 'Ибрат'},
+        ]);
+      }
+      if (p == '/api/inseminations/9') return reply({'id': 9, 'animal_id': 3, 'species': 'қорамол', 'insem_date': '2026-11-13'});
       if (p == '/api/farmers') {
         return reply([
           {'id': 7, 'full_name': 'Алиев Вали', 'phone': '+998901234567', 'cattle_count': 5, 'sheep_count': 0},
@@ -66,11 +72,10 @@ void main() {
 
   testWidgets('кириш, вилоят → туман → рўйхат, бўш форма сақланмайди', (t) async {
     await enter(t, 'to-gri-parol');
-    expect(find.text('Тест Админ'), findsOneWidget);
-    expect(sent.first.url.toString(), 'http://192.168.1.5:4000/api/health');
-
     await t.tap(find.text('Чорвадорлар'));
     await t.pumpAndSettle();
+    expect(sent.first.url.toString(), 'http://192.168.1.5:4000/api/health');
+
     await t.tap(find.text('Андижон вилояти'));
     await t.pumpAndSettle();
     expect(sent.last.url.queryParameters['region_id'], '1');
@@ -79,7 +84,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Алиев Вали'), findsOneWidget);
 
-    await t.tap(find.text('Чорвадор қўшиш'));
+    await t.tap(find.byTooltip('Чорвадор қўшиш'));
     await t.pumpAndSettle();
     await t.tap(find.text('Сақлаш'));
     await t.pumpAndSettle();
@@ -87,10 +92,58 @@ void main() {
     expect(sent.where((r) => r.method == 'POST' && r.url.path == '/api/farmers'), isEmpty);
   });
 
+  testWidgets('бўлимлар суриб алмашади, қайтилганда янгиланади; амаллар «⋮» ичида', (t) async {
+    await enter(t, 'to-gri-parol');
+    int loads(String p) => sent.where((r) => r.url.path == p).length;
+    await t.tap(find.text('Чорвадорлар'));
+    await t.pumpAndSettle();
+    expect(loads('/api/reports/farmers'), 1);
+    await t.fling(find.text('Андижон вилояти'), const Offset(-400, 0), 1500);
+    await t.pumpAndSettle();
+    expect(loads('/api/reports/inseminations'), 1);
+    await t.tap(find.text('Чорвадорлар'));
+    await t.pumpAndSettle();
+    expect(loads('/api/reports/farmers'), 2);
+
+    await t.tap(find.text('Андижон вилояти'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Асака тумани'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Амаллар'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Ўчириш'));
+    await t.pumpAndSettle();
+    expect(find.text('Ўчирилсинми?'), findsOneWidget);
+    expect(sent.where((r) => r.method == 'DELETE'), isEmpty);
+  });
+
+  testWidgets('«Бугун»: кечиккан иш кўринади, натижаси шу ердан киритилади; қолган бўлимлар менюда', (t) async {
+    t.view.physicalSize = const Size(360, 720);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await enter(t, 'to-gri-parol');
+    expect(find.text('Кечиккан 1'), findsOneWidget);
+    expect(find.text('10 кун кечикди'), findsOneWidget);
+    await t.tap(find.text('Алиев Вали'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Натижани киритиш'));
+    await t.pumpAndSettle();
+    expect(sent.last.url.path, '/api/inseminations/9');
+    expect(find.text('Текширув натижалари'), findsOneWidget);
+    await t.tap(find.byTooltip('Ёпиш'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Меню'));
+    await t.pumpAndSettle();
+    expect(find.text('Тест Админ'), findsOneWidget);
+    await t.tap(find.text('Уруғ ҳисоби'));
+    await t.pumpAndSettle();
+    expect(sent.last.url.path, '/api/reports/semen');
+  });
+
   testWidgets('сессия тугаса кириш саҳифасига қайтади', (t) async {
     await enter(t, 'to-gri-parol');
     expired = true;
-    await t.tap(find.text('Чорвадорлар'));
+    await t.tap(find.text('Уруғлантириш'));
     await t.pumpAndSettle();
     expect(find.text('Сессия муддати тугади, қайта киринг'), findsOneWidget);
     expect(find.text('Кириш'), findsOneWidget);

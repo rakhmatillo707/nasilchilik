@@ -71,9 +71,10 @@ class _DataPageState extends State<DataPage> {
       );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: BarTitle('Маълумотлар', breeds ? 'чорва зотлари' : 'биологик даврлар')),
-        floatingActionButton: AddButton(
+  Widget build(BuildContext context) => SectionPage(
+        title: 'Маълумотлар',
+        sub: breeds ? 'чорва зотлари' : 'биологик даврлар',
+        add: AddButton(
           breeds ? 'Зот қўшиш' : 'Давр қўшиш',
           () => _edit(breeds
               ? {'species': sp ?? 'қорамол', 'status': 'актив'}
@@ -82,7 +83,6 @@ class _DataPageState extends State<DataPage> {
         body: DataList(
           key: list,
           path: breeds ? path('/breeds', {'species': sp}) : '/periods',
-          fabSpace: true,
           title: (r) => '${breeds ? r['name_cyr'] : r['species']}',
           header: [
             Tabs(const ['Зоти бўйича', 'Даври бўйича'], breeds ? 0 : 1, (i) => setState(() => breeds = i == 0)),

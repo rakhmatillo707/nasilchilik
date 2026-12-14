@@ -413,7 +413,7 @@ class RowsEditor extends StatelessWidget {
             decoration: BoxDecoration(color: const Color(0xFFFAFBFC), border: Border.all(color: C.line), borderRadius: BorderRadius.circular(12)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                CircleAvatar(radius: 13, backgroundColor: C.brandSoft, child: Text('${i + 1}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: C.brand))),
+                Text('${i + 1}-қатор', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: C.brand)),
                 const Spacer(),
                 IconButton(tooltip: 'Қаторни ўчириш', onPressed: () => onChanged([...rows]..removeAt(i)), icon: const Icon(Icons.delete_outline, color: C.red)),
               ]),

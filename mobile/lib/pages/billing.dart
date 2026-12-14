@@ -26,8 +26,9 @@ class _DistrictPage extends StatefulWidget {
 class _DistrictPageState extends State<_DistrictPage> {
   final list = GlobalKey<DataListState>();
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: BarTitle('Тўловлар · ${widget.place.year}', widget.place.districtName)),
+  Widget build(BuildContext context) => SectionPage(
+        title: 'Тўловлар · ${widget.place.year}',
+        sub: widget.place.districtName,
         body: DataList(
           key: list,
           path: path('/payments', {'district_id': widget.place.districtId, 'year': widget.place.year}),
@@ -90,14 +91,14 @@ class _BillingFarmerPageState extends State<BillingFarmerPage> {
         load: _load,
         builder: (data, reload) {
           final (f, active) = data;
-          return Scaffold(
-            appBar: AppBar(title: BarTitle('${f['full_name']}', 'тўлов ва обуна')),
-            floatingActionButton: !pays ? null : AddButton('Тўлов қўшиш', () => _edit({'pay_date': today(), 'start_date': today(), 'end_date': addDays(today(), 364)}, reload)),
+          return SectionPage(
+            title: '${f['full_name']}',
+            sub: 'тўлов ва обуна',
+            add: !pays ? null : AddButton('Тўлов қўшиш', () => _edit({'pay_date': today(), 'start_date': today(), 'end_date': addDays(today(), 364)}, reload)),
             body: DataList(
               key: list,
               path: '${pays ? '/payments' : '/subscriptions'}?farmer_id=${widget.id}',
               totals: true,
-              fabSpace: pays,
               empty: pays ? 'Тўлов йўқ' : 'Обуна йўқ',
               title: (r) => fmtDate(pays ? r['pay_date'] : r['sub_date']),
               header: [

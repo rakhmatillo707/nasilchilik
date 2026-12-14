@@ -38,6 +38,7 @@ export function StatusPage() {
       <SexTabs />
       <DrillReport
         endpoint="status"
+        byYear={false}
         toolbar={<FarmerPicker onPick={(f) => nav(`/status/farmer/${f.id}${female ? '' : '?sex=male'}`)} />}
         extra={{ sex }}
         title={({ level, regionName, districtName }) =>
@@ -48,12 +49,12 @@ export function StatusPage() {
             : `${districtName} бўйича чорва ҳайвонларининг жорий ҳолати`
         }
         columns={[
-          { key: 'farmers', label: 'чорвадор', group: 'жами', num: true },
-          { key: 'animals', label: 'чорва', group: 'жами', num: true },
+          { key: 'farmers', label: 'чорвадор', short: 'чорвадор', group: 'жами', num: true },
+          { key: 'animals', label: 'чорва', short: 'чорва', group: 'жами', num: true },
           ...(female
             ? [
-                { key: 'before', label: 'гача', group: 'шундан, уруғлантириш', num: true },
-                { key: 'overdue', label: 'ўтган', group: 'шундан, уруғлантириш', num: true },
+                { key: 'before', label: 'гача', short: 'уруғлантиришгача', group: 'шундан, уруғлантириш', num: true },
+                { key: 'overdue', label: 'ўтган', short: 'муддати ўтган', group: 'шундан, уруғлантириш', num: true },
                 { key: 'inseminated', label: 'уруғлантирилди', num: true },
               ]
             : []),
@@ -118,7 +119,7 @@ export function StatusFarmer() {
   const female = sex === 'female';
   return (
     <div>
-      <PageHeader title={`${f.region_name || ''} ${f.district_name || ''}даги чорвадор ${f.full_name}нинг чорва ҳайвонларининг жорий ҳолати`} />
+      <PageHeader title={`${f.region_name || ''} ${f.district_name || ''}даги чорвадор ${f.full_name}нинг чорва ҳайвонларининг жорий ҳолати`} short={f.full_name} />
       <Crumbs items={[{ label: 'Жорий ҳолат', to: `/status?region=${f.region_id || ''}&district=${f.district_id || ''}${female ? '' : '&sex=male'}` }, { label: f.full_name }]} />
       <Table
         loading={loading}
@@ -156,7 +157,7 @@ export function StatusAnimal() {
   const rows = [...(data || [])].reverse();
   return (
     <div>
-      <PageHeader title={`${a.breed_name || ''} зот ${a.nickname || ''} лақабли ${a.tag_number || ''} рақамли чорванинг жорий ҳолати`}>
+      <PageHeader title={`${a.breed_name || ''} зот ${a.nickname || ''} лақабли ${a.tag_number || ''} рақамли чорванинг жорий ҳолати`} short={[a.species, a.tag_number, a.nickname].filter(Boolean).join(' · ')}>
         <button className="btn btn-primary" onClick={() => setAdd({ animal_id: a.id, insem_date: today() })}>
           + Уруғлантириш қўшиш
         </button>

@@ -57,17 +57,17 @@ class _FarmersListPageState extends State<FarmersListPage> {
   String search = '';
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: BarTitle('Чорвадорлар', widget.place.districtName)),
-        floatingActionButton: AddButton('Чорвадор қўшиш', () => addFarmer(context, widget.place, () => list.currentState?.reload())),
+  Widget build(BuildContext context) => SectionPage(
+        title: 'Чорвадорлар',
+        sub: widget.place.districtName,
+        search: SearchField(hint: 'ФИШ, паспорт, ЖШШИР, телефон', initial: search, onChanged: (v) => setState(() => search = v)),
+        add: AddButton('Чорвадор қўшиш', () => addFarmer(context, widget.place, () => list.currentState?.reload())),
         body: DataList(
           key: list,
           path: path('/farmers', {'district_id': widget.place.districtId, 'search': search}),
           title: (r) => '${r['full_name']}',
           totals: true,
-          fabSpace: true,
           empty: search.isEmpty ? 'Бу туманда чорвадор йўқ' : 'Топилмади',
-          header: [SearchField(hint: 'ФИШ, паспорт, ЖШШИР, телефон', initial: search, onChanged: (v) => setState(() => search = v))],
           cols: const [Col('mahalla', 'МФЙ'), Col('phone', 'телефон'), Col('cattle_count', 'қорамол', sum: true), Col('sheep_count', 'қўй', sum: true)],
           onOpen: (r) => go<void>(context, FarmerPage(r['id'] as int)).then((_) => list.currentState?.reload()),
           actions: (r) => [
@@ -110,13 +110,13 @@ class _FarmerPageState extends State<FarmerPage> {
   Widget build(BuildContext context) => Loader<Rec>(
         title: 'Чорвадор',
         load: () => apiRec('/farmers/${widget.id}'),
-        builder: (f, reload) => Scaffold(
-          appBar: AppBar(title: BarTitle('${f['full_name']}', 'чорва маълумотлари')),
-          floatingActionButton: AddButton('Чорва қўшиш', () => _edit({'species': 'қорамол', 'sex': 'урғочи', 'status': 'боқувда'})),
+        builder: (f, reload) => SectionPage(
+          title: '${f['full_name']}',
+          sub: 'чорва маълумотлари',
+          add: AddButton('Чорва қўшиш', () => _edit({'species': 'қорамол', 'sex': 'урғочи', 'status': 'боқувда'})),
           body: DataList(
             key: list,
             path: path('/animals', {'farmer_id': widget.id, 'breed_id': breed}),
-            fabSpace: true,
             empty: breed == null ? 'Чорва киритилмаган' : 'Бу зотдаги чорва йўқ',
             title: animalName,
             header: [

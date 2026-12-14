@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { api, useApi, qs, CUR_YEAR, fmtNum } from '../api.js';
 import { DateInput, YearInput, YearSelect } from './date.jsx';
 import { Select, Combo } from './select.jsx';
 import { PhotoInput, Trash } from './photo.jsx';
 import { ask } from './dialog.jsx';
+import { Glyph, Sheet, useMobile } from './mobile.jsx';
 export { DateInput, YearSelect, Select, Trash, ask };
 
 /* ---------- маълумот ҳуклари ---------- */
@@ -342,7 +343,7 @@ export function Toaster() {
 }
 
 /* ---------- Жадвал ---------- */
-// Телефонда ҳар бир қатор карточка бўлади: сарлавҳаси — шу устунлардан биринчи тўлдирилгани
+// Телефонда ҳар бир қатор контактга ўхшаб чиқади: номи — шу устунлардан биринчи тўлдирилгани
 const TITLE_KEYS = ['full_name', 'farmer_name', 'inseminator_name', 'nickname', 'tag_number', 'name_cyr'];
 const titleCol = (cols, r) => {
   const key = TITLE_KEYS.find((k) => r[k] && cols.some((c) => c.key === k));
@@ -350,16 +351,161 @@ const titleCol = (cols, r) => {
 };
 const cardLabel = (c) => (c.group ? `${c.group}: ${c.label}` : c.label || '').replace(/([а-яўқғҳ])-([а-яўқғҳ])/g, '$1$2');
 
+/* Телефондаги қатор: аватар, номи, тагида 4 тагача муҳим маълумот. Қолгани ва амаллар — пастдан чиқадиган ойнада */
+const SIDE_KEYS = ['st', 'result_status', 'status', 'is_active', 'tx_type']; // номнинг ўнг томонида турадиган ҳолат белгиси
+const PHONE_KEYS = ['phone', 'farmer_phone', 'inseminator_phone'];
+const isBlank = (v) => v == null || v === '' || v === '-' || v === '—' || (v.props && 'value' in v.props && !v.props.value);
+const shortLabel = (c) => c.short || (c.group && c.label === 'сони' ? c.group : cardLabel(c));
+export const telHref = (v) => {
+  const n = String(v || '').replace(/\D/g, '');
+  return `tel:+${n.length === 9 ? '998' + n : n}`; // 9 хонали рақам — мамлакат кодисиз ёзилган
+};
+export const Phone = ({ value }) => (value ? <a href={telHref(value)}>{value}</a> : null);
+
+const peerLine = (items) =>
+  items.map(({ c, v }, k) => (
+    <Fragment key={c.key}>
+      {k > 0 && ' · '}
+      {c.num ? (
+        <>
+          {shortLabel(c)}{'\u00a0'}<i>{v}</i>
+        </>
+      ) : (
+        v
+      )}
+    </Fragment>
+  ));
+
+function PeerList({ drill, cols, rows, onOpen, totals, empty, loading, refreshing, skeleton, activeId, fx }) {
+  const uid = useId();
+  const [sheet, setSheet] = useState(null); // қайси қатор ойнаси очиқ
+  const act = cols.find((c) => c.key === 'act');
+  const show = (c, r, i) => (c.render ? c.render(r, i) : c.num ? fmtNum(r[c.key]) : r[c.key]);
+  const fields = (r, i, main) =>
+    cols
+      .filter((c) => ![main, 'act', '__n'].includes(c.key))
+      .map((c) => ({ c, v: show(c, r, i) }))
+      .filter(({ c, v }) => !isBlank(v) && !(c.num && !Number(r[c.key])));
+
+  if (loading)
+    return (
+      <div className="peers" aria-label="Юкланмоқда">
+        {Array.from({ length: skeleton || 6 }, (_, i) => (
+          <div key={i} className="peer ghost">
+            <span className="peer-body">
+              <span />
+              <span />
+            </span>
+          </div>
+        ))}
+      </div>
+    );
+  if (!rows?.length)
+    return (
+      <div className="peers">
+        <Empty>{empty}</Empty>
+      </div>
+    );
+
+  const sums = !totals
+    ? []
+    : cols
+        .filter((c) => c.num && !c.minor)
+        .map((c) => ({ c, n: rows.reduce((s, r) => s + (Number(r[c.key]) || 0), 0) }))
+        .filter((x) => x.n)
+        .map(({ c, n }) => ({ c, v: (c.fmt || fmtNum)(n) }));
+  const lead = drill === 'lead' && cols.find((c) => c.num); // биринчи сони қатор охирида йирик чиқади
+  return (
+    <>
+      {sums.length > 0 && (
+        <div className="peers-sum">
+          <b>Жами:</b> {peerLine(sums)}
+        </div>
+      )}
+      <div className={'peers' + (refreshing ? ' refreshing' : '')}>
+        {rows.map((r, i) => {
+          const main = titleCol(cols, r);
+          const name = show(cols.find((c) => c.key === main), r, i) || '—';
+          const all = fields(r, i, main);
+          const side = SIDE_KEYS.map((k) => all.find((x) => x.c.key === k)).find(Boolean);
+          const rest = all.filter((x) => x !== side && x.c !== lead);
+          const sub = rest.filter((x) => !x.c.minor).slice(0, 4);
+          const openSheet = () => setSheet({ r, i, name, all });
+          return (
+            <div
+              key={r.id ?? i}
+              id={uid + (r.id ?? i)}
+              className={['peer', activeId && activeId === r.id && 'picked', fx[r.id]].filter(Boolean).join(' ')}
+            >
+              <button type="button" className="peer-main" onClick={onOpen ? () => onOpen(r) : openSheet}>
+                <span className="peer-body">
+                  <span className="peer-top">
+                    <b className="c-main">{name}</b>
+                    {side?.v}
+                    {lead && <span className={'peer-count' + (Number(r[lead.key]) ? '' : ' zero')}>{fmtNum(r[lead.key]) || 0}</span>}
+                  </span>
+                  {sub.length > 0 && <small>{peerLine(sub)}</small>}
+                </span>
+                {drill && <span className="peer-go" aria-hidden="true" />}
+              </button>
+              {onOpen && (act || sub.length < rest.length) && (
+                <button type="button" className="peer-more" onClick={openSheet} aria-label={`${name}: батафсил`}>
+                  ⋮
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {sheet && (
+        <Sheet label={String(sheet.name)} rowId={uid + (sheet.r.id ?? sheet.i)} onClose={() => setSheet(null)}>
+          {(close) => {
+            const phone = PHONE_KEYS.map((k) => sheet.r[k]).find(Boolean);
+            return (
+              <>
+                <div className="peer-static">
+                  <span className="peer-body">
+                    <b className="c-main">{sheet.name}</b>
+                  </span>
+                </div>
+                <dl className="sheet-info">
+                  {sheet.all.map(({ c, v }) => (
+                    <div key={c.key}>
+                      <dt>{cardLabel(c)}</dt>
+                      <dd>{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="sheet-acts" onClick={(e) => e.target.closest('button, a') && close()}>
+                  {phone && (
+                    <a className="act act-call" href={telHref(phone)}>
+                      <Glyph name="call" /> қўнғироқ
+                    </a>
+                  )}
+                  {act?.render(sheet.r, sheet.i)}
+                </div>
+              </>
+            );
+          }}
+        </Sheet>
+      )}
+    </>
+  );
+}
+
 /** onOpen — ёзув ичига фақат номи босилганда кирилади (қаторнинг бошқа жойи босилмайди).
-    stack={false} — телефонда ҳам жадвал бўлиб қолади (ҳудудлар жамланмаси) */
-export function Table({ columns, rows, onOpen, totals, empty = 'Маълумот йўқ', loading, numbered = true, skeleton = 0, activeId, stack = true }) {
+    Телефонда жадвал ўрнига контактлар рўйхати (PeerList). Устунда: short — қисқа номи, minor — фақат батафсил ойнада кўринади.
+    drill — ҳудудлар рўйхати: ҳаммаси доим кўринади, ичига кирилиши «›» билан билинади; 'lead' — биринчи сон қатор охирида */
+export function Table({ columns, rows, onOpen, totals, empty = 'Маълумот йўқ', loading, numbered = true, skeleton = 0, activeId, drill }) {
   // қайта юкланаётганда эски қаторлар жойида туради — жадвал «милтилламайди»
+  const mobile = useMobile();
   const refreshing = loading && rows?.length > 0;
   if (refreshing) loading = false;
   const fx = useRowFx(rows, !loading && !refreshing);
   const cols = numbered ? [{ key: '__n', label: '№', render: (_r, i) => i + 1, align: 'center', width: 40 }, ...columns] : [...columns];
   const actAt = cols.findIndex((c) => c.key === 'act');
   if (actAt >= 0) cols[actAt] = { ...cols[actAt], label: 'амаллар', width: 1 }; // устун тугмалар энича
+  if (mobile) return <PeerList {...{ drill, cols, rows, onOpen, totals, empty, loading, refreshing, skeleton, activeId, fx }} />;
   const hasGroups = cols.some((c) => c.group);
   const headRow1 = [];
   const headRow2 = [];
@@ -379,7 +525,7 @@ export function Table({ columns, rows, onOpen, totals, empty = 'Маълумот
   }
   const cell = (c, r, i) => (c.render ? c.render(r, i) : r[c.key]);
   return (
-    <div className={'table-wrap' + (refreshing ? ' refreshing' : '') + (stack ? ' stack' : ' pinned')}>
+    <div className={'table-wrap' + (refreshing ? ' refreshing' : '')}>
       <table className="table">
         <thead>
           {hasGroups ? (
@@ -473,10 +619,12 @@ export function Tabs({ tabs, value, onChange }) {
   );
 }
 
-export function PageHeader({ title, children }) {
+/** short — телефондаги қисқа сарлавҳа */
+export function PageHeader({ title, short, children }) {
+  const mobile = useMobile();
   return (
     <div className="page-head">
-      <h2>{title}</h2>
+      <h2>{(mobile && short) || title}</h2>
       <div className="page-actions">{children}</div>
     </div>
   );
@@ -501,7 +649,8 @@ export const statusTone = (s) =>
 export const StatusBadge = ({ value }) => (value ? <Badge tone={statusTone(value)}>{value}</Badge> : null);
 
 export async function confirmDelete(path, reload) {
-  const row = lastClick?.closest?.('tr, .card');
+  const hit = lastClick?.closest?.('tr, .card, .sheet');
+  const row = hit?.dataset.row ? document.getElementById(hit.dataset.row) : hit;
   const name = row?.querySelector('.c-main, .card-title')?.textContent.replace('›', '').trim();
   const text = `${name ? `«${name}» ўчирилади. ` : ''}Бу амални қайтариб бўлмайди.`;
   if (!(await ask({ tone: 'danger', title: 'Ўчирилсинми?', text, ok: 'Ўчириш' }))) return;
@@ -648,7 +797,7 @@ export function DrillCrumbs({ drill, base = [] }) {
  * Республика / вилоят жамланма жадвали.
  * Туман танланганда children(drill) кўрсатилади.
  */
-export function DrillReport({ endpoint, columns, title, extra = {}, children, actions, toolbar }) {
+export function DrillReport({ endpoint, columns, title, extra = {}, children, actions, toolbar, byYear = true, lead = true }) {
   const drill = useDrill();
   const { region, district, year, go } = drill;
   const { regionName, districtName } = useGeoNames(region, district);
@@ -684,8 +833,8 @@ export function DrillReport({ endpoint, columns, title, extra = {}, children, ac
   };
 
   return (
-    <div className="drill">
-      <PageHeader title={heading}>
+    <div className={'drill' + (byYear ? '' : ' no-year')}>
+      <PageHeader title={heading} short={districtName || regionName || 'Республика бўйича'}>
         {actions}
         <YearSelect value={year} onChange={(y) => go({ year: y })} />
       </PageHeader>
@@ -699,12 +848,12 @@ export function DrillReport({ endpoint, columns, title, extra = {}, children, ac
       ) : (
         <div key={place} className={`drill-view drill-rows ${dir}${picked ? ' leaving' : ''}`}>
         <Table
-          stack={false}
           loading={!ready}
           skeleton={region ? 12 : 14}
           activeId={picked}
           rows={ready && !error ? data : []}
           totals
+          drill={lead ? 'lead' : true}
           columns={[
             {
               key: 'name',

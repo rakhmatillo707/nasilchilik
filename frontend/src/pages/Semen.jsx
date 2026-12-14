@@ -28,19 +28,20 @@ function SemenDrill() {
   return (
     <DrillReport
       endpoint="semen"
+      lead={false}
       toolbar={<FarmerPicker endpoint="/inseminators" placeholder="Осеменаторни қидириш: ФИШ, тел, паспорт…" onPick={(i) => nav(`/semen/inseminator/${i.id}`)} />}
       title={({ level, regionName, districtName }) =>
         level === 'resp' ? 'Республика бўйича уруғ ҳисоби' : level === 'region' ? `${regionName} бўйича уруғ ҳисоби` : `${districtName} бўйича уруғ ҳисоби`
       }
       columns={[
-        { key: 'start_staff', label: 'ходим сони', group: 'йил бошида', num: true },
-        { key: 'start_qty', label: 'уруғ сони', group: 'йил бошида', num: true },
-        { key: 'bought_staff', label: 'ходим сони', group: 'сотиб олинди', num: true },
-        { key: 'bought', label: 'уруғ сони', group: 'сотиб олинди', num: true },
-        { key: 'used_staff', label: 'ходим сони', group: 'уруғлантирилди', num: true },
-        { key: 'used', label: 'уруғ сони', group: 'уруғлантирилди', num: true },
-        { key: 'end_staff', label: 'ходим сони', group: 'йил охирига', num: true },
-        { key: 'end_qty', label: 'уруғ сони', group: 'йил охирига', num: true },
+        { key: 'start_staff', minor: true, label: 'ходим сони', group: 'йил бошида', num: true },
+        { key: 'start_qty', label: 'уруғ сони', short: 'йил бошида', group: 'йил бошида', num: true },
+        { key: 'bought_staff', minor: true, label: 'ходим сони', group: 'сотиб олинди', num: true },
+        { key: 'bought', label: 'уруғ сони', short: 'сотиб олинди', group: 'сотиб олинди', num: true },
+        { key: 'used_staff', minor: true, label: 'ходим сони', group: 'уруғлантирилди', num: true },
+        { key: 'used', label: 'уруғ сони', short: 'уруғлантирилди', group: 'уруғлантирилди', num: true },
+        { key: 'end_staff', minor: true, label: 'ходим сони', group: 'йил охирига', num: true },
+        { key: 'end_qty', label: 'уруғ сони', short: 'йил охирига', group: 'йил охирига', num: true },
       ]}
     >
       {(drill) => <DistrictInseminators drill={drill} />}
@@ -117,7 +118,7 @@ export function SemenInseminator() {
   if (!ins) return <PageLoading />;
   return (
     <div>
-      <PageHeader title={`${ins.region_name || ''} ${ins.district_name || ''}да фаолият кўрсатувчи осеменатор ${ins.full_name} бўйича ${tab === 'ledger' ? 'уруғ ҳисоби' : 'уруғ буюртмалари'}`}>
+      <PageHeader title={`${ins.region_name || ''} ${ins.district_name || ''}да фаолият кўрсатувчи осеменатор ${ins.full_name} бўйича ${tab === 'ledger' ? 'уруғ ҳисоби' : 'уруғ буюртмалари'}`} short={ins.full_name}>
         {tab === 'ledger' && <YearSelect value={year} onChange={(y) => setSp({ tab, year: y })} />}
       </PageHeader>
       <Crumbs items={[{ label: 'Уруғ ҳисоби', to: `/semen?region=${ins.region_id || ''}&district=${ins.district_id || ''}&year=${year}` }, { label: ins.full_name }]} />

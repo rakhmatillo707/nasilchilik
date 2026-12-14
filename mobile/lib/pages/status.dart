@@ -42,8 +42,9 @@ class _DistrictPage extends StatefulWidget {
 class _DistrictPageState extends State<_DistrictPage> {
   final list = GlobalKey<DataListState>();
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: BarTitle('Жорий ҳолат · ${widget.female ? 'урғочи' : 'эркак'}', widget.place.districtName)),
+  Widget build(BuildContext context) => SectionPage(
+        title: 'Жорий ҳолат · ${widget.female ? 'урғочи' : 'эркак'}',
+        sub: widget.place.districtName,
         body: DataList(
           key: list,
           path: path('/reports/status/farmers', {'district_id': widget.place.districtId, 'sex': widget.female ? 'female' : 'male'}),
@@ -100,8 +101,9 @@ class _StatusFarmerPageState extends State<StatusFarmerPage> {
   Widget build(BuildContext context) => Loader<Rec>(
         title: 'Жорий ҳолат',
         load: () => apiRec('/farmers/${widget.id}'),
-        builder: (f, _) => Scaffold(
-          appBar: AppBar(title: BarTitle('${f['full_name']}', 'чорванинг жорий ҳолати')),
+        builder: (f, _) => SectionPage(
+          title: '${f['full_name']}',
+          sub: 'чорванинг жорий ҳолати',
           body: DataList(
             key: list,
             path: path('/reports/status/animals', {'farmer_id': widget.id, 'sex': widget.female ? 'female' : 'male'}),
@@ -151,13 +153,13 @@ class _StatusAnimalPageState extends State<StatusAnimalPage> {
         load: () => apiRec('/animals/${widget.id}'),
         builder: (a, reload) {
           final female = a['sex'] == 'урғочи';
-          return Scaffold(
-            appBar: AppBar(title: BarTitle(animalName(a), '${widget.farmer['full_name']}')),
-            floatingActionButton: !female ? null : AddButton('Уруғлантириш', () => _open(inseminationForm(widget.farmer, {'animal_id': a['id'], 'insem_date': today()}), reload)),
+          return SectionPage(
+            title: animalName(a),
+            sub: '${widget.farmer['full_name']}',
+            add: !female ? null : AddButton('Уруғлантириш', () => _open(inseminationForm(widget.farmer, {'animal_id': a['id'], 'insem_date': today()}), reload)),
             body: DataList(
               key: list,
               path: '/inseminations?animal_id=${widget.id}',
-              fabSpace: true,
               empty: 'Бу чорва ҳали уруғлантирилмаган',
               title: (r) => '${r['inseminator_name'] ?? 'Осеменатор кўрсатилмаган'}',
               header: [

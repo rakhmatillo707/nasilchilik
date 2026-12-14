@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
@@ -9,25 +10,115 @@ import 'data.dart';
 import 'farmers.dart';
 import 'inseminations.dart';
 import 'inseminators.dart';
-import 'login.dart';
 import 'market.dart';
 import 'semen.dart';
 import 'status.dart';
+import 'today.dart';
 import 'users.dart';
 
-class HomePage extends StatelessWidget {
+/// Кундалик бўлимлар пастдаги менюда, қолганлари «Меню» ичида; суриб ҳам алмаштирилади
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
 
-  static final List<(String, String, IconData, Widget Function())> sections = [
-    ('Чорвадорлар', 'чорвадор ва чорвалар', Icons.groups_outlined, () => DrillPage([farmersSpec()])),
-    ('Уруғлантириш', 'қўшиш ва текширув', Icons.vaccines_outlined, () => DrillPage([inseminationsSpec()])),
-    ('Жорий ҳолат', 'кимнинг муддати келди', Icons.monitor_heart_outlined, () => DrillPage(statusSpecs())),
-    ('Маркетплейс', 'чорва савдоси', Icons.storefront_outlined, () => const MarketPage()),
-    ('Осеменаторлар', 'ходим ва хизматлар', Icons.badge_outlined, () => DrillPage([inseminatorsSpec()])),
-    ('Уруғ ҳисоби', 'кирим, чиқим, буюртма', Icons.inventory_2_outlined, () => DrillPage([semenSpec()])),
-    ('Биллинг', 'тўлов ва обуна', Icons.payments_outlined, () => DrillPage([billingSpec()])),
-    ('Маълумотлар', 'зот ва даврлар', Icons.menu_book_outlined, () => const DataPage()),
+class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin {
+  late final List<(String, String, IconData, Widget)> sections = [
+    ('Бугун', 'Бугун', Icons.event_available_outlined, const TodayPage()),
+    ('Чорвадорлар', 'Чорвадорлар', Icons.people_outline, DrillPage([farmersSpec()])),
+    ('Уруғлантириш', 'Уруғлантириш', Icons.vaccines_outlined, DrillPage([inseminationsSpec()])),
+    ('Ҳолат', 'Жорий ҳолат', Icons.monitor_heart_outlined, DrillPage(statusSpecs())),
+    ('Меню', 'Меню', Icons.menu, const _MenuPage()),
   ];
+  late final tabs = TabController(length: sections.length, vsync: this)..addListener(_moved);
+  int at = 0;
+
+  void _moved() {
+    if (at != tabs.index) setState(() => at = tabs.index);
+  }
+
+  @override
+  void dispose() {
+    tabs.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+        // «орқага» аввал биринчи бўлимга қайтаради, кейин иловадан чиқаради
+        canPop: false,
+        onPopInvokedWithResult: (done, _) {
+          if (done) return;
+          tabs.index == 0 ? SystemNavigator.pop() : tabs.animateTo(0);
+        },
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text(sections[at].$2),
+            actions: [
+              if (at == 0) Padding(padding: const EdgeInsets.only(right: 16), child: Text(fmtDate(today()), style: const TextStyle(color: C.muted, fontSize: 14))),
+            ],
+          ),
+          bottomNavigationBar: Material(
+            color: Colors.white,
+            child: SafeArea(
+              top: false,
+              child: DecoratedBox(
+                decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.line))),
+                child: Row(children: [
+                  for (final (i, (label, _, icon, _)) in sections.indexed)
+                    // узун ёзувга кўпроқ жой
+                    Expanded(flex: label.length > 7 ? 5 : 3, child: _NavItem(label, icon, selected: at == i, onTap: () => tabs.animateTo(i))),
+                ]),
+              ),
+            ),
+          ),
+          body: TabBarView(
+            controller: tabs,
+            children: [
+              for (final (i, (_, _, _, page)) in sections.indexed) InTabs(controller: tabs, index: i, child: _Keep(child: page)),
+            ],
+          ),
+        ),
+      );
+}
+
+class _NavItem extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+  const _NavItem(this.label, this.icon, {required this.selected, required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? C.brand : C.muted;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 58,
+          child: Column(children: [
+            Container(height: 3, margin: const EdgeInsets.symmetric(horizontal: 12), color: selected ? C.brand : Colors.transparent),
+            const Spacer(),
+            Icon(icon, color: color, size: 24),
+            const SizedBox(height: 2),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: FittedBox(child: Text(label, style: TextStyle(fontSize: 11.5, color: color, fontWeight: selected ? FontWeight.w600 : FontWeight.w500))),
+            ),
+            const Spacer(),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Камроқ ишлатиладиган бўлимлар ва профиль
+class _MenuPage extends StatelessWidget {
+  const _MenuPage();
 
   Future<void> _signOut(BuildContext context) async {
     if (await ask(context, title: 'Чиқасизми?', text: 'Қайта кириш учун логин ва парол керак бўлади.', ok: 'Чиқиш', icon: Icons.logout)) Session.I.signOut();
@@ -36,59 +127,40 @@ class HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final u = Session.I.user ?? const {};
-    final items = [...sections, if (Session.I.isAdmin) ('Фойдаланувчилар', 'логин ва ҳуқуқлар', Icons.manage_accounts_outlined, () => const UsersPage())];
-    return Scaffold(
-      appBar: AppBar(
-        title: const Row(children: [Logo(size: 32), SizedBox(width: 10), Expanded(child: Text('Насилчилик', overflow: TextOverflow.ellipsis))]),
-        actions: [
-          PopupMenuButton<String>(
-            tooltip: 'Меню',
-            icon: const Icon(Icons.account_circle_outlined),
-            onSelected: (v) => v == 'password' ? go<void>(context, passwordForm()) : _signOut(context),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'password', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.key_outlined), title: Text('Паролни алмаштириш'))),
-              PopupMenuItem(value: 'out', child: ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.logout), title: Text('Чиқиш'))),
-            ],
-          ),
-        ],
+    void open(Widget page) => go<void>(context, page);
+    return ListView(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+        child: Text('${u['full_name'] ?? u['username'] ?? ''}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
       ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 900),
-            child: CustomScrollView(slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
-                sliver: SliverToBoxAdapter(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${u['full_name'] ?? u['username'] ?? ''}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-                    Text('${u['position'] ?? 'Бўлимни танланг'}', style: const TextStyle(color: C.muted)),
-                  ]),
-                ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
-                sliver: SliverGrid.builder(
-                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 220, mainAxisExtent: 88 + MediaQuery.textScalerOf(context).scale(42), crossAxisSpacing: 10, mainAxisSpacing: 10),
-                  itemCount: items.length,
-                  itemBuilder: (_, i) {
-                    final (title, sub, icon, page) = items[i];
-                    return Panel(
-                      onTap: () => go<void>(context, page()),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: C.brandSoft, borderRadius: BorderRadius.circular(11)), child: Icon(icon, color: C.brand, size: 25)),
-                        const Spacer(),
-                        FittedBox(fit: BoxFit.scaleDown, child: Text(title, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700))),
-                        Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted, fontSize: 12.5)),
-                      ]),
-                    );
-                  },
-                ),
-              ),
-            ]),
-          ),
-        ),
-      ),
-    );
+      MenuRow(Icons.storefront_outlined, 'Бозор', 'чорва сотув эълонлари', () => open(const MarketPage())),
+      MenuRow(Icons.badge_outlined, 'Осеменаторлар', 'ходимлар ва хизматлари', () => open(DrillPage([inseminatorsSpec()]))),
+      MenuRow(Icons.science_outlined, 'Уруғ ҳисоби', 'кирим, чиқим, буюртма', () => open(DrillPage([semenSpec()]))),
+      MenuRow(Icons.payments_outlined, 'Биллинг', 'тўлов ва обуна', () => open(DrillPage([billingSpec()]))),
+      MenuRow(Icons.menu_book_outlined, 'Маълумотлар', 'зотлар ва биологик даврлар', () => open(const DataPage())),
+      if (Session.I.isAdmin) MenuRow(Icons.admin_panel_settings_outlined, 'Фойдаланувчилар', 'логин ва ҳуқуқлар', () => open(const UsersPage())),
+      const SizedBox(height: 14),
+      MenuRow(Icons.key_outlined, 'Паролни алмаштириш', null, () => open(passwordForm())),
+      MenuRow(Icons.logout, 'Чиқиш', null, () => _signOut(context), color: C.red),
+      const SizedBox(height: 16),
+    ]);
+  }
+}
+
+/// Бўлим алмашганда рўйхат ва танланган йил/фильтр жойида қолади
+class _Keep extends StatefulWidget {
+  final Widget child;
+  const _Keep({required this.child});
+  @override
+  State<_Keep> createState() => _KeepState();
+}
+
+class _KeepState extends State<_Keep> with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

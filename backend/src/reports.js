@@ -232,6 +232,47 @@ r.get('/status/animals', async (req, res) => {
   res.json(await q(`SELECT * FROM (${STATUS_ANIMALS} AND ${sexCond(req)}) s WHERE s.farmer_id=$1 ORDER BY s.id`, [req.query.farmer_id]));
 });
 
+/* ---------- Бугунги ишлар (телефондаги бош экран) ---------- */
+// Ҳар бир сигирнинг навбатдаги иши: текширув, УЗИ, ректал, туғиш ёки уруғлантириш.
+// bucket: now — муддати келган, late — муддати ўтган, soon — 14 кун ичида
+r.get('/tasks', async (_req, res) => {
+  res.json(
+    await q(
+      `WITH s AS (${STATUS_ANIMALS} AND a.sex = 'урғочи'),
+       k AS (
+         SELECT s.*, CASE
+           WHEN s.st <> 'inseminated' THEN 'insem'
+           WHEN s.check1_result IS NULL THEN 'check'
+           WHEN s.rectal_result IS NOT NULL OR current_date >= s.birth_start THEN 'birth'
+           WHEN s.uzd_result IS NOT NULL OR current_date >= s.rectal_plan THEN 'rectal'
+           ELSE 'uzd' END AS kind
+         FROM s
+       ),
+       t AS (
+         SELECT k.*,
+           CASE kind WHEN 'insem' THEN next_insem_date WHEN 'check' THEN check_start WHEN 'uzd' THEN uzd_plan WHEN 'rectal' THEN rectal_plan ELSE birth_start END AS due_from,
+           CASE kind WHEN 'insem' THEN next_insem_date + 20 WHEN 'check' THEN check_end WHEN 'uzd' THEN uzd_plan + 7 WHEN 'rectal' THEN rectal_plan + 7 ELSE birth_end END AS due_to
+         FROM k
+       ),
+       b AS (
+         SELECT t.*, CASE WHEN current_date > due_to THEN 'late' WHEN current_date >= due_from THEN 'now' ELSE 'soon' END AS bucket
+         FROM t WHERE due_from <= current_date + 14
+       ),
+       n AS (
+         SELECT b.*, count(*) OVER (PARTITION BY bucket)::int AS total,
+           row_number() OVER (PARTITION BY bucket ORDER BY CASE WHEN bucket='late' THEN current_date - due_to ELSE due_to - current_date END, id) AS rn
+         FROM b
+       )
+       SELECT n.id, n.kind, n.bucket, n.total, n.due_from, n.due_to, (current_date - n.due_to) AS late_days, (n.due_from - current_date) AS in_days,
+         n.insem_id, n.species, n.breed_name, n.tag_number, n.nickname, n.farmer_id,
+         f.full_name AS farmer_name, f.phone AS farmer_phone, f.mahalla, f.region_id, f.district_id, d.name AS district_name, rg.name AS region_name
+       FROM n JOIN farmers f ON f.id=n.farmer_id
+       LEFT JOIN districts d ON d.id=f.district_id LEFT JOIN regions rg ON rg.id=f.region_id
+       WHERE n.rn <= 100 ORDER BY n.bucket, n.rn`
+    )
+  );
+});
+
 /* ---------- 7. Биллинг ---------- */
 r.get('/billing', async (req, res) => {
   res.json(

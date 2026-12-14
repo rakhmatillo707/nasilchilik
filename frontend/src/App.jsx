@@ -4,8 +4,10 @@ import { api, session } from './api.js';
 import { Toaster } from './components/ui.jsx';
 import { ConfirmHost } from './components/dialog.jsx';
 import { InstallButton } from './components/install.jsx';
+import { TabBar, useMobile } from './components/mobile.jsx';
 import Login from './pages/Login.jsx';
 import UsersPage, { PasswordModal } from './pages/Users.jsx';
+import TodayPage from './pages/Today.jsx';
 import DataPage from './pages/Data.jsx';
 import { InseminatorsPage, InseminatorDetail } from './pages/Inseminators.jsx';
 import { FarmersPage, FarmerDetail } from './pages/Farmers.jsx';
@@ -26,6 +28,8 @@ const MENU = [
   { to: '/billing', label: 'Биллинг', n: 7 },
 ];
 
+const TODAY = new Date().toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
 const initials = (s = '') =>
   s
     .split(/\s+/)
@@ -37,7 +41,7 @@ const initials = (s = '') =>
 export default function App() {
   const [user, setUser] = useState(session.token ? session.user : null);
   const [pwd, setPwd] = useState(false);
-  const [menu, setMenu] = useState(false);
+  const mobile = useMobile();
   const location = useLocation();
 
   useEffect(() => {
@@ -48,9 +52,7 @@ export default function App() {
     return () => window.removeEventListener('session', sync);
   }, []);
 
-  // мобилда саҳифа алмашганда менюни ёпиш
   useEffect(() => {
-    setMenu(false);
     window.scrollTo(0, 0);
   }, [location.pathname]);
 
@@ -64,19 +66,13 @@ export default function App() {
     );
 
   const name = user.full_name || user.username;
-  const current = [...MENU, { to: '/users', label: 'Фойдаланувчилар' }].find((m) => location.pathname.startsWith(m.to));
+  const current = [...MENU, { to: '/today', label: 'Бугун' }, { to: '/users', label: 'Фойдаланувчилар' }].find((m) => location.pathname.startsWith(m.to));
   return (
-    <div className={'layout' + (menu ? ' menu-open' : '')}>
+    <div className="layout">
       <header className="topbar">
-        <button className="burger" onClick={() => setMenu(true)} aria-label="Меню">
-          <span />
-          <span />
-          <span />
-        </button>
         <b>{current?.label || 'Насилчилик'}</b>
-        <div className="avatar sm">{initials(name)}</div>
+        {current?.to === '/today' && <span>{TODAY}</span>}
       </header>
-      <div className="backdrop" onClick={() => setMenu(false)} />
       <aside className="sidebar">
         <div className="brand">
           <div className="logo">Н</div>
@@ -91,7 +87,7 @@ export default function App() {
             <b>{name}</b>
             <small>{user.position || user.role}</small>
             <div className="user-links">
-              <a onClick={() => (setPwd(true), setMenu(false))}>парол</a>
+              <a onClick={() => setPwd(true)}>парол</a>
               <a onClick={() => session.clear()}>чиқиш</a>
             </div>
           </div>
@@ -116,7 +112,8 @@ export default function App() {
       <main className="content">
         <div key={location.pathname} className="page-in">
           <Routes>
-            <Route path="/" element={<Navigate to="/data" replace />} />
+            <Route path="/" element={<Navigate to={mobile ? '/today' : '/data'} replace />} />
+            <Route path="/today" element={mobile ? <TodayPage canEdit={user.role !== 'viewer'} /> : <Navigate to="/data" replace />} />
             <Route path="/data" element={<DataPage />} />
             <Route path="/inseminators" element={<InseminatorsPage />} />
             <Route path="/inseminators/:id" element={<InseminatorDetail />} />
@@ -137,6 +134,7 @@ export default function App() {
           </Routes>
         </div>
       </main>
+      {mobile && <TabBar user={user} name={name} onPassword={() => setPwd(true)} />}
       {pwd && <PasswordModal onClose={() => setPwd(false)} />}
       <ConfirmHost />
       <Toaster />

@@ -4,7 +4,8 @@ import { createPortal } from 'react-dom';
 // телефонда ойнача пастдан чиқади, клавиатура ўзидан-ўзи очилмайди
 export const isPhone = () => window.matchMedia('(max-width: 600px)').matches;
 // styles.css даги мобил кўриниш шарти билан бир хил
-export const isMobile = () => window.matchMedia('(max-width: 900px), (max-width: 1000px) and (max-height: 500px)').matches;
+export const MOBILE = '(max-width: 900px), (max-width: 1000px) and (max-height: 500px)';
+export const isMobile = () => window.matchMedia(MOBILE).matches;
 
 /**
  * Очиладиган ойнача: компьютерда майдон остида, телефонда пастдан.

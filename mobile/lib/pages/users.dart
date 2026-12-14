@@ -44,13 +44,12 @@ class _UsersPageState extends State<UsersPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Фойдаланувчилар')),
-        floatingActionButton: AddButton('Қўшиш', () => _edit({'role': 'operator'})),
+  Widget build(BuildContext context) => SectionPage(
+        title: 'Фойдаланувчилар',
+        add: AddButton('Қўшиш', () => _edit({'role': 'operator'})),
         body: DataList(
           key: list,
           path: '/users',
-          fabSpace: true,
           title: (r) => '${r['full_name'] ?? r['username']}',
           header: const [Text('Администратор — ҳамма нарса; оператор — маълумот киритади ва таҳрирлайди; кўрувчи — фақат кўради.', style: TextStyle(color: C.muted, fontSize: 13))],
           cols: [

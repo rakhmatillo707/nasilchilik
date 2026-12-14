@@ -75,16 +75,16 @@ class _InseminatorsListPageState extends State<InseminatorsListPage> {
   String search = '';
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: BarTitle('Осеменаторлар', widget.place.districtName)),
-        floatingActionButton: AddButton('Осеменатор қўшиш', () => addInseminator(context, widget.place, () => list.currentState?.reload())),
+  Widget build(BuildContext context) => SectionPage(
+        title: 'Осеменаторлар',
+        sub: widget.place.districtName,
+        search: SearchField(hint: 'ФИШ, паспорт, ЖШШИР, телефон', initial: search, onChanged: (v) => setState(() => search = v)),
+        add: AddButton('Осеменатор қўшиш', () => addInseminator(context, widget.place, () => list.currentState?.reload())),
         body: DataList(
           key: list,
           path: path('/inseminators', {'district_id': widget.place.districtId, 'search': search}),
           title: (r) => '${r['full_name']}',
-          fabSpace: true,
           empty: search.isEmpty ? 'Бу туманда осеменатор йўқ' : 'Топилмади',
-          header: [SearchField(hint: 'ФИШ, паспорт, ЖШШИР, телефон', initial: search, onChanged: (v) => setState(() => search = v))],
           cols: const [Col('phone', 'телефон'), Col('education', 'маълумоти'), Col('service_count', 'хизмат сони', sum: true)],
           onOpen: (r) => go<void>(context, InseminatorPage(r['id'] as int)).then((_) => list.currentState?.reload()),
           actions: (r) => [
@@ -156,13 +156,13 @@ class _InseminatorPageState extends State<InseminatorPage> {
   Widget build(BuildContext context) => Loader<Rec>(
         title: 'Осеменатор',
         load: () => apiRec('/inseminators/${widget.id}'),
-        builder: (ins, reload) => Scaffold(
-          appBar: AppBar(title: BarTitle('${ins['full_name']}', joinText([ins['region_name'], ins['district_name']]))),
-          floatingActionButton: services ? AddButton('Хизмат қўшиш', () => _edit({'species': 'қорамол', 'status': 'актив'})) : null,
+        builder: (ins, reload) => SectionPage(
+          title: '${ins['full_name']}',
+          sub: joinText([ins['region_name'], ins['district_name']]),
+          add: services ? AddButton('Хизмат қўшиш', () => _edit({'species': 'қорамол', 'status': 'актив'})) : null,
           body: DataList(
             key: list,
             path: services ? '/services?inseminator_id=${widget.id}' : '/inseminations?inseminator_id=${widget.id}',
-            fabSpace: services,
             totals: true,
             empty: services ? 'Хизмат киритилмаган' : 'Уруғлантириш бўйича хизмат йўқ',
             title: (r) => services ? joinText([r['species'], r['breed_name']], ' — ') : '${r['farmer_name']}',

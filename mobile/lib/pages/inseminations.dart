@@ -20,7 +20,7 @@ DrillSpec inseminationsSpec() => DrillSpec(
         Col('negative', 'қайта уруғлантиришга', sum: true),
         Col('negative_sum', 'қайта, млн. сўм', sum: true, fmt: fmtMln),
       ],
-      searchHint: 'Уруғлантириш қўшиш учун чорвадорни қидиринг…',
+      searchHint: 'Чорвадорни қидириш…',
       onPerson: (c, f) => go<void>(c, FarmerInseminationsPage(f['id'] as int)),
       district: _DistrictPage.new,
     );
@@ -35,8 +35,9 @@ class _DistrictPage extends StatefulWidget {
 class _DistrictPageState extends State<_DistrictPage> {
   final list = GlobalKey<DataListState>();
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: BarTitle('Уруғлантириш · ${widget.place.year}', widget.place.districtName)),
+  Widget build(BuildContext context) => SectionPage(
+        title: 'Уруғлантириш · ${widget.place.year}',
+        sub: widget.place.districtName,
         body: DataList(
           key: list,
           path: path('/reports/inseminations/farmers', {'district_id': widget.place.districtId, 'year': widget.place.year}),
@@ -76,13 +77,13 @@ class _FarmerInseminationsPageState extends State<FarmerInseminationsPage> {
   Widget build(BuildContext context) => Loader<Rec>(
         title: 'Уруғлантириш',
         load: () => apiRec('/farmers/${widget.id}'),
-        builder: (f, _) => Scaffold(
-          appBar: AppBar(title: BarTitle('${f['full_name']}', 'уруғлантириш маълумотлари')),
-          floatingActionButton: AddButton('Уруғлантириш', () => _open(inseminationForm(f, {'insem_date': today()}))),
+        builder: (f, _) => SectionPage(
+          title: '${f['full_name']}',
+          sub: 'уруғлантириш маълумотлари',
+          add: AddButton('Уруғлантириш', () => _open(inseminationForm(f, {'insem_date': today()}))),
           body: DataList(
             key: list,
             path: '/inseminations?farmer_id=${widget.id}',
-            fabSpace: true,
             empty: 'Уруғлантириш киритилмаган',
             title: (r) => joinText([r['species'], r['tag_number'], r['nickname']], ' · '),
             header: [

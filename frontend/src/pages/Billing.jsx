@@ -59,7 +59,7 @@ export function BillingFarmer() {
   const active = (subs.data || []).some((s) => s.start_date <= today() && s.end_date >= today());
   return (
     <div>
-      <PageHeader title={`Чорвадор ${f.full_name}нинг ${tab === 'payments' ? 'тўловлари' : 'обуналари'}`}>
+      <PageHeader title={`Чорвадор ${f.full_name}нинг ${tab === 'payments' ? 'тўловлари' : 'обуналари'}`} short={f.full_name}>
         <Badge tone={active ? 'green' : 'red'}>{active ? 'обуна фаол' : 'обуна йўқ'}</Badge>
         <button className="btn btn-primary" onClick={() => setEdit({ farmer_id: Number(id), pay_date: today(), start_date: today(), end_date: addDays(addDays(today(), 365), -1) })}>
           + Янги тўлов қўшиш

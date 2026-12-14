@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import 'list.dart';
 import 'pickers.dart';
+import 'theme.dart';
 import 'widgets.dart';
 
 /// Танланган туман (ва йил)
@@ -24,6 +25,9 @@ class DrillSpec {
   final Rec extra;
   final List<Col> cols;
   final bool byYear;
+
+  /// Биринчи сон ўзи тушунарлими (қатор охирида номсиз чиқади)
+  final bool lead;
   final Widget Function(Place p) district;
   final String? searchHint;
   final String searchIn;
@@ -31,7 +35,7 @@ class DrillSpec {
   final String? addLabel;
   final void Function(BuildContext context, Place p, VoidCallback reload)? onAdd;
   final List<Widget> Function(BuildContext context)? top;
-  const DrillSpec({this.tab = '', required this.title, required this.report, this.extra = const {}, required this.cols, this.byYear = true, required this.district, this.searchHint, this.searchIn = '/farmers', this.onPerson, this.addLabel, this.onAdd, this.top});
+  const DrillSpec({this.tab = '', required this.title, required this.report, this.extra = const {}, required this.cols, this.byYear = true, this.lead = true, required this.district, this.searchHint, this.searchIn = '/farmers', this.onPerson, this.addLabel, this.onAdd, this.top});
 }
 
 class YearButton extends StatelessWidget {
@@ -40,7 +44,7 @@ class YearButton extends StatelessWidget {
   const YearButton(this.year, this.onChanged, {super.key});
   @override
   Widget build(BuildContext context) => TextButton.icon(
-        style: TextButton.styleFrom(foregroundColor: Colors.white),
+        style: TextButton.styleFrom(foregroundColor: C.brand, padding: const EdgeInsets.only(left: 10, right: 6)),
         iconAlignment: IconAlignment.end,
         onPressed: () async {
           final p = await pickYear(context, title: 'Йилни танланг', value: year, first: 2015);
@@ -78,25 +82,24 @@ class _DrillPageState extends State<DrillPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          title: BarTitle(spec.title, here.regionName ?? 'Республика бўйича'),
-          actions: [if (spec.byYear) YearButton(year, (y) => setState(() => year = y))],
-        ),
-        floatingActionButton: spec.onAdd == null ? null : AddButton(spec.addLabel!, () => spec.onAdd!(context, here, () => list.currentState?.reload())),
+  Widget build(BuildContext context) => SectionPage(
+        title: spec.title,
+        sub: here.regionName ?? 'Республика бўйича',
+        actions: [if (spec.byYear) YearButton(year, (y) => setState(() => year = y))],
+        search: spec.onPerson == null ? null : SearchLauncher(hint: spec.searchHint!, onTap: () => go(context, PersonSearchPage(endpoint: spec.searchIn, hint: 'ФИШ, телефон ёки паспорт', onPick: spec.onPerson!))),
+        add: spec.onAdd == null ? null : AddButton(spec.addLabel!, () => spec.onAdd!(context, here, () => list.currentState?.reload())),
         body: DataList(
           key: list,
           path: path('/reports/${spec.report}', {'region_id': here.regionId, 'year': year, ...spec.extra}),
           cols: spec.cols,
           title: (r) => '${r['name']}',
           totals: true,
-          fabSpace: spec.onAdd != null,
+          drill: true,
+          lead: spec.lead,
           onOpen: _open,
           header: [
             if (widget.specs.length > 1)
               Tabs([for (final s in widget.specs) s.tab], tab, (i) => setState(() => tab = i)),
-            if (spec.onPerson != null)
-              SearchLauncher(hint: spec.searchHint!, onTap: () => go(context, PersonSearchPage(endpoint: spec.searchIn, hint: 'ФИШ, телефон ёки паспорт', onPick: spec.onPerson!))),
             ...?spec.top?.call(context),
           ],
         ),

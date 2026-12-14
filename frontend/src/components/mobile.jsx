@@ -1,0 +1,167 @@
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { session } from '../api.js';
+import { MOBILE } from './popover.jsx';
+import { ask } from './dialog.jsx';
+import { InstallButton } from './install.jsx';
+
+/* Телефон кўриниши: пастки меню, контактга ўхшаш қаторлар, пастдан чиқадиган ойна — ҳаммаси бош бармоқ етадиган жойда */
+
+const media = window.matchMedia(MOBILE);
+const watch = (f) => (media.addEventListener('change', f), () => media.removeEventListener('change', f));
+export const useMobile = () => useSyncExternalStore(watch, () => media.matches);
+
+/* ---------- Бўлимлар ---------- */
+const ICONS = {
+  today: 'M4 6h16v14H4zM4 10.5h16M8 3.5V7M16 3.5V7M8.5 15l2.3 2.3 4.7-4.5',
+  farmers: 'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20c.4-3.6 3-5.5 6.5-5.5s6.1 1.9 6.5 5.5M16 4.4a3.4 3.4 0 010 6.3M18 14.8c2 .7 3.2 2.5 3.5 5.2',
+  inseminations: 'M18 3l3 3M19.5 4.5l-3 3M14 5l5 5M15 6l-9 9v3h3l9-9M6 18l-3 3M11 10l2 2M8.5 12.5l2 2',
+  status: 'M3 12h4l2.5-7 5 14 2.5-7h4',
+  market: 'M4 11v8.5h16V11M3 9l2-5h14l2 5a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-6 0zM10 19.5v-5h4v5',
+  menu: 'M4 7h16M4 12h16M4 17h16',
+  inseminators: 'M5 5h14v15H5zM10 3h4v3.5h-4zM12 13a2 2 0 100-4 2 2 0 000 4zM8.5 17.2c.4-1.8 1.7-2.5 3.5-2.5s3.1.7 3.5 2.5',
+  semen: 'M9 3h6M10 3v7l-5 8.2A1.8 1.8 0 006.5 21h11a1.8 1.8 0 001.5-2.8L14 10V3M7.5 15h9',
+  billing: 'M3 6h18v12H3zM3 10h18M7 14.5h4',
+  data: 'M5 4h13a1 1 0 011 1v15H6.5A1.5 1.5 0 015 18.5zM5 18.5A1.5 1.5 0 016.5 17H19M9 8h6',
+  users: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4',
+  key: 'M8 15a4 4 0 110-8 4 4 0 010 8zM12 11h9v3.5M17.5 11v3',
+  out: 'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',
+  back: 'M15 5l-7 7 7 7',
+  call: 'M6.5 4h3l1.5 4-2 1.5a11 11 0 005.5 5.5l1.5-2 4 1.5v3a2 2 0 01-2.2 2A15.5 15.5 0 014.5 6.2 2 2 0 016.5 4z',
+};
+export const Glyph = ({ name, size = 24 }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={ICONS[name]} />
+  </svg>
+);
+
+const TABS = [
+  { to: '/today', label: 'Бугун', icon: 'today' },
+  { to: '/farmers', label: 'Чорвадорлар', icon: 'farmers' },
+  { to: '/inseminations', label: 'Уруғлантириш', icon: 'inseminations' },
+  { to: '/status', label: 'Ҳолат', icon: 'status' },
+];
+const MORE = [
+  { to: '/market', label: 'Бозор', sub: 'чорва сотув эълонлари', icon: 'market' },
+  { to: '/inseminators', label: 'Осеменаторлар', sub: 'ходимлар ва хизматлари', icon: 'inseminators' },
+  { to: '/semen', label: 'Уруғ ҳисоби', sub: 'кирим, чиқим, буюртма', icon: 'semen' },
+  { to: '/billing', label: 'Биллинг', sub: 'тўлов ва обуна', icon: 'billing' },
+  { to: '/data', label: 'Маълумотлар', sub: 'зотлар ва биологик даврлар', icon: 'data' },
+];
+const USERS = { to: '/users', label: 'Фойдаланувчилар', sub: 'логин ва ҳуқуқлар', icon: 'users' };
+
+/* ---------- Пастдан чиқадиган ойна ---------- */
+/** children: (close) => JSX. rowId — ойна қайси қаторники (ўчиришда ўша қатор топилади) */
+export function Sheet({ onClose, children, label, rowId }) {
+  const [closing, setClosing] = useState(false);
+  const panel = useRef(null);
+  const done = useRef(onClose);
+  done.current = onClose;
+  const close = useCallback(() => setClosing(true), []);
+  useEffect(() => {
+    if (!closing) return;
+    const t = setTimeout(() => done.current(), 170);
+    return () => clearTimeout(t);
+  }, [closing]);
+  useEffect(() => {
+    const h = (e) => e.key === 'Escape' && close();
+    window.addEventListener('keydown', h);
+    document.body.classList.add('sheet-open');
+    panel.current?.focus({ preventScroll: true });
+    return () => {
+      window.removeEventListener('keydown', h);
+      document.body.classList.remove('sheet-open');
+    };
+  }, [close]);
+  return createPortal(
+    <div className={'sheet' + (closing ? ' closing' : '')} data-row={rowId}>
+      <div className="sheet-shade" onClick={close} />
+      <div className="sheet-panel" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} ref={panel}>
+        {children(close)}
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+/* ---------- Пастки меню ---------- */
+export function TabBar({ user, name, onPassword }) {
+  const [open, setOpen] = useState(false);
+  const { pathname, search } = useLocation();
+  const nav = useNavigate();
+  const more = user.role === 'admin' ? [...MORE, USERS] : MORE;
+  const deep = pathname.split('/').filter(Boolean).length > 1 || new URLSearchParams(search).has('region');
+  // ҳавола орқали тўғридан-тўғри кирилган бўлса — орқада саҳифа йўқ, бўлим бошига қайтамиз
+  const back = () => (window.history.state?.idx > 0 ? nav(-1) : nav('/' + pathname.split('/')[1]));
+  const signOut = async () => {
+    if (await ask({ tone: 'warn', title: 'Чиқасизми?', text: 'Қайта кириш учун логин ва парол керак бўлади.', ok: 'Чиқиш' })) session.clear();
+  };
+
+  return (
+    <>
+      {deep && (
+        <button type="button" className="back-btn" onClick={back} aria-label="Орқага">
+          <Glyph name="back" />
+        </button>
+      )}
+      <nav className="tabbar" aria-label="Асосий меню">
+        {TABS.map((t) => (
+          <NavLink
+            key={t.to}
+            to={t.to}
+            className={({ isActive }) => 'tabbar-item' + (isActive && !open ? ' active' : '')}
+            onClick={() => pathname === t.to && window.scrollTo({ top: 0, behavior: 'smooth' })}
+          >
+            <span className="tabbar-ico">
+              <Glyph name={t.icon} />
+            </span>
+            {t.label}
+          </NavLink>
+        ))}
+        <button type="button" className={'tabbar-item' + (open || more.some((m) => pathname.startsWith(m.to)) ? ' active' : '')} aria-expanded={open} onClick={() => setOpen(true)}>
+          <span className="tabbar-ico">
+            <Glyph name="menu" />
+          </span>
+          Меню
+        </button>
+      </nav>
+      {open && (
+        <Sheet label="Меню" onClose={() => setOpen(false)}>
+          {(close) => (
+            <>
+              <div className="peer-static">
+                <span className="peer-body">
+                  <b>{name}</b>
+                  <small>{user.position || user.role}</small>
+                </span>
+              </div>
+              <div className="menu-list">
+                {more.map((m) => (
+                  <NavLink key={m.to} to={m.to} className={({ isActive }) => 'menu-item' + (isActive ? ' active' : '')} onClick={close}>
+                    <span className="menu-ico">
+                      <Glyph name={m.icon} size={22} />
+                    </span>
+                    <span className="peer-body">
+                      <b>{m.label}</b>
+                      <small>{m.sub}</small>
+                    </span>
+                  </NavLink>
+                ))}
+              </div>
+              <InstallButton className="in-sheet" />
+              <div className="menu-foot">
+                <button type="button" onClick={() => (close(), onPassword())}>
+                  <Glyph name="key" size={20} /> Парол
+                </button>
+                <button type="button" className="red" onClick={() => (close(), signOut())}>
+                  <Glyph name="out" size={20} /> Чиқиш
+                </button>
+              </div>
+            </>
+          )}
+        </Sheet>
+      )}
+    </>
+  );
+}
