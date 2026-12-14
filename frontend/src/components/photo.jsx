@@ -7,28 +7,44 @@ export const Trash = () => (
   </svg>
 );
 
+/** Расм файлини кичрайтириб JPEG data-URL қилади; square — ўртасидан квадрат қирқилади (профиль расми) */
+export function readPhoto(file, max = 900, square = false) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const side = Math.min(img.width, img.height);
+      const w = square ? side : img.width;
+      const h = square ? side : img.height;
+      const k = Math.min(1, max / Math.max(w, h));
+      const c = document.createElement('canvas');
+      c.width = Math.round(w * k);
+      c.height = Math.round(h * k);
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff'; // шаффоф PNG қора бўлиб қолмасин
+      g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, (img.width - w) / 2, (img.height - h) / 2, w, h, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('Бу файл расм эмас ёки очилмади'));
+    };
+    img.src = url;
+  });
+}
+
 /** Расм танлаш: босиб ёки судраб ташлаб; катта расм кичрайтириб сақланади */
 export function PhotoInput({ id, value, onChange, onError }) {
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const load = (file) => {
     if (!file) return;
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    const end = () => (URL.revokeObjectURL(url), setBusy(false));
     setBusy(true);
-    img.onload = () => {
-      const max = 900;
-      const k = Math.min(1, max / Math.max(img.width, img.height));
-      const c = document.createElement('canvas');
-      c.width = Math.round(img.width * k);
-      c.height = Math.round(img.height * k);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      onChange(c.toDataURL('image/jpeg', 0.82));
-      end();
-    };
-    img.onerror = () => (end(), onError?.('Бу файл расм эмас ёки очилмади'));
-    img.src = url;
+    readPhoto(file)
+      .then(onChange, (e) => onError?.(e.message))
+      .finally(() => setBusy(false));
   };
   const onFile = (e) => {
     load(e.target.files?.[0]);

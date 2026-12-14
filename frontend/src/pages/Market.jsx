@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api, useApi, qs, fmtNum, fmtDate, SPECIES } from '../api.js';
 import { Select, StatusBadge, PageLoading, Empty, PageHeader, FormModal, SearchBox, RegionSelect, DistrictSelect, BreedSelect, confirmDelete, RowActions, useRowFx } from '../components/ui.jsx';
+import { PHONE } from './Farmers.jsx';
 import { isMobile } from '../components/popover.jsx';
 
 const STATUS = ['актив', 'сотилди', 'ёпилган'];
@@ -85,7 +86,7 @@ export default function MarketPage() {
             { name: 'region_id', label: 'вилояти', type: 'region' },
             { name: 'district_id', label: 'тумани', type: 'district' },
             { name: 'full_name', label: 'ФИШ', required: true },
-            { name: 'phone', label: 'тел', required: true },
+            { name: 'phone', label: 'тел', required: true, ...PHONE },
             { name: 'price', label: 'баҳоси, сўм', type: 'number' },
             { name: 'status', label: 'ҳолати', type: 'select', options: STATUS, required: true },
             { name: 'info', label: 'қўшимча маълумот', type: 'textarea', span: 2 },

@@ -17,7 +17,7 @@ void toast(String text, {bool error = false}) {
   messengerKey.currentState
     ?..clearSnackBars()
     ..showSnackBar(SnackBar(
-      backgroundColor: error ? C.red : const Color(0xFF1D6B42),
+      backgroundColor: error ? C.red : const Color(0xFF1D479F),
       // пастки тугмаларни ёпиб қўймасин
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 76),
       duration: Duration(milliseconds: error ? 4000 : 2200),

@@ -40,6 +40,14 @@ void main() {
     expect(semenLedger(rows, 2026).map((r) => r['balance']), [11, 12]);
   });
 
+  test('паспорт: 2 ҳарф, кейин фақат рақам', () {
+    expect(cleanPassport('ab12cd34567'), 'AB1234567');
+    expect(cleanPassport('abc'), 'AB');
+    expect(cleanPassport('a1'), 'A');
+    expect(cleanPassport('12'), '');
+    expect(cleanPassport('AB 123456789'), 'AB1234567');
+  });
+
   test('форма текшируви', () {
     final passport = F('p', 'паспорт', pattern: passportRe);
     expect(fieldError(passport, 'AB1234567'), isNull);

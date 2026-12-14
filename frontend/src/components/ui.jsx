@@ -126,6 +126,16 @@ export function BreedSelect({ species, ...p }) {
   return <Select {...p} options={opts(useBreeds(species), 'name_cyr')} />;
 }
 
+/** Сон майдони: ҳарф ва бошқа белгилар ёзилмайди. int — фақат бутун сон */
+export function NumInput({ value, onChange, int, ...rest }) {
+  const clean = (s) => {
+    if (int) return s.replace(/\D/g, '');
+    const [whole, ...frac] = s.replace(/,/g, '.').replace(/[^\d.]/g, '').split('.');
+    return frac.length ? `${whole}.${frac.join('')}` : whole;
+  };
+  return <input {...rest} type="text" inputMode={int ? 'numeric' : 'decimal'} pattern={int ? '[0-9]+' : '[0-9]+([.][0-9]*)?'} autoComplete="off" value={value ?? ''} onChange={(e) => onChange(clean(e.target.value))} />;
+}
+
 export function Field({ f, value, onChange, all = {} }) {
   if (f.type === 'spacer') return <div className="field" />;
   const set = (v) => onChange(f.name, v);
@@ -161,7 +171,7 @@ export function Field({ f, value, onChange, all = {} }) {
       input = <PhotoInput id={f.name} value={value} onChange={set} onError={(m) => toast(m, 'err')} />;
       break;
     case 'number':
-      input = <input {...common} type="number" step={f.step || 'any'} min={f.min} value={value ?? ''} onChange={(e) => set(e.target.value)} />;
+      input = <NumInput {...common} int={f.int} value={value} onChange={set} />;
       break;
     case 'date':
       input = <DateInput {...common} pattern={undefined} value={value} onChange={set} />;
@@ -174,7 +184,7 @@ export function Field({ f, value, onChange, all = {} }) {
       break;
     default:
       input = (
-        <input {...common} type={f.type === 'password' ? 'password' : 'text'} autoComplete={f.type === 'password' ? 'new-password' : undefined} value={value ?? ''} onChange={(e) => set(e.target.value)} />
+        <input {...common} type={f.type === 'password' ? 'password' : 'text'} autoComplete={f.type === 'password' ? 'new-password' : undefined} value={value ?? ''} onChange={(e) => set(f.clean ? f.clean(e.target.value) : e.target.value)} />
       );
   }
   return (

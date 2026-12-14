@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, useApi, qs, fmtDate, fmtNum, today, CUR_YEAR, SPECIES } from '../api.js';
 import {
+  NumInput,
   DrillReport, PageLoading, Select, Trash, ask, Table, FormModal, RowActions, confirmDelete, PageHeader, Crumbs, StatusBadge, Tabs, YearSelect, FormGrid, RegionSelect, BreedSelect, FarmerPicker,
 } from '../components/ui.jsx';
 
@@ -193,7 +194,7 @@ function Ledger({ insId, year }) {
           fields={[
             { name: 'tx_date', label: 'санаси', type: 'date', required: true },
             { name: 'tx_type', label: 'тури', type: 'select', options: ['кирим', 'чиқим'], required: true },
-            { name: 'qty', label: 'сони', type: 'number', required: true },
+            { name: 'qty', label: 'сони', type: 'number', int: true, required: true },
             { name: 'price', label: 'нархи', type: 'number' },
             { name: 'description', label: 'мазмуни', type: 'textarea', span: 2 },
           ]}
@@ -234,7 +235,7 @@ function BatchForm({ initial, onClose }) {
       initial={{ pedigree: {}, ...initial }}
       fields={[
         { name: 'batch_date', label: 'санаси', type: 'date', required: true },
-        { name: 'qty', label: 'уруғ сони', type: 'number', required: true },
+        { name: 'qty', label: 'уруғ сони', type: 'number', int: true, required: true },
         { name: 'supplier', label: 'кимдан сотиб олинди' },
         { name: 'price', label: 'бир дона нархи, сўм', type: 'number' },
         { name: 'species', label: 'тури', type: 'select', options: SPECIES },
@@ -292,7 +293,7 @@ function Orders({ insId }) {
             { name: 'status', label: 'ҳолати', type: 'select', options: ['актив', 'етказилди', 'бекор қилинди'] },
             { type: 'spacer', name: '_sp' },
             s.status === 'етказилди' && { name: 'delivered_date', label: 'етказилган санаси', type: 'date' },
-            s.status === 'етказилди' && { name: 'delivered_qty', label: 'етказилган сони', type: 'number' },
+            s.status === 'етказилди' && { name: 'delivered_qty', label: 'етказилган сони', type: 'number', int: true },
             s.status === 'етказилди' && { name: 'delivered_sum', label: 'етказилган суммаси', type: 'number' },
           ]}
           onSave={(s) => (s.id ? api(`/orders/${s.id}`, { method: 'PUT', body: s }) : api('/orders', { method: 'POST', body: s }))}
@@ -332,10 +333,10 @@ function OrderItems({ items, onChange }) {
                 <BreedSelect species={it.species} value={it.breed_id} onChange={(v) => upd(i, { breed_id: v })} />
               </td>
               <td data-label="сони">
-                <input type="number" value={it.qty ?? ''} onChange={(e) => upd(i, { qty: e.target.value })} />
+                <NumInput int value={it.qty} onChange={(v) => upd(i, { qty: v })} />
               </td>
               <td data-label="баҳоси">
-                <input type="number" value={it.price ?? ''} onChange={(e) => upd(i, { price: e.target.value })} />
+                <NumInput value={it.price} onChange={(v) => upd(i, { price: v })} />
               </td>
               <td data-label="суммаси" className="al-right">{fmtNum((Number(it.qty) || 0) * (Number(it.price) || 0))}</td>
               <td className="c-del">

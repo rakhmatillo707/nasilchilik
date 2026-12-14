@@ -49,6 +49,6 @@ class _AppState extends State<App> {
         locale: const Locale('uz'),
         supportedLocales: const [Locale('uz')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        home: signedIn ? const HomePage() : const LoginPage(),
+        home: signedIn ? HomePage(key: ValueKey(Session.I.user?['role'])) /* роль ўзгарса меню ва ҳуқуқлар янгиланади */ : const LoginPage(),
       );
 }

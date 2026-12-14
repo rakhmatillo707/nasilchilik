@@ -94,6 +94,14 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Профиль ўзгарганда (расм, логин, телефон)
+  Future<void> setUser(Rec u) async {
+    if (token == null) return;
+    user = u;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setString(_userKey, jsonEncode(u));
+  }
+
   Future<void> signOut([String? why]) async {
     if (token == null) return;
     token = null;

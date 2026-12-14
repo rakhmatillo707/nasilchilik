@@ -6,9 +6,15 @@ import {
   useDrill, FarmerPicker,
 } from '../components/ui.jsx';
 
-export const PASSPORT = { pattern: '[A-Za-zА-Яа-я]{2}\\s?\\d{7}', hint: 'масалан: AB1234567' };
-export const PINFL = { pattern: '\\d{14}', inputMode: 'numeric', hint: '14 та рақам' };
-export const PHONE = { inputMode: 'tel', placeholder: '+998 90 123 45 67' };
+// аввал 2 та ҳарф, кейин фақат 7 та рақам
+const cleanPassport = (s) => {
+  const [, letters, rest] = s.replace(/[^A-Za-zА-Яа-я\d]/g, '').match(/^\d*([A-Za-zА-Яа-я]{0,2})(.*)$/);
+  return letters.toUpperCase() + (letters.length === 2 ? rest.replace(/\D/g, '').slice(0, 7) : '');
+};
+export const PASSPORT = { clean: cleanPassport, pattern: '[A-Za-zА-Яа-я]{2}\\s?\\d{7}', hint: 'масалан: AB1234567' };
+export const PINFL = { pattern: '\\d{14}', inputMode: 'numeric', hint: '14 та рақам', clean: (s) => s.replace(/\D/g, '').slice(0, 14) };
+export const LOCATION = { placeholder: '40.9, 72.2', clean: (s) => s.replace(/[^\d.,\s-]/g, '') };
+export const PHONE = { inputMode: 'tel', clean: (s) => s.replace(/[^\d+\s()-]/g, ''), placeholder: '+998 90 123 45 67' };
 
 export function FarmersPage() {
   const nav = useNavigate();
@@ -90,7 +96,7 @@ export function FarmerForm({ initial, onClose }) {
         { name: 'district_id', label: 'тумани', type: 'district', required: true },
         { name: 'mahalla', label: 'МФЙ', type: 'datalist', options: mahallas },
         { name: 'address', label: 'манзили' },
-        { name: 'location', label: 'локацияси', placeholder: '40.9, 72.2' },
+        { name: 'location', label: 'локацияси', ...LOCATION },
       ]}
       onSave={(s) => (s.id ? api(`/farmers/${s.id}`, { method: 'PUT', body: s }) : api('/farmers', { method: 'POST', body: s }))}
       onClose={onClose}

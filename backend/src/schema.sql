@@ -248,6 +248,9 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS photo TEXT;
+
 CREATE INDEX IF NOT EXISTS idx_animals_farmer ON animals(farmer_id);
 CREATE INDEX IF NOT EXISTS idx_insem_animal ON inseminations(animal_id);
 CREATE INDEX IF NOT EXISTS idx_insem_inseminator ON inseminations(inseminator_id);

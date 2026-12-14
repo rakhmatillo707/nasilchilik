@@ -112,14 +112,14 @@ function Periods() {
           cols={2}
           fields={[
             { name: 'species', label: 'тури', type: 'select', options: SPECIES, required: true, span: 2 },
-            { name: 'first_insem_min', label: 'биринчи уруғлантириш куни (дан)', type: 'number', required: true },
-            { name: 'first_insem_max', label: '(гача)', type: 'number', required: true },
-            { name: 'check1_min', label: 'бўғозлигини 1-текшируви, кун (дан)', type: 'number', required: true },
-            { name: 'check1_max', label: '(гача)', type: 'number', required: true },
-            { name: 'uzd_days', label: 'УЗД текшируви, кун', type: 'number', required: true },
-            { name: 'rectal_days', label: 'Ректал текшириш, кун', type: 'number', required: true },
-            { name: 'birth_min', label: 'тахминий туғиш санаси, кун (дан)', type: 'number', required: true },
-            { name: 'birth_max', label: '(гача)', type: 'number', required: true },
+            { name: 'first_insem_min', label: 'биринчи уруғлантириш куни (дан)', type: 'number', int: true, required: true },
+            { name: 'first_insem_max', label: '(гача)', type: 'number', int: true, required: true },
+            { name: 'check1_min', label: 'бўғозлигини 1-текшируви, кун (дан)', type: 'number', int: true, required: true },
+            { name: 'check1_max', label: '(гача)', type: 'number', int: true, required: true },
+            { name: 'uzd_days', label: 'УЗД текшируви, кун', type: 'number', int: true, required: true },
+            { name: 'rectal_days', label: 'Ректал текшириш, кун', type: 'number', int: true, required: true },
+            { name: 'birth_min', label: 'тахминий туғиш санаси, кун (дан)', type: 'number', int: true, required: true },
+            { name: 'birth_max', label: '(гача)', type: 'number', int: true, required: true },
           ]}
           onSave={(s) => (s.id ? api(`/periods/${s.id}`, { method: 'PUT', body: s }) : api('/periods', { method: 'POST', body: s }))}
           onClose={(saved) => {

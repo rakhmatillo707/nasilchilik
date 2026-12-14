@@ -7,7 +7,7 @@ import '../ui/pickers.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
 
-const _roles = {'admin': 'администратор', 'operator': 'оператор', 'viewer': 'кўрувчи'};
+const roleNames = {'admin': 'администратор', 'operator': 'оператор', 'viewer': 'кўрувчи'};
 final _password = RegExp(r'^.{8,}$', dotAll: true);
 
 class UsersPage extends StatefulWidget {
@@ -30,8 +30,9 @@ class _UsersPageState extends State<UsersPage> {
           F('username', 'логин', required: fresh, disabled: !fresh),
           F('password', fresh ? 'парол' : 'янги парол', type: T.password, required: fresh, pattern: _password, hint: fresh ? 'камида 8 белги' : 'камида 8 белги; ўзгартирмаслик учун бўш қолдиринг'),
           const F('full_name', 'Ф.И.Ш'),
+          const F('phone', 'телефон рақами', type: T.phone, placeholder: '+998 90 123 45 67'),
           const F('position', 'лавозими'),
-          F('role', 'роли', type: T.select, required: true, options: [for (final e in _roles.entries) Opt(e.key, e.value)]),
+          F('role', 'роли', type: T.select, required: true, options: [for (final e in roleNames.entries) Opt(e.key, e.value)]),
           if (!fresh) const F('is_active', 'ҳолати', type: T.select, required: true, options: [Opt(true, 'фаол'), Opt(false, 'блокланган')]),
         ],
         save: (s) => saveRec('/users', {
@@ -54,7 +55,8 @@ class _UsersPageState extends State<UsersPage> {
           header: const [Text('Администратор — ҳамма нарса; оператор — маълумот киритади ва таҳрирлайди; кўрувчи — фақат кўради.', style: TextStyle(color: C.muted, fontSize: 13))],
           cols: [
             const Col('username', 'логин'),
-            Col('role', 'роли', text: (r) => _roles[r['role']] ?? ''),
+            Col('role', 'роли', text: (r) => roleNames[r['role']] ?? ''),
+            const Col('phone', 'тел'),
             const Col('position', 'лавозими'),
             Col('is_active', 'ҳолати', badge: true, text: (r) => r['is_active'] == true ? 'фаол' : 'блокланган'),
             Col('last_login', 'охирги кириш', text: (r) => fmtDate(r['last_login'])),

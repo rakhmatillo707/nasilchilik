@@ -29,6 +29,20 @@ class F {
 }
 
 final passportRe = RegExp(r'^[A-Za-zА-Яа-я]{2}\s?\d{7}$');
+/// Паспорт: аввал 2 та ҳарф, кейин фақат 7 та рақам
+String cleanPassport(String s) {
+  final m = RegExp(r'^\d*([A-Za-zА-Яа-я]{0,2})(.*)$').firstMatch(s.replaceAll(RegExp(r'[^A-Za-zА-Яа-я\d]'), ''))!;
+  final digits = m[1]!.length == 2 ? m[2]!.replaceAll(RegExp(r'\D'), '') : '';
+  return m[1]!.toUpperCase() + (digits.length > 7 ? digits.substring(0, 7) : digits);
+}
+
+final _passportInput = TextInputFormatter.withFunction((old, v) {
+  final s = cleanPassport(v.text);
+  // ўртасини тўғрилаётганда курсор охирига сакрамасин
+  final at = v.selection.end < 0 ? s.length : cleanPassport(v.text.substring(0, v.selection.end)).length;
+  return s == v.text ? v : TextEditingValue(text: s, selection: TextSelection.collapsed(offset: at > s.length ? s.length : at));
+});
+
 final pinflRe = RegExp(r'^\d{14}$');
 
 typedef SetField = void Function(String name, Object? value);
@@ -276,7 +290,13 @@ class _TextBoxState extends State<_TextBox> {
         T.area => TextInputType.multiline,
         _ => TextInputType.text,
       },
-      inputFormatters: [if (f.type == T.integer) FilteringTextInputFormatter.digitsOnly, if (f.type == T.decimal) FilteringTextInputFormatter.allow(RegExp(r'[\d.,]'))],
+      inputFormatters: [
+        if (f.type == T.integer) FilteringTextInputFormatter.digitsOnly,
+        if (f.name == 'passport') _passportInput,
+        if (f.name == 'pinfl') LengthLimitingTextInputFormatter(14),
+        if (f.type == T.phone) FilteringTextInputFormatter.allow(RegExp(r'[\d+\s()-]')),
+        if (f.name == 'location') FilteringTextInputFormatter.allow(RegExp(r'[\d.,\s-]')),
+        if (f.type == T.decimal) FilteringTextInputFormatter.allow(RegExp(r'[\d.,]'))],
       decoration: InputDecoration(
         hintText: f.placeholder,
         helperText: f.hint,
@@ -291,6 +311,26 @@ class _TextBoxState extends State<_TextBox> {
   }
 }
 
+/// Камера ёки галереядан расм олади: data:image/... сатри ёки null (бекор қилинса)
+Future<String?> pickPhoto(BuildContext context, {double max = 900, VoidCallback? onStart}) async {
+  final p = await pickOption(context, title: 'Расм', options: const [Opt('camera', 'Камерада суратга олиш'), Opt('gallery', 'Галереядан танлаш')]);
+  if (p == null) return null;
+  onStart?.call();
+  try {
+    // катта расм кичрайтириб сақланади
+    final x = await ImagePicker().pickImage(source: p.value == 'camera' ? ImageSource.camera : ImageSource.gallery, maxWidth: max, maxHeight: max, imageQuality: 82);
+    if (x == null) return null;
+    final b = await x.readAsBytes();
+    final png = b.length > 3 && b[0] == 0x89 && b[1] == 0x50;
+    return 'data:image/${png ? 'png' : 'jpeg'};base64,${base64Encode(b)}';
+  } on PlatformException catch (e) {
+    toast(e.code.contains('denied') ? 'Камера ёки галереяга рухсат берилмаган. Телефон созламаларидан рухсат беринг' : 'Расмни очиб бўлмади', error: true);
+  } catch (_) {
+    toast('Расмни очиб бўлмади', error: true);
+  }
+  return null;
+}
+
 class PhotoField extends StatefulWidget {
   final String? value;
   final ValueChanged<String?> onChanged;
@@ -303,24 +343,9 @@ class _PhotoFieldState extends State<PhotoField> {
   bool busy = false;
 
   Future<void> _pick() async {
-    final p = await pickOption(context, title: 'Расм', options: const [Opt('camera', 'Камерада суратга олиш'), Opt('gallery', 'Галереядан танлаш')]);
-    if (p == null) return;
-    setState(() => busy = true);
-    try {
-      // катта расм кичрайтириб сақланади
-      final x = await ImagePicker().pickImage(source: p.value == 'camera' ? ImageSource.camera : ImageSource.gallery, maxWidth: 900, maxHeight: 900, imageQuality: 82);
-      if (x != null) {
-        final b = await x.readAsBytes();
-        final png = b.length > 3 && b[0] == 0x89 && b[1] == 0x50;
-        widget.onChanged('data:image/${png ? 'png' : 'jpeg'};base64,${base64Encode(b)}');
-      }
-    } on PlatformException catch (e) {
-      toast(e.code.contains('denied') ? 'Камера ёки галереяга рухсат берилмаган. Телефон созламаларидан рухсат беринг' : 'Расмни очиб бўлмади', error: true);
-    } catch (_) {
-      toast('Расмни очиб бўлмади', error: true);
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
+    final x = await pickPhoto(context, onStart: () => setState(() => busy = true));
+    if (x != null) widget.onChanged(x);
+    if (mounted) setState(() => busy = false);
   }
 
   @override

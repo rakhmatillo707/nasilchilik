@@ -1,6 +1,6 @@
 // Илова (PWA) учун. Маълумотлар кешланмайди — доим сервердан янгиси олинади,
 // алоқа бўлмаса фақат «Алоқа йўқ» саҳифаси кўрсатилади.
-const CACHE = 'nasilchilik-1';
+const CACHE = 'nasilchilik-2';
 const OFFLINE = '/offline.html';
 
 self.addEventListener('install', (e) => {

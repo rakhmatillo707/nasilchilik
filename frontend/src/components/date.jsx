@@ -155,7 +155,8 @@ export function DateInput({ value, onChange, required, disabled, placeholder, ..
     onChange(d);
     setOpen(false);
   };
-  const type = (raw) => {
+  const type = (typed) => {
+    const raw = typed.replace(/[^\d.,/\s-]/g, ''); // ҳарф ёзилмайди
     const t = raw.length > text.length ? mask(raw) : raw; // ўчирилаётганда аралашмаймиз
     const d = parse(t);
     setText(t);

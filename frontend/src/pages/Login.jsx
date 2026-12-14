@@ -24,7 +24,7 @@ export default function Login() {
     <div className="login-page">
       <form className="login-card" onSubmit={submit}>
         <div className="brand dark">
-          <div className="logo">Н</div>
+          <img className="logo" src="/icons/logo.svg" alt="" />
           <div>
             <b>Насилчилик</b>
             <small>ахборот тизими</small>

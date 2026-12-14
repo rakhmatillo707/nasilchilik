@@ -36,6 +36,8 @@ void main() {
             : reply({'error': 'Логин ёки парол нотўғри'}, 401);
       }
       if (expired) return reply({'error': 'Сессия муддати тугади, қайта киринг'}, 401);
+      if (p == '/api/auth/me') return reply({...?Session.I.user});
+      if (p == '/api/auth/profile') return reply({...?Session.I.user, ...jsonDecode(r.body) as Map<String, dynamic>});
       if (p == '/api/reports/farmers') {
         return reply([
           {'id': 1, 'name': r.url.queryParameters['region_id'] == null ? 'Андижон вилояти' : 'Асака тумани', 'count': 2, 'cattle': 5, 'sheep': 0},
@@ -138,6 +140,37 @@ void main() {
     await t.tap(find.text('Уруғ ҳисоби'));
     await t.pumpAndSettle();
     expect(sent.last.url.path, '/api/reports/semen');
+  });
+
+  testWidgets('профиль: логин ва телефон алмашади, расм ўчирилади', (t) async {
+    t.view.physicalSize = const Size(360, 720);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await enter(t, 'to-gri-parol');
+    const px = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    await Session.I.setUser({...?Session.I.user, 'photo': px});
+    await t.tap(find.text('Меню'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Тест Админ'));
+    await t.pumpAndSettle();
+
+    await t.tap(find.text('Ўчириш'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Ўчириш').last);
+    await t.pumpAndSettle();
+    expect(jsonDecode(sent.last.body), {'photo': null});
+    expect(find.text('Расм қўйиш'), findsOneWidget);
+
+    await t.ensureVisible(find.text('Таҳрирлаш'));
+    await t.tap(find.text('Таҳрирлаш'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).at(1), 'yangi');
+    await t.enterText(find.byType(TextField).at(2), '+998 90 abc123 45 67'); // ҳарфлар ёзилмайди
+    await t.tap(find.text('Сақлаш'));
+    await t.pumpAndSettle();
+    expect(jsonDecode(sent.last.body), {'full_name': 'Тест Админ', 'username': 'yangi', 'phone': '+998 90 123 45 67', 'position': null, 'role': 'admin'});
+    expect(Session.I.user?['username'], 'yangi');
+    expect(find.text('+998 90 123 45 67'), findsOneWidget);
   });
 
   testWidgets('сессия тугаса кириш саҳифасига қайтади', (t) async {

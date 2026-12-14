@@ -7,16 +7,7 @@ class Logo extends StatelessWidget {
   final double size;
   const Logo({super.key, this.size = 46});
   @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2A935F), Color(0xFF175C3A)]),
-          borderRadius: BorderRadius.circular(size * .24),
-        ),
-        child: Text('Н', textScaler: TextScaler.noScaling, style: TextStyle(color: Colors.white, fontSize: size * .55, fontWeight: FontWeight.w700, height: 1)),
-      );
+  Widget build(BuildContext context) => Image.asset('assets/logo.png', width: size, height: size, excludeFromSemantics: true);
 }
 
 class LoginPage extends StatefulWidget {

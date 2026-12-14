@@ -144,8 +144,7 @@ export function Select({ id, name, options = [], value, onChange, required, disa
                 role="option"
                 aria-selected={on}
                 key={o.value}
-                style={{ '--i': Math.min(i, 10) }}
-                className={'sel-opt' + (on ? ' on' : '') + (i === active ? ' act' : '') + (o.clear ? ' clear' : '')}
+                className={'sel-opt' + (on ? ' on' : '') + (i === active ? ' hover' : '') + (o.clear ? ' clear' : '')}
                 onMouseMove={() => active !== i && setActive(i)}
                 onClick={() => pick(o)}
               >
@@ -199,7 +198,7 @@ export function Combo({ value, onChange, options = [], ...rest }) {
       <Popover anchor={box} open={on} onClose={() => setOpen(false)} drop className="sel-pop">
         <div className="sel-list">
           {rows.map((o, i) => (
-            <button type="button" tabIndex={-1} key={o} style={{ '--i': Math.min(i, 10) }} className={'sel-opt' + (o === v ? ' on' : '') + (i === active ? ' act' : '')} onClick={() => pick(o)}>
+            <button type="button" tabIndex={-1} key={o} className={'sel-opt' + (o === v ? ' on' : '') + (i === active ? ' hover' : '')} onClick={() => pick(o)}>
               <span>{o}</span>
               {o === v && <Tick />}
             </button>

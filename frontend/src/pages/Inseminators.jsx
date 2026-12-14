@@ -4,7 +4,7 @@ import { api, useApi, qs, fmtDate, fmtNum, SPECIES, EDUCATION } from '../api.js'
 import {
   DrillReport, PageLoading, Phone, Trash, InfoCard, Table, FormModal, RowActions, confirmDelete, SearchBox, Tabs, PageHeader, Crumbs, StatusBadge, RegionSelect, DistrictSelect, useDrill,
 } from '../components/ui.jsx';
-import { PASSPORT, PINFL, PHONE } from './Farmers.jsx';
+import { PASSPORT, PINFL, PHONE, LOCATION } from './Farmers.jsx';
 
 export function InseminatorsPage() {
   const nav = useNavigate();
@@ -89,7 +89,7 @@ export function InseminatorForm({ initial, onClose }) {
         { name: 'region_id', label: 'савдо нуқтаси вилояти', type: 'region', required: true },
         { name: 'district_id', label: 'тумани', type: 'district', required: true },
         { name: 'address', label: 'савдо нуқтаси манзили' },
-        { name: 'location', label: 'локацияси', placeholder: '40.9, 72.2' },
+        { name: 'location', label: 'локацияси', ...LOCATION },
         { name: 'certificate', label: 'сертификат санаси ва рақами' },
         { name: 'photo', label: 'расми', type: 'photo' },
       ]}

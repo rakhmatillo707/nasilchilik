@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 class C {
-  static const brand = Color(0xFF1F7A4D);
-  static const brandSoft = Color(0xFFE8F4EE);
-  static const dark = Color(0xFF17352A);
+  static const brand = Color(0xFF2559C7);
+  static const brandSoft = Color(0xFFEAF0FD);
+  static const dark = Color(0xFF14233F);
   static const bg = Color(0xFFF4F6F8);
   static const line = Color(0xFFE2E6EB);
   static const text = Color(0xFF1D2630);

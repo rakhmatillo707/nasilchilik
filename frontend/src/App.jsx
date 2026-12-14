@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { api, session } from './api.js';
 import { Toaster } from './components/ui.jsx';
 import { ConfirmHost } from './components/dialog.jsx';
 import { InstallButton } from './components/install.jsx';
-import { TabBar, useMobile } from './components/mobile.jsx';
+import { Avatar } from './components/avatar.jsx';
+import { Glyph, TabBar, useMobile } from './components/mobile.jsx';
 import Login from './pages/Login.jsx';
 import UsersPage, { PasswordModal } from './pages/Users.jsx';
+import ProfilePage from './pages/Profile.jsx';
 import TodayPage from './pages/Today.jsx';
 import DataPage from './pages/Data.jsx';
 import { InseminatorsPage, InseminatorDetail } from './pages/Inseminators.jsx';
@@ -18,25 +20,17 @@ import MarketPage from './pages/Market.jsx';
 import { BillingPage, BillingFarmer } from './pages/Billing.jsx';
 
 const MENU = [
-  { to: '/data', label: 'Маълумотлар', n: 0 },
-  { to: '/inseminators', label: 'Осеменатор', n: 1 },
-  { to: '/farmers', label: 'Чорвадорлар', n: 2 },
-  { to: '/inseminations', label: 'Уруғлантириш', n: 3 },
-  { to: '/semen', label: 'Уруғ ҳисоби', n: 4 },
-  { to: '/status', label: 'Жорий ҳолат', n: 5 },
-  { to: '/market', label: 'Маркетплейс', n: 6 },
-  { to: '/billing', label: 'Биллинг', n: 7 },
+  { to: '/data', label: 'Маълумотлар', icon: 'data' },
+  { to: '/inseminators', label: 'Осеменатор', icon: 'inseminators' },
+  { to: '/farmers', label: 'Чорвадорлар', icon: 'farmers' },
+  { to: '/inseminations', label: 'Уруғлантириш', icon: 'inseminations' },
+  { to: '/semen', label: 'Уруғ ҳисоби', icon: 'semen' },
+  { to: '/status', label: 'Жорий ҳолат', icon: 'status' },
+  { to: '/market', label: 'Маркетплейс', icon: 'market' },
+  { to: '/billing', label: 'Биллинг', icon: 'billing' },
 ];
 
 const TODAY = new Date().toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
-
-const initials = (s = '') =>
-  s
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
-    .join('');
 
 export default function App() {
   const [user, setUser] = useState(session.token ? session.user : null);
@@ -66,48 +60,60 @@ export default function App() {
     );
 
   const name = user.full_name || user.username;
-  const current = [...MENU, { to: '/today', label: 'Бугун' }, { to: '/users', label: 'Фойдаланувчилар' }].find((m) => location.pathname.startsWith(m.to));
+  const current = [...MENU, { to: '/today', label: 'Бугун' }, { to: '/users', label: 'Фойдаланувчилар' }, { to: '/profile', label: 'Профиль' }].find((m) => location.pathname.startsWith(m.to));
   return (
     <div className="layout">
       <header className="topbar">
         <b>{current?.label || 'Насилчилик'}</b>
         {current?.to === '/today' && <span>{TODAY}</span>}
+        <Link to="/profile" aria-label="Профиль">
+          <Avatar user={user} />
+        </Link>
       </header>
       <aside className="sidebar">
         <div className="brand">
-          <div className="logo">Н</div>
+          <img className="logo" src="/icons/logo.svg" alt="" />
           <div>
             <b>Насилчилик</b>
             <small>ахборот тизими</small>
           </div>
         </div>
-        <div className="user">
-          <div className="avatar">{initials(name)}</div>
-          <div className="user-info">
-            <b>{name}</b>
-            <small>{user.position || user.role}</small>
-            <div className="user-links">
-              <a onClick={() => setPwd(true)}>парол</a>
-              <a onClick={() => session.clear()}>чиқиш</a>
-            </div>
-          </div>
-        </div>
         <nav>
           {MENU.map((m) => (
             <NavLink key={m.to} to={m.to} className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '')}>
-              <span className="nav-n">{m.n}</span>
+              <span className="nav-ico">
+                <Glyph name={m.icon} size={19} />
+              </span>
               {m.label}
             </NavLink>
           ))}
           {user.role === 'admin' && (
             <NavLink to="/users" className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '')}>
-              <span className="nav-n">⚙</span>
+              <span className="nav-ico">
+                <Glyph name="users" size={19} />
+              </span>
               Фойдаланувчилар
             </NavLink>
           )}
         </nav>
         <InstallButton className="in-menu" />
         <div className="side-note">Дастурий маҳсулотни ишлаб чиқиш жараёнида зарурат юзасидан шаклларга ўзгариш ва қўшимчалар киритилиши мумкин.</div>
+        <div className="user">
+          <Link to="/profile" title="Профиль">
+            <Avatar user={user} />
+          </Link>
+          <div className="user-info">
+            <Link to="/profile" className="user-main">
+              <b>{name}</b>
+            </Link>
+            <small>{user.position || user.role}</small>
+            <div className="user-links">
+              <Link to="/profile">профиль</Link>
+              <a onClick={() => setPwd(true)}>парол</a>
+              <a onClick={() => session.clear()}>чиқиш</a>
+            </div>
+          </div>
+        </div>
       </aside>
       <main className="content">
         <div key={location.pathname} className="page-in">
@@ -129,6 +135,7 @@ export default function App() {
             <Route path="/market" element={<MarketPage />} />
             <Route path="/billing" element={<BillingPage />} />
             <Route path="/billing/farmer/:id" element={<BillingFarmer />} />
+            <Route path="/profile" element={<ProfilePage user={user} />} />
             {user.role === 'admin' && <Route path="/users" element={<UsersPage />} />}
             <Route path="*" element={<div className="empty-page">Саҳифа топилмади</div>} />
           </Routes>

@@ -11,6 +11,7 @@ import 'farmers.dart';
 import 'inseminations.dart';
 import 'inseminators.dart';
 import 'market.dart';
+import 'profile.dart';
 import 'semen.dart';
 import 'status.dart';
 import 'today.dart';
@@ -56,7 +57,14 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
           appBar: AppBar(
             title: Text(sections[at].$2),
             actions: [
-              if (at == 0) Padding(padding: const EdgeInsets.only(right: 16), child: Text(fmtDate(today()), style: const TextStyle(color: C.muted, fontSize: 14))),
+              if (at == 0) Padding(padding: const EdgeInsets.only(right: 4), child: Text(fmtDate(today()), style: const TextStyle(color: C.muted, fontSize: 14))),
+              IconButton(
+                tooltip: 'Профиль',
+                padding: EdgeInsets.zero,
+                onPressed: () => go<void>(context, const ProfilePage()),
+                icon: ListenableBuilder(listenable: Session.I, builder: (_, _) => Avatar(Session.I.user ?? const {}, size: 34)),
+              ),
+              const SizedBox(width: 8),
             ],
           ),
           bottomNavigationBar: Material(
@@ -126,13 +134,8 @@ class _MenuPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final u = Session.I.user ?? const {};
     void open(Widget page) => go<void>(context, page);
     return ListView(children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-        child: Text('${u['full_name'] ?? u['username'] ?? ''}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-      ),
       MenuRow(Icons.storefront_outlined, 'Бозор', 'чорва сотув эълонлари', () => open(const MarketPage())),
       MenuRow(Icons.badge_outlined, 'Осеменаторлар', 'ходимлар ва хизматлари', () => open(DrillPage([inseminatorsSpec()]))),
       MenuRow(Icons.science_outlined, 'Уруғ ҳисоби', 'кирим, чиқим, буюртма', () => open(DrillPage([semenSpec()]))),
@@ -140,6 +143,7 @@ class _MenuPage extends StatelessWidget {
       MenuRow(Icons.menu_book_outlined, 'Маълумотлар', 'зотлар ва биологик даврлар', () => open(const DataPage())),
       if (Session.I.isAdmin) MenuRow(Icons.admin_panel_settings_outlined, 'Фойдаланувчилар', 'логин ва ҳуқуқлар', () => open(const UsersPage())),
       const SizedBox(height: 14),
+      ProfileRow(() => open(const ProfilePage())),
       MenuRow(Icons.key_outlined, 'Паролни алмаштириш', null, () => open(passwordForm())),
       MenuRow(Icons.logout, 'Чиқиш', null, () => _signOut(context), color: C.red),
       const SizedBox(height: 16),

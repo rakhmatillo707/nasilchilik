@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { session } from '../api.js';
 import { MOBILE, useSwipeClose } from './popover.jsx';
+import { Avatar } from './avatar.jsx';
 import { ask } from './dialog.jsx';
 import { InstallButton } from './install.jsx';
 
@@ -26,6 +27,9 @@ const ICONS = {
   data: 'M5 4h13a1 1 0 011 1v15H6.5A1.5 1.5 0 015 18.5zM5 18.5A1.5 1.5 0 016.5 17H19M9 8h6',
   users: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4',
   key: 'M8 15a4 4 0 110-8 4 4 0 010 8zM12 11h9v3.5M17.5 11v3',
+  user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4.5 20.5c.6-4 3.6-6 7.5-6s6.9 2 7.5 6',
+  camera: 'M4 8h3l1.6-2.5h6.8L17 8h3a1 1 0 011 1v9.5a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1zM12 16.7a3.4 3.4 0 100-6.8 3.4 3.4 0 000 6.8z',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   out: 'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',
   back: 'M15 5l-7 7 7 7',
   call: 'M6.5 4h3l1.5 4-2 1.5a11 11 0 005.5 5.5l1.5-2 4 1.5v3a2 2 0 01-2.2 2A15.5 15.5 0 014.5 6.2 2 2 0 016.5 4z',
@@ -120,7 +124,7 @@ export function TabBar({ user, name, onPassword }) {
             {t.label}
           </NavLink>
         ))}
-        <button type="button" className={'tabbar-item' + (open || more.some((m) => pathname.startsWith(m.to)) ? ' active' : '')} aria-expanded={open} onClick={() => setOpen(true)}>
+        <button type="button" className={'tabbar-item' + (open || pathname === '/profile' || more.some((m) => pathname.startsWith(m.to)) ? ' active' : '')} aria-expanded={open} onClick={() => setOpen(true)}>
           <span className="tabbar-ico">
             <Glyph name="menu" />
           </span>
@@ -131,12 +135,6 @@ export function TabBar({ user, name, onPassword }) {
         <Sheet label="Меню" onClose={() => setOpen(false)}>
           {(close) => (
             <>
-              <div className="peer-static">
-                <span className="peer-body">
-                  <b>{name}</b>
-                  <small>{user.position || user.role}</small>
-                </span>
-              </div>
               <div className="menu-list">
                 {more.map((m) => (
                   <NavLink key={m.to} to={m.to} className={({ isActive }) => 'menu-item' + (isActive ? ' active' : '')} onClick={close}>
@@ -151,6 +149,14 @@ export function TabBar({ user, name, onPassword }) {
                 ))}
               </div>
               <InstallButton className="in-sheet" />
+              <NavLink to="/profile" className="menu-profile" onClick={close}>
+                <Avatar user={user} className="avatar-md" />
+                <span className="peer-body">
+                  <b>{name}</b>
+                  <small>Профиль: расм, логин, телефон</small>
+                </span>
+                <i className="peer-go" />
+              </NavLink>
               <div className="menu-foot">
                 <button type="button" onClick={() => (close(), onPassword())}>
                   <Glyph name="key" size={20} /> Парол

@@ -175,7 +175,7 @@ export function ResultForm({ initial, onClose }) {
         s.check1_result === 'бўғоз' && { name: '_s3', type: 'spacer' },
         s.check1_result === 'бўғоз' && { name: 'birth_date', label: 'туғилган санаси', type: 'date', hint: `тахм.: ${fmtDate(initial.birth_start)} – ${fmtDate(initial.birth_end)}` },
         s.check1_result === 'бўғоз' && { name: 'birth_result', label: 'натижаси', type: 'select', options: ['ғуножин', 'буқача', 'эгизак', 'ўлик туғилди'] },
-        s.check1_result === 'бўғоз' && { name: 'calves_count', label: 'сони', type: 'number', min: 0 },
+        s.check1_result === 'бўғоз' && { name: 'calves_count', label: 'сони', type: 'number', int: true, min: 0 },
       ]}
       onSave={(s) => {
         const body = { ...s };
