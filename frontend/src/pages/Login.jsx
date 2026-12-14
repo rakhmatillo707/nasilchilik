@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api, session } from '../api.js';
+import { PasswordInput } from '../components/ui.jsx';
 import { InstallButton } from '../components/install.jsx';
 
 export default function Login() {
@@ -37,7 +38,7 @@ export default function Login() {
         </div>
         <div className="field">
           <label htmlFor="password">Парол</label>
-          <input id="password" type="password" autoComplete="current-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required />
+          <PasswordInput id="password" autoComplete="current-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required />
         </div>
         {error && <div className="alert">{error}</div>}
         <button className="btn btn-primary btn-block" disabled={busy}>

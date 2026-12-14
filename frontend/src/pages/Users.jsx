@@ -1,14 +1,24 @@
 import { useState } from 'react';
 import { api, useApi, fmtDate, session } from '../api.js';
 import { PHONE } from './Farmers.jsx';
-import { Table, PageHeader, FormModal, RowActions, confirmDelete, Badge, Phone } from '../components/ui.jsx';
+import { toast, Table, PageHeader, FormModal, RowActions, confirmDelete, Badge, Phone } from '../components/ui.jsx';
 
-export const ROLE_LABEL = { admin: 'администратор', operator: 'оператор', viewer: 'кўрувчи' };
+export const ROLE_LABEL = { admin: 'администратор', operator: 'фойдаланувчи', viewer: 'кўрувчи' };
 export const ROLE_OPTS = Object.entries(ROLE_LABEL).map(([value, label]) => ({ value, label }));
+
+const NO_PASSWORD = 'эски парол номаълум: фойдаланувчи бир марта тизимга кирса кўринади. Ёки янгисини ёзинг';
 
 export default function UsersPage() {
   const { data, loading, reload } = useApi('/users', []);
   const [edit, setEdit] = useState(null);
+  const openEdit = async (r) => {
+    try {
+      const { password } = await api(`/users/${r.id}/password`);
+      setEdit({ ...r, is_active: r.is_active ? 'true' : 'false', password: password || '', known: password });
+    } catch (e) {
+      toast(e.message, 'err');
+    }
+  };
   return (
     <div>
       <PageHeader title="Фойдаланувчилар">
@@ -17,7 +27,7 @@ export default function UsersPage() {
         </button>
       </PageHeader>
       <p className="muted small">
-        Администратор — ҳамма нарса; оператор — маълумот киритади ва таҳрирлайди; кўрувчи — фақат кўради.
+        Администратор — ҳамма нарса, шу жумладан логин ва роллар; фойдаланувчи — маълумот киритади ва таҳрирлайди, бу бўлимни кўрмайди; кўрувчи — фақат кўради.
       </p>
       <Table
         loading={loading}
@@ -35,7 +45,7 @@ export default function UsersPage() {
             label: '',
             render: (r) => (
               <RowActions
-                onEdit={() => setEdit({ ...r, is_active: r.is_active ? 'true' : 'false' })}
+                onEdit={() => openEdit(r)}
                 onDelete={r.id === session.user?.id ? null : () => confirmDelete(`/users/${r.id}`, reload)}
               />
             ),
@@ -48,16 +58,16 @@ export default function UsersPage() {
           initial={edit}
           fields={[
             { name: 'username', label: 'логин', required: !edit.id, disabled: !!edit.id },
-            { name: 'password', type: 'password', label: edit.id ? 'янги парол (ўзгартирмаслик учун бўш қолдиринг)' : 'парол (камида 8 белги)', required: !edit.id },
+            { name: 'password', type: 'password', label: 'парол (камида 8 белги)', required: !edit.id, hint: edit.id && !edit.known ? NO_PASSWORD : undefined },
             { name: 'full_name', label: 'Ф.И.Ш' },
             { name: 'phone', label: 'телефон рақами', ...PHONE },
             { name: 'position', label: 'лавозими' },
             { name: 'role', label: 'роли', type: 'select', options: ROLE_OPTS, required: true },
             edit.id && { name: 'is_active', label: 'ҳолати', type: 'select', options: [{ value: 'true', label: 'фаол' }, { value: 'false', label: 'блокланган' }] },
           ]}
-          onSave={(s) => {
+          onSave={({ known, ...s }) => {
             const body = { ...s, is_active: s.is_active === undefined ? undefined : s.is_active === 'true' };
-            if (!body.password) delete body.password;
+            if (!body.password || body.password === known) delete body.password;
             return s.id ? api(`/users/${s.id}`, { method: 'PUT', body }) : api('/users', { method: 'POST', body });
           }}
           onClose={(saved) => (setEdit(null), saved && reload())}

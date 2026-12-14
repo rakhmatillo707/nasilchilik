@@ -138,6 +138,30 @@ export function NumInput({ value, onChange, int, ...rest }) {
   return <input {...rest} type="text" inputMode={int ? 'numeric' : 'decimal'} pattern={int ? '[0-9]+' : '[0-9]+([.][0-9]*)?'} autoComplete="off" value={value ?? ''} onChange={(e) => onChange(clean(e.target.value))} />;
 }
 
+export function EyeButton({ shown, onClick }) {
+  const label = shown ? 'Паролни яшириш' : 'Паролни кўрсатиш';
+  return (
+    <button type="button" className="pwd-eye" onMouseDown={(e) => e.preventDefault()} onClick={onClick} title={label} aria-label={label} aria-pressed={shown}>
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+        <circle cx="12" cy="12" r="3" />
+        {shown && <path d="M4 4l16 16" />}
+      </svg>
+    </button>
+  );
+}
+
+/** Парол майдони: «кўз» босилса парол кўринади, яна босилса яширилади */
+export function PasswordInput(props) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="pwd">
+      <input autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} {...props} type={shown ? 'text' : 'password'} />
+      <EyeButton shown={shown} onClick={() => setShown(!shown)} />
+    </div>
+  );
+}
+
 export function Field({ f, value, onChange, all = {} }) {
   if (f.type === 'spacer') return <div className="field" />;
   const set = (v) => onChange(f.name, v);
@@ -180,6 +204,9 @@ export function Field({ f, value, onChange, all = {} }) {
     case 'textarea':
       input = <textarea {...common} rows={f.rows || 3} value={value ?? ''} onChange={(e) => set(e.target.value)} />;
       break;
+    case 'password':
+      input = <PasswordInput {...common} value={value ?? ''} onChange={(e) => set(e.target.value)} />;
+      break;
     case 'photo':
       input = <PhotoInput id={f.name} value={value} onChange={set} onError={(m) => toast(m, 'err')} />;
       break;
@@ -197,7 +224,7 @@ export function Field({ f, value, onChange, all = {} }) {
       break;
     default:
       input = (
-        <input {...common} type={f.type === 'password' ? 'password' : 'text'} autoComplete={f.type === 'password' ? 'new-password' : undefined} value={value ?? ''} onChange={(e) => set(f.clean ? f.clean(e.target.value) : e.target.value)} />
+        <input {...common} type="text" value={value ?? ''} onChange={(e) => set(f.clean ? f.clean(e.target.value) : e.target.value)} />
       );
   }
   return (

@@ -33,6 +33,34 @@ function checkPassword(p) {
   if (!p || String(p).length < 8) throw new HttpError(400, 'Парол камида 8 белгидан иборат бўлиши керак');
 }
 
+/*
+ * Паролни администраторга ва эгасига кўрсатиш учун у AES-256-GCM билан шифрлаб ҳам сақланади.
+ * Калит JWT_SECRET дан олинади ва базада турмайди: фақат база нусхаси қўлга тушса, пароллар очилмайди.
+ * Киришни текшириш аввалгидек password_hash (bcrypt) орқали.
+ */
+const ENC_KEY = Buffer.from(crypto.hkdfSync('sha256', SECRET, '', 'nasilchilik-password', 32));
+function encryptPassword(text) {
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', ENC_KEY, iv);
+  const body = Buffer.concat([c.update(String(text), 'utf8'), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), body]).toString('base64');
+}
+/** null — парол ҳали сақланмаган (эски фойдаланувчи) ёки JWT_SECRET алмашган */
+function decryptPassword(enc) {
+  if (!enc) return null;
+  try {
+    const b = Buffer.from(enc, 'base64');
+    const d = crypto.createDecipheriv('aes-256-gcm', ENC_KEY, b.subarray(0, 12));
+    d.setAuthTag(b.subarray(12, 28));
+    return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8');
+  } catch {
+    return null;
+  }
+}
+const setPassword = async (id, password) =>
+  q('UPDATE users SET password_hash=$2, password_enc=$3 WHERE id=$1', [id, await bcrypt.hash(String(password), 10), encryptPassword(password)]);
+const sendPassword = (res, u) => res.set('Cache-Control', 'no-store').json({ password: decryptPassword(u.password_enc) });
+
 /** Биринчи ишга тушишда администраторни яратади */
 export async function ensureAdmin() {
   const { c } = await one('SELECT count(*)::int AS c FROM users');
@@ -43,8 +71,8 @@ export async function ensureAdmin() {
     password = PROD ? crypto.randomBytes(9).toString('base64url') : 'admin12345';
     console.warn(`!!! Администратор яратилди: ${username} / ${password}  — киргандан сўнг паролни алмаштиринг`);
   }
-  await q(`INSERT INTO users(username, password_hash, full_name, position, role) VALUES ($1,$2,$3,$4,'admin')`, [
-    username, await bcrypt.hash(password, 10), process.env.ADMIN_NAME || 'Администратор', 'менежер',
+  await q(`INSERT INTO users(username, password_hash, full_name, position, role, password_enc) VALUES ($1,$2,$3,$4,'admin',$5)`, [
+    username, await bcrypt.hash(password, 10), process.env.ADMIN_NAME || 'Администратор', 'менежер', encryptPassword(password),
   ]);
 }
 
@@ -83,7 +111,9 @@ authPublic.post('/login', loginLimiter, async (req, res) => {
   const { username, password } = req.body || {};
   const u = await one('SELECT * FROM users WHERE lower(username)=lower($1)', [String(username || '').trim()]);
   if (!u || !u.is_active || !(await bcrypt.compare(String(password || ''), u.password_hash))) throw new HttpError(401, 'Логин ёки парол нотўғри');
-  await q('UPDATE users SET last_login=now() WHERE id=$1', [u.id]);
+  // эски фойдаланувчиларнинг пароли фақат кириш пайтида маълум бўлади — шунда сақлаб қоламиз
+  const enc = decryptPassword(u.password_enc) === String(password) ? u.password_enc : encryptPassword(password);
+  await q('UPDATE users SET last_login=now(), password_enc=$2 WHERE id=$1 AND password_hash=$3', [u.id, enc, u.password_hash]);
   const token = jwt.sign({ sub: u.id, role: u.role }, SECRET, { expiresIn: TTL });
   res.json({ token, user: ownUser(u) });
 });
@@ -116,11 +146,12 @@ authPrivate.put('/profile', async (req, res) => {
   if (b.photo !== undefined) data.photo = cleanPhoto(b.photo);
   res.json(ownUser(await updateRow(pool, 'users', req.user.id, data)));
 });
+authPrivate.get('/password', (req, res) => sendPassword(res, req.user));
 authPrivate.post('/password', async (req, res) => {
   const { old_password, new_password } = req.body || {};
   if (!(await bcrypt.compare(String(old_password || ''), req.user.password_hash))) throw new HttpError(400, 'Жорий парол нотўғри');
   checkPassword(new_password);
-  await q('UPDATE users SET password_hash=$2 WHERE id=$1', [req.user.id, await bcrypt.hash(new_password, 10)]);
+  await setPassword(req.user.id, new_password);
   res.json({ ok: true });
 });
 
@@ -128,6 +159,11 @@ authPrivate.post('/password', async (req, res) => {
 export const usersRouter = Router();
 usersRouter.use(requireAdmin);
 usersRouter.get('/', async (_req, res) => res.json((await q('SELECT * FROM users ORDER BY id')).map(publicUser)));
+usersRouter.get('/:id/password', async (req, res) => {
+  const u = await one('SELECT password_enc FROM users WHERE id=$1', [req.params.id]);
+  if (!u) throw new HttpError(404, 'Топилмади');
+  sendPassword(res, u);
+});
 usersRouter.post('/', async (req, res) => {
   const { password, full_name, phone, position, role = 'operator' } = req.body || {};
   const username = String(req.body?.username ?? '').trim();
@@ -137,8 +173,8 @@ usersRouter.post('/', async (req, res) => {
   const ex = await one('SELECT id FROM users WHERE lower(username)=lower($1)', [username]);
   if (ex) throw new HttpError(409, 'Бу логин банд');
   const u = await one(
-    `INSERT INTO users(username, password_hash, full_name, position, role, phone) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
-    [username, await bcrypt.hash(password, 10), full_name || null, position || null, role, cleanPhone(phone) || null]
+    `INSERT INTO users(username, password_hash, full_name, position, role, phone, password_enc) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+    [username, await bcrypt.hash(password, 10), full_name || null, position || null, role, cleanPhone(phone) || null, encryptPassword(password)]
   );
   res.status(201).json(publicUser(u));
 });
@@ -154,7 +190,7 @@ usersRouter.put('/:id', async (req, res) => {
   if (!u) throw new HttpError(404, 'Топилмади');
   if (password) {
     checkPassword(password);
-    await q('UPDATE users SET password_hash=$2 WHERE id=$1', [u.id, await bcrypt.hash(password, 10)]);
+    await setPassword(u.id, password);
   }
   res.json(publicUser(u));
 });

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, session, fmtDate } from '../api.js';
-import { FormModal, Phone, ask, toast } from '../components/ui.jsx';
+import { EyeButton, FormModal, Phone, ask, toast } from '../components/ui.jsx';
 import { readPhoto } from '../components/photo.jsx';
 import { Glyph, signOut } from '../components/mobile.jsx';
 import { Avatar } from '../components/avatar.jsx';
@@ -12,6 +12,27 @@ const save = async (body) => {
   session.set({ user });
   return user;
 };
+
+/** Ўз пароли: фақат «кўз» босилганда сервердан олинади */
+function OwnPassword() {
+  const [text, setText] = useState(null);
+  const toggle = async () => {
+    if (text) return setText(null);
+    try {
+      const { password } = await api('/auth/password');
+      if (password) setText(password);
+      else toast('Паролни кўриш учун бир марта чиқиб, қайта киринг', 'err');
+    } catch (e) {
+      toast(e.message, 'err');
+    }
+  };
+  return (
+    <span className="own-pwd">
+      {text || '••••••••'}
+      <EyeButton shown={!!text} onClick={toggle} />
+    </span>
+  );
+}
 
 export default function ProfilePage({ user }) {
   const [edit, setEdit] = useState(false);
@@ -45,7 +66,8 @@ export default function ProfilePage({ user }) {
   };
   const info = [
     ['user', 'Ф.И.Ш', user.full_name],
-    ['key', 'Логин', user.username],
+    ['user', 'Логин', user.username],
+    ['key', 'Парол', <OwnPassword key={pwd} />],
     ['call', 'Телефон рақами', user.phone && <Phone value={user.phone} />],
     ['inseminators', 'Лавозими', user.position],
     ['users', 'Роли', ROLE_LABEL[user.role]],
@@ -107,7 +129,7 @@ export default function ProfilePage({ user }) {
             { name: 'username', label: 'логин (тизимга шу ном билан кирасиз)', required: true },
             { name: 'phone', label: 'телефон рақами', ...PHONE },
             { name: 'position', label: 'лавозими' },
-            { name: 'role', label: 'роли', type: 'select', options: ROLE_OPTS, required: true, disabled: user.role !== 'admin', hint: user.role === 'admin' ? undefined : 'ролни фақат администратор ўзгартиради' },
+            user.role === 'admin' && { name: 'role', label: 'роли', type: 'select', options: ROLE_OPTS, required: true },
           ]}
           onSave={saveForm}
           onClose={() => setEdit(false)}
