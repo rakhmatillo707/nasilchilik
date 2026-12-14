@@ -117,7 +117,9 @@ class _FarmerInseminationsPageState extends State<FarmerInseminationsPage> {
 }
 
 Widget inseminationForm(Rec farmer, Rec initial) {
-  Future<List<Rec>> animals() => apiList(path('/animals', {'farmer_id': farmer['id'], 'sex': 'урғочи', 'status': 'боқувда'}));
+  // боқувдагилар; эски ёзув таҳрирланса — унинг чорваси сотилган бўлса ҳам рўйхатда туради
+  Future<List<Rec>> animals() async =>
+      (await apiList(path('/animals', {'farmer_id': farmer['id'], 'sex': 'урғочи'}))).where((a) => a['status'] == 'боқувда' || a['id'] == initial['animal_id']).toList();
 
   // аввал шу тумандаги осеменаторлар, кейин қолганлари
   Future<List<Opt>> inseminators() async {
@@ -126,9 +128,9 @@ Widget inseminationForm(Rec farmer, Rec initial) {
     return recs([...all.where(near), ...all.where((i) => !near(i))], (i) => '${i['full_name']}${i['district_name'] == null ? '' : ' (${i['district_name']})'}');
   }
 
-  Future<List<Opt>> breedsFor(Object? animalId) async {
+  Future<List<Opt>> breedsFor(Object? animalId, Object? chosen) async {
     final sp = animalId == null ? null : (await animals()).where((a) => a['id'] == animalId).firstOrNull?['species'];
-    return recs(await Refs.breeds(sp), (b) => sp == null ? '${b['species']} — ${b['name_cyr']}' : '${b['name_cyr']}');
+    return recs(activeBreeds(await Refs.breeds(sp), chosen), (b) => sp == null ? '${b['species']} — ${b['name_cyr']}' : '${b['name_cyr']}');
   }
 
   return FormPage(
@@ -145,7 +147,7 @@ Widget inseminationForm(Rec farmer, Rec initial) {
       F('inseminator_id', 'осеменатор', type: T.select, load: inseminators),
       const F('insem_date', 'уруғлантирилган сана', type: T.date, required: true),
       const F('semen_batch', 'уруғ партияси', placeholder: '01.11.2026 №55'),
-      F('semen_breed_id', 'уруғ маълумоти (зоти)', type: T.select, load: () => breedsFor(s['animal_id']), loadKey: s['animal_id']),
+      F('semen_breed_id', 'уруғ маълумоти (зоти)', type: T.select, load: () => breedsFor(s['animal_id'], s['semen_breed_id']), loadKey: s['animal_id']),
       const F('price', 'хизмат нархи, сўм', type: T.decimal),
       const F('semen_info', 'уруғ ҳақида қўшимча', type: T.area),
       const F('note', 'изоҳ', type: T.area),

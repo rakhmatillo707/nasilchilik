@@ -61,7 +61,7 @@ export default function App() {
   const name = user.full_name || user.username;
   const current = [...MENU, { to: '/today', label: 'Бугун' }, { to: '/users', label: 'Фойдаланувчилар' }, { to: '/profile', label: 'Профиль' }].find((m) => location.pathname.startsWith(m.to));
   return (
-    <div className="layout">
+    <div className={'layout' + (user.role === 'viewer' ? ' readonly' : '')}>
       <header className="topbar">
         <b>{current?.label || 'Насилчилик'}</b>
         {current?.to === '/today' && <span>{TODAY}</span>}

@@ -129,7 +129,8 @@ export const usersRouter = Router();
 usersRouter.use(requireAdmin);
 usersRouter.get('/', async (_req, res) => res.json((await q('SELECT * FROM users ORDER BY id')).map(publicUser)));
 usersRouter.post('/', async (req, res) => {
-  const { username, password, full_name, phone, position, role = 'operator' } = req.body || {};
+  const { password, full_name, phone, position, role = 'operator' } = req.body || {};
+  const username = String(req.body?.username ?? '').trim();
   if (!username) throw new HttpError(400, 'Логин киритинг');
   if (!ROLES.includes(role)) throw new HttpError(400, 'Нотўғри роль');
   checkPassword(password);
@@ -137,7 +138,7 @@ usersRouter.post('/', async (req, res) => {
   if (ex) throw new HttpError(409, 'Бу логин банд');
   const u = await one(
     `INSERT INTO users(username, password_hash, full_name, position, role, phone) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
-    [String(username).trim(), await bcrypt.hash(password, 10), full_name || null, position || null, role, cleanPhone(phone) || null]
+    [username, await bcrypt.hash(password, 10), full_name || null, position || null, role, cleanPhone(phone) || null]
   );
   res.status(201).json(publicUser(u));
 });

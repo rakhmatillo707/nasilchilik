@@ -26,6 +26,9 @@ export const session = {
   },
 };
 
+/** Кўрувчи роли фақат ўқийди — унга ўзгартириш тугмалари кўрсатилмайди */
+export const canEdit = () => session.user?.role !== 'viewer';
+
 export async function api(path, { method = 'GET', body } = {}) {
   const headers = {};
   if (body) headers['Content-Type'] = 'application/json';
@@ -92,6 +95,13 @@ export const addDays = (d, n) => {
   const x = new Date(d + 'T00:00:00Z');
   x.setUTCDate(x.getUTCDate() + Number(n));
   return x.toISOString().slice(0, 10);
+};
+/** Янги обуна даври: амалдаги обуна бўлса, у тугаган куннинг эртасидан бошланади (тўланган кунлар куймайди) */
+export const nextPeriod = (subs) => {
+  const now = today();
+  let start = now;
+  for (const s of [...(subs || [])].sort((a, b) => a.start_date.localeCompare(b.start_date))) if (s.start_date <= start && s.end_date >= start) start = addDays(s.end_date, 1);
+  return { start_date: start, end_date: addDays(start, 364) };
 };
 export const CUR_YEAR = new Date().getFullYear();
 

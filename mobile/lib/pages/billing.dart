@@ -57,11 +57,12 @@ class _BillingFarmerPageState extends State<BillingFarmerPage> {
   final list = GlobalKey<DataListState>();
   bool pays = true;
 
-  Future<(Rec, bool)> _load() async {
+  Future<(Rec, bool, List<Rec>)> _load() async {
     final f = await apiRec('/farmers/${widget.id}');
     final now = today();
-    final active = (await apiList('/subscriptions?farmer_id=${widget.id}')).any((s) => '${s['start_date']}'.compareTo(now) <= 0 && '${s['end_date']}'.compareTo(now) >= 0);
-    return (f, active);
+    final subs = await apiList('/subscriptions?farmer_id=${widget.id}');
+    final active = subs.any((s) => '${s['start_date']}'.compareTo(now) <= 0 && '${s['end_date']}'.compareTo(now) >= 0);
+    return (f, active, subs);
   }
 
   Future<void> _edit(Rec r, VoidCallback reload) async {
@@ -86,15 +87,15 @@ class _BillingFarmerPageState extends State<BillingFarmerPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Loader<(Rec, bool)>(
+  Widget build(BuildContext context) => Loader<(Rec, bool, List<Rec>)>(
         title: 'Биллинг',
         load: _load,
         builder: (data, reload) {
-          final (f, active) = data;
+          final (f, active, subs) = data;
           return SectionPage(
             title: '${f['full_name']}',
             sub: 'тўлов ва обуна',
-            add: !pays ? null : AddButton('Тўлов қўшиш', () => _edit({'pay_date': today(), 'start_date': today(), 'end_date': addDays(today(), 364)}, reload)),
+            add: !pays ? null : AddButton('Тўлов қўшиш', () => _edit({'pay_date': today(), ...nextPeriod(subs, today())}, reload)),
             body: DataList(
               key: list,
               path: '${pays ? '/payments' : '/subscriptions'}?farmer_id=${widget.id}',

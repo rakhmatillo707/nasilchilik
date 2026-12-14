@@ -205,6 +205,18 @@ String addDays(String iso, int n) {
   return isoDate(DateTime(d.year, d.month, d.day + n));
 }
 
+/// Янги обуна даври: амалдаги обуна бўлса, у тугаган куннинг эртасидан бошланади (тўланган кунлар куймайди)
+Rec nextPeriod(List<Rec> subs, String now) {
+  var start = now;
+  for (final s in [...subs]..sort((a, b) => '${a['start_date']}'.compareTo('${b['start_date']}'))) {
+    if ('${s['start_date']}'.compareTo(start) <= 0 && '${s['end_date']}'.compareTo(start) >= 0) start = addDays('${s['end_date']}', 1);
+  }
+  return {'start_date': start, 'end_date': addDays(start, 364)};
+}
+
+/// Нофаол зот янги ёзувга таклиф қилинмайди, лекин аввал танланган бўлса кўринади
+List<Rec> activeBreeds(List<Rec> rows, [Object? chosen]) => rows.where((b) => b['status'] != 'нофаол' || '${b['id']}' == '$chosen').toList();
+
 int get curYear => DateTime.now().year;
 
 /// '2026-12-13' → '13.12.2026'

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, useApi, qs, fmtDate, fmtMln, today } from '../api.js';
-import { DrillReport, PageLoading, Table, FormModal, RowActions, CheckAction, confirmDelete, PageHeader, Crumbs, StatusBadge, useBreeds, opts, FarmerPicker } from '../components/ui.jsx';
+import { DrillReport, PageLoading, Table, FormModal, RowActions, CheckAction, confirmDelete, PageHeader, Crumbs, StatusBadge, useBreeds, activeBreeds, opts, FarmerPicker } from '../components/ui.jsx';
 
 export function InseminationsPage() {
   const nav = useNavigate();
@@ -105,7 +105,8 @@ export function FarmerInseminations() {
 }
 
 export function InseminationForm({ farmer, initial, onClose }) {
-  const animals = (useApi(`/animals?farmer_id=${farmer.id}&sex=урғочи&status=боқувда`, []).data || []);
+  // боқувдагилар; эски ёзув таҳрирланса — унинг чорваси сотилган бўлса ҳам рўйхатда туради
+  const animals = (useApi(`/animals?farmer_id=${farmer.id}&sex=урғочи`, []).data || []).filter((a) => a.status === 'боқувда' || a.id === initial.animal_id);
   const local = useApi(`/inseminators?district_id=${farmer.district_id || ''}`, []).data || [];
   const all = useApi(`/inseminators`, []).data || [];
   const inseminators = local.length ? [...local, ...all.filter((a) => !local.some((l) => l.id === a.id))] : all;
@@ -141,7 +142,7 @@ export function InseminationForm({ farmer, initial, onClose }) {
             name: 'semen_breed_id',
             label: 'уруғ маълумоти (зоти)',
             type: 'select',
-            options: opts(breeds.filter((b) => !animal || b.species === animal.species), (b) => b.name_cyr),
+            options: opts(activeBreeds(breeds, s.semen_breed_id).filter((b) => !animal || b.species === animal.species), (b) => b.name_cyr),
           },
           { name: 'price', label: 'хизмат нархи, сўм', type: 'number' },
           { name: 'semen_info', label: 'уруғ ҳақида қўшимча', type: 'textarea' },

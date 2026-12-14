@@ -65,6 +65,8 @@ nav { padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; }
 
 .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
 .toolbar .grow { flex: 1; }
+/* кўрувчи роли: ўзгартириш тугмалари яширилади (сервер ҳам рухсат бермайди) */
+.layout.readonly :is(.page-actions, .toolbar) > .btn { display: none; }
 .pill { background: var(--panel); border: 1px solid var(--line); padding: 6px 10px; border-radius: 20px; font-size: 13px; }
 
 input, select, textarea {

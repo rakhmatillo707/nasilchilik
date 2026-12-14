@@ -32,7 +32,11 @@ export async function insertRow(db, table, input) {
 
 export async function updateRow(db, table, id, data) {
   const cols = Object.keys(data);
-  if (!cols.length) return (await db.query(`SELECT * FROM ${table} WHERE id=$1`, [id])).rows[0];
+  if (!cols.length) {
+    const same = (await db.query(`SELECT * FROM ${table} WHERE id=$1`, [id])).rows[0];
+    if (!same) throw new HttpError(404, 'Топилмади');
+    return same;
+  }
   const params = [];
   const set = cols.map((c) => `${c}=${data[c] === null ? 'DEFAULT' : '$' + params.push(data[c])}`);
   const sql = `UPDATE ${table} SET ${set.join(',')} WHERE id=$${params.push(id)} RETURNING *`;
@@ -60,19 +64,23 @@ export function buildWhere(query, filters = {}, search = []) {
 
 /**
  * Стандарт CRUD роутер.
- * select — "SELECT ... FROM table t ..." (WHERE-сиз)
+ * select — "SELECT ... FROM table t ..." (WHERE-сиз) ёки (query) => шундай сатр
+ * validate(data, body) — сақлашдан олдинги текширув; data'ни тўғрилаши ҳам мумкин
+ * guard(id, method) — ўзгартириш/ўчириш мумкин бўлмаса HttpError ташлайди
+ * remove(id) — ўчириш билан бирга бошқа жадваллар ҳам янгиланса
  */
 export function crud(table, fields, opts = {}) {
   const { select = `SELECT t.* FROM ${table} t`, filters = {}, search = [], order = 't.id DESC', required = [] } = opts;
+  const sel = typeof select === 'function' ? select : () => select;
   const r = Router();
 
   r.get('/', async (req, res) => {
     const { where, params } = buildWhere(req.query, filters, search);
-    res.json(await q(`${select} ${where} ORDER BY ${order}`, params));
+    res.json(await q(`${sel(req.query)} ${where} ORDER BY ${order}`, params));
   });
 
   r.get('/:id', async (req, res) => {
-    const row = await one(`SELECT * FROM (${select}) x WHERE x.id = $1`, [req.params.id]);
+    const row = await one(`SELECT * FROM (${sel(req.query)}) x WHERE x.id = $1`, [req.params.id]);
     if (!row) throw new HttpError(404, 'Топилмади');
     res.json(row);
   });
@@ -80,18 +88,22 @@ export function crud(table, fields, opts = {}) {
   r.post('/', async (req, res) => {
     for (const f of required) if (req.body[f] === undefined || req.body[f] === '' || req.body[f] === null) throw new HttpError(400, `Мажбурий майдон: ${f}`);
     const data = pick(req.body, fields);
+    opts.validate?.(data, req.body);
     const row = opts.create ? await opts.create(req.body, data) : await insertRow(pool, table, data);
     res.status(201).json(row);
   });
 
   r.put('/:id', async (req, res) => {
     const data = pick(req.body, fields);
+    opts.validate?.(data, req.body);
+    await opts.guard?.(req.params.id, 'PUT');
     const row = opts.update ? await opts.update(req.params.id, req.body, data) : await updateRow(pool, table, req.params.id, data);
     res.json(row);
   });
 
   r.delete('/:id', async (req, res) => {
-    const row = await one(`DELETE FROM ${table} WHERE id=$1 RETURNING id`, [req.params.id]);
+    await opts.guard?.(req.params.id, 'DELETE');
+    const row = opts.remove ? await opts.remove(req.params.id) : await one(`DELETE FROM ${table} WHERE id=$1 RETURNING id`, [req.params.id]);
     if (!row) throw new HttpError(404, 'Топилмади');
     res.json({ ok: true });
   });

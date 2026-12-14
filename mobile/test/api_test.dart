@@ -56,4 +56,20 @@ void main() {
     expect(fieldError(const F('x', 'x', required: true), '  '), isNotNull);
     expect(fieldError(const F('n', 'n', type: T.decimal), '1 200,5'), isNull);
   });
+
+  test('янги обуна амалдагиси тугагач бошланади', () {
+    expect(nextPeriod([], '2026-12-15'), {'start_date': '2026-12-15', 'end_date': '2027-12-14'});
+    final subs = <Rec>[
+      {'start_date': '2027-03-02', 'end_date': '2028-03-01'},
+      {'start_date': '2026-03-02', 'end_date': '2027-03-01'},
+    ];
+    expect(nextPeriod(subs, '2026-12-15')['start_date'], '2028-03-02');
+    expect(nextPeriod([{'start_date': '2025-01-01', 'end_date': '2025-12-31'}], '2026-12-15')['start_date'], '2026-12-15');
+  });
+
+  test('нофаол зот фақат танланган бўлса кўринади', () {
+    final b = <Rec>[{'id': 1, 'status': 'актив'}, {'id': 2, 'status': 'нофаол'}];
+    expect(activeBreeds(b).length, 1);
+    expect(activeBreeds(b, 2).length, 2);
+  });
 }

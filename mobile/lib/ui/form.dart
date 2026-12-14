@@ -111,7 +111,7 @@ class FieldView extends StatelessWidget {
           f: f,
           value: value,
           error: error,
-          load: () async => recs(await Refs.breeds(sp), (r) => '${r['name_cyr']}'),
+          load: () async => recs(activeBreeds(await Refs.breeds(sp), value), (r) => '${r['name_cyr']}'),
           onChanged: (v) => set(f.name, v),
         );
       case T.select:

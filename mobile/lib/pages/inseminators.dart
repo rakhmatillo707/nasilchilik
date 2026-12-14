@@ -80,7 +80,7 @@ class _InseminatorsListPageState extends State<InseminatorsListPage> {
         add: AddButton('Осеменатор қўшиш', () => addInseminator(context, widget.place, () => list.currentState?.reload())),
         body: DataList(
           key: list,
-          path: path('/inseminators', {'district_id': widget.place.districtId, 'search': search}),
+          path: path('/inseminators', {'district_id': widget.place.districtId, 'year': widget.place.year, 'search': search}),
           title: (r) => '${r['full_name']}',
           empty: search.isEmpty ? 'Бу туманда осеменатор йўқ' : 'Топилмади',
           cols: const [Col('phone', 'телефон'), Col('education', 'маълумоти'), Col('service_count', 'хизмат сони', sum: true)],

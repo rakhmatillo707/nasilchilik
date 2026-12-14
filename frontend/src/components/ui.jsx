@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { api, useApi, qs, CUR_YEAR, fmtNum } from '../api.js';
+import { api, useApi, qs, canEdit, CUR_YEAR, fmtNum } from '../api.js';
 import { DateInput, YearInput, YearSelect } from './date.jsx';
 import { Select, Combo } from './select.jsx';
 import { PhotoInput, Trash } from './photo.jsx';
@@ -15,6 +15,7 @@ export const useDistricts = (regionId) => {
   return (regionId && d) || [];
 };
 export const useBreeds = (species) => useApi(`/breeds${qs({ species })}`, []).data || [];
+export const activeBreeds = (rows, chosen) => rows.filter((b) => b.status !== 'нофаол' || String(b.id) === String(chosen ?? ''));
 export const opts = (rows, label = 'name', value = 'id') => rows.map((r) => ({ value: r[value], label: typeof label === 'function' ? label(r) : r[label] }));
 
 /* ---------- Эффектлар ---------- */
@@ -123,7 +124,8 @@ export function DistrictSelect({ regionId, ...p }) {
   return <Select {...p} options={opts(useDistricts(regionId))} emptyText={regionId ? 'Рўйхат бўш' : 'Аввал вилоятни танланг'} />;
 }
 export function BreedSelect({ species, ...p }) {
-  return <Select {...p} options={opts(useBreeds(species), 'name_cyr')} />;
+  // нофаол зот янги ёзувга таклиф қилинмайди, лекин аввал танланган бўлса кўринади
+  return <Select {...p} options={opts(activeBreeds(useBreeds(species), p.value), 'name_cyr')} />;
 }
 
 /** Сон майдони: ҳарф ва бошқа белгилар ёзилмайди. int — фақат бутун сон */
@@ -162,7 +164,18 @@ export function Field({ f, value, onChange, all = {} }) {
       input = <BreedSelect {...pickProps} species={all[f.speciesKey || 'species']} value={value} onChange={set} />;
       break;
     case 'select':
-      input = <Select {...pickProps} options={f.options} value={value} onChange={set} />;
+      input = (
+        <Select
+          {...pickProps}
+          options={f.options}
+          value={value}
+          onChange={(v) => {
+            set(v);
+            // бошқа турдаги чорванинг зоти қолиб кетмасин
+            if (f.name === 'species' && all.breed_id) onChange('breed_id', '');
+          }}
+        />
+      );
       break;
     case 'textarea':
       input = <textarea {...common} rows={f.rows || 3} value={value ?? ''} onChange={(e) => set(e.target.value)} />;
@@ -508,6 +521,7 @@ function PeerList({ drill, cols, rows, onOpen, totals, empty, loading, refreshin
     drill — ҳудудлар рўйхати: ҳаммаси доим кўринади, ичига кирилиши «›» билан билинади; 'lead' — биринчи сон қатор охирида */
 export function Table({ columns, rows, onOpen, totals, empty = 'Маълумот йўқ', loading, numbered = true, skeleton = 0, activeId, drill }) {
   // қайта юкланаётганда эски қаторлар жойида туради — жадвал «милтилламайди»
+  if (!canEdit()) columns = columns.filter((c) => c.key !== 'act');
   const mobile = useMobile();
   const refreshing = loading && rows?.length > 0;
   if (refreshing) loading = false;
@@ -735,6 +749,7 @@ export const CheckAction = ({ onClick }) => (
 
 /** Қатор/карточка амаллари — ҳамма жойда бир хил кўринишда */
 export function RowActions({ onEdit, onDelete, children }) {
+  if (!canEdit()) return null;
   return (
     <span className="row-actions">
       {children}

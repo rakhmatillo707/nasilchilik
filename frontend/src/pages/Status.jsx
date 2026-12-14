@@ -148,24 +148,30 @@ export function StatusFarmer() {
 
 export function StatusAnimal() {
   const { id } = useParams();
-  const { data: a } = useApi(`/animals/${id}`);
+  const { data: a, reload: reloadAnimal } = useApi(`/animals/${id}`);
   const { data: f } = useApi(a ? `/farmers/${a.farmer_id}` : null);
   const { data, loading, reload } = useApi(`/inseminations?animal_id=${id}`, []);
   const [check, setCheck] = useState(null);
   const [add, setAdd] = useState(null);
   if (!a || !f) return <PageLoading />;
   const rows = [...(data || [])].reverse();
+  const female = a.sex === 'урғочи';
+  const refresh = () => (reload(), reloadAnimal()); // туғилган сана чорванинг охирги туққан санасини ўзгартиради
+  // шу уруғлантиришдан олдинги охирги туғиш
+  const calvedBefore = (r) => [a.last_calving_date, ...rows.map((x) => x.birth_date)].filter((x) => x && x < r.insem_date).sort().pop();
   return (
     <div>
       <PageHeader title={`${a.breed_name || ''} зот ${a.nickname || ''} лақабли ${a.tag_number || ''} рақамли чорванинг жорий ҳолати`} short={[a.species, a.tag_number, a.nickname].filter(Boolean).join(' · ')}>
-        <button className="btn btn-primary" onClick={() => setAdd({ animal_id: a.id, insem_date: today() })}>
-          + Уруғлантириш қўшиш
-        </button>
+        {female && (
+          <button className="btn btn-primary" onClick={() => setAdd({ animal_id: a.id, insem_date: today() })}>
+            + Уруғлантириш қўшиш
+          </button>
+        )}
       </PageHeader>
       <Crumbs
         items={[
-          { label: 'Жорий ҳолат', to: `/status?region=${f.region_id || ''}&district=${f.district_id || ''}` },
-          { label: f.full_name, to: `/status/farmer/${f.id}` },
+          { label: 'Жорий ҳолат', to: `/status?region=${f.region_id || ''}&district=${f.district_id || ''}${female ? '' : '&sex=male'}` },
+          { label: f.full_name, to: `/status/farmer/${f.id}${female ? '' : '?sex=male'}` },
           { label: a.tag_number || a.nickname || '#' + a.id },
         ]}
       />
@@ -174,7 +180,7 @@ export function StatusAnimal() {
         rows={rows}
         empty="Бу чорва ҳали уруғлантирилмаган"
         columns={[
-          { key: 'lc', label: 'охирги туққан санаси', render: (r, i) => (i === 0 ? dash(d(a.last_calving_date)) : dash(d(rows[i - 1].birth_date))) },
+          { key: 'lc', label: 'охирги туққан санаси', render: (r) => dash(d(calvedBefore(r))) },
           { key: 'inseminator_name', label: 'осеменатор' },
           ...stageColumns(),
           {
@@ -188,8 +194,8 @@ export function StatusAnimal() {
           },
         ]}
       />
-      {check && <ResultForm initial={check} onClose={(s) => (setCheck(null), s && reload())} />}
-      {add && <InseminationForm farmer={f} initial={add} onClose={(s) => (setAdd(null), s && reload())} />}
+      {check && <ResultForm initial={check} onClose={(s) => (setCheck(null), s && refresh())} />}
+      {add && <InseminationForm farmer={f} initial={add} onClose={(s) => (setAdd(null), s && refresh())} />}
     </div>
   );
 }

@@ -50,7 +50,7 @@ export function InseminatorsPage() {
 function InseminatorList({ drill }) {
   const nav = useNavigate();
   const [search, setSearch] = useState('');
-  const { data, loading, reload } = useApi(`/inseminators${qs({ district_id: drill.district, search })}`, []);
+  const { data, loading, reload } = useApi(`/inseminators${qs({ district_id: drill.district, year: drill.year, search })}`, []);
   const [edit, setEdit] = useState(null);
   return (
     <>

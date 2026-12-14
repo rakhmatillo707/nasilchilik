@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, useApi, qs, fmtDate, fmtMln, today, addDays } from '../api.js';
+import { api, useApi, qs, fmtDate, fmtMln, today, nextPeriod } from '../api.js';
 import { DrillReport, PageLoading, Table, FormModal, RowActions, confirmDelete, PageHeader, Crumbs, Tabs, Badge, FarmerPicker } from '../components/ui.jsx';
 
 export function BillingPage() {
@@ -61,7 +61,7 @@ export function BillingFarmer() {
     <div>
       <PageHeader title={`Чорвадор ${f.full_name}нинг ${tab === 'payments' ? 'тўловлари' : 'обуналари'}`} short={f.full_name}>
         <Badge tone={active ? 'green' : 'red'}>{active ? 'обуна фаол' : 'обуна йўқ'}</Badge>
-        <button className="btn btn-primary" onClick={() => setEdit({ farmer_id: Number(id), pay_date: today(), start_date: today(), end_date: addDays(addDays(today(), 365), -1) })}>
+        <button className="btn btn-primary" onClick={() => setEdit({ farmer_id: Number(id), pay_date: today(), ...nextPeriod(subs.data) })}>
           + Янги тўлов қўшиш
         </button>
       </PageHeader>

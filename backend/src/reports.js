@@ -173,21 +173,13 @@ const STATUS_ANIMALS = `
     li.insem_date + p.check1_min AS check_start, li.insem_date + p.check1_max AS check_end,
     li.insem_date + p.uzd_days AS uzd_plan, li.insem_date + p.rectal_days AS rectal_plan,
     li.insem_date + p.birth_min AS birth_start, li.insem_date + p.birth_max AS birth_end,
-    CASE
-      WHEN li.id IS NOT NULL AND li.birth_date IS NULL
-           AND (li.check1_result='қайта уруғлантириш' OR li.uzd_result='рад' OR li.rectal_result='рад')
-        THEN coalesce(li.check1_date, li.insem_date + p.check1_max)
-      ELSE a.last_calving_date + coalesce(p.first_insem_min, 40)
-    END AS next_insem_date,
+    -- бўғоз ёки натижаси кутилаётган сигирга келгуси уруғлантириш санаси қўйилмайди
+    CASE WHEN o.failed THEN o.failed_on WHEN o.open THEN NULL ELSE a.last_calving_date + coalesce(p.first_insem_min, 40) END AS next_insem_date,
+    CASE WHEN o.failed THEN o.failed_on + 21 WHEN o.open THEN NULL ELSE a.last_calving_date + coalesce(p.first_insem_max, 60) END AS insem_deadline,
     CASE
       WHEN a.sex <> 'урғочи' THEN 'male'
-      WHEN li.id IS NOT NULL AND li.birth_date IS NULL
-           AND coalesce(li.check1_result,'') <> 'қайта уруғлантириш'
-           AND coalesce(li.uzd_result,'') <> 'рад' AND coalesce(li.rectal_result,'') <> 'рад' THEN 'inseminated'
-      WHEN li.id IS NOT NULL AND li.birth_date IS NULL
-           AND current_date > coalesce(li.check1_date, li.insem_date + p.check1_max) + 21 THEN 'overdue'
-      WHEN li.id IS NOT NULL AND li.birth_date IS NULL THEN 'before'
-      WHEN a.last_calving_date IS NOT NULL AND current_date > a.last_calving_date + coalesce(p.first_insem_max, 60) THEN 'overdue'
+      WHEN o.open AND NOT o.failed THEN 'inseminated'
+      WHEN current_date > (CASE WHEN o.failed THEN o.failed_on + 21 ELSE a.last_calving_date + coalesce(p.first_insem_max, 60) END) THEN 'overdue'
       ELSE 'before'
     END AS st
   FROM animals a
@@ -195,6 +187,14 @@ const STATUS_ANIMALS = `
   LEFT JOIN breeds b ON b.id=a.breed_id
   LEFT JOIN bio_periods p ON p.species=a.species
   LEFT JOIN LATERAL (SELECT * FROM inseminations i WHERE i.animal_id=a.id ORDER BY i.insem_date DESC, i.id DESC LIMIT 1) li ON true
+  -- open: охирги уруғлантириш ҳали туғиш билан якунланмаган (туққан санаси чорва картасида киритилган бўлса ҳам якунланган)
+  CROSS JOIN LATERAL (SELECT li.id IS NOT NULL AND li.birth_date IS NULL AND (a.last_calving_date IS NULL OR li.insem_date > a.last_calving_date) AS open) o1
+  -- failed: натижа салбий; failed_on — айнан қайси текширувда аниқланган сана
+  CROSS JOIN LATERAL (SELECT o1.open,
+      o1.open AND (coalesce(li.check1_result,'')='қайта уруғлантириш' OR coalesce(li.uzd_result,'')='рад' OR coalesce(li.rectal_result,'')='рад') AS failed,
+      CASE WHEN li.check1_result='қайта уруғлантириш' THEN coalesce(li.check1_date, li.insem_date + coalesce(p.check1_max, 21))
+           WHEN li.uzd_result='рад' THEN coalesce(li.uzd_date, li.insem_date + coalesce(p.uzd_days, 30))
+           ELSE coalesce(li.rectal_date, li.insem_date + coalesce(p.rectal_days, 90)) END AS failed_on) o
   WHERE a.status='боқувда'`;
 
 const sexCond = (req) => (req.query.sex === 'male' ? `a.sex <> 'урғочи'` : `a.sex = 'урғочи'`);
@@ -251,7 +251,7 @@ r.get('/tasks', async (_req, res) => {
        t AS (
          SELECT k.*,
            CASE kind WHEN 'insem' THEN next_insem_date WHEN 'check' THEN check_start WHEN 'uzd' THEN uzd_plan WHEN 'rectal' THEN rectal_plan ELSE birth_start END AS due_from,
-           CASE kind WHEN 'insem' THEN next_insem_date + 20 WHEN 'check' THEN check_end WHEN 'uzd' THEN uzd_plan + 7 WHEN 'rectal' THEN rectal_plan + 7 ELSE birth_end END AS due_to
+           CASE kind WHEN 'insem' THEN insem_deadline WHEN 'check' THEN check_end WHEN 'uzd' THEN uzd_plan + 7 WHEN 'rectal' THEN rectal_plan + 7 ELSE birth_end END AS due_to
          FROM k
        ),
        b AS (
