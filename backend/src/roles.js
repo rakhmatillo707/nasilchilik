@@ -1,53 +1,67 @@
 import { Router } from 'express';
 import crypto from 'node:crypto';
-import { q, one } from './db.js';
+import { pool, q, one, tx } from './db.js';
 import { HttpError } from './crud.js';
 
 /*
- * Асосий рухсатлар: ҳар бири битта вазифани очади ва серверда текширилади (guard, need).
- * Базада ҳам туради (permissions): администратор номи ва ҳолатини ўзгартиради ёки улардан янги рухсат тузади.
+ * Амаллар (farmers.view, billing.create …) — серверда текшириладиган энг майда ҳуқуқлар (guard, need). Улар сайтда кўринмайди.
+ * Рухсат (permissions жадвали) шу амаллардан бир нечтасини очади, роль эса рухсатлардан тузилади.
  */
 export const ADMIN_PERM = 'system.admin';
-const SECTIONS = [
-  ['data', 'Маълумотлар', { view: 'Зот ва даврларни кўриш', create: 'Зот ва давр қўшиш', update: 'Зот ва даврни таҳрирлаш', delete: 'Зот ва даврни ўчириш' }],
-  ['inseminators', 'Осеменатор', { view: 'Осеменаторларни кўриш', create: 'Осеменатор қўшиш', update: 'Осеменаторни таҳрирлаш', delete: 'Осеменаторни ўчириш' }],
-  ['farmers', 'Чорвадорлар', { view: 'Чорвадорларни кўриш', create: 'Чорвадор ва чорва қўшиш', update: 'Чорвадор ва чорвани таҳрирлаш', delete: 'Чорвадор ва чорвани ўчириш' }],
-  ['inseminations', 'Уруғлантириш', { view: 'Уруғлантиришни кўриш', create: 'Уруғлантириш қўшиш', update: 'Уруғлантириш натижасини киритиш', delete: 'Уруғлантиришни ўчириш' }],
-  ['semen', 'Уруғ ҳисоби', { view: 'Уруғ ҳисобини кўриш', create: 'Уруғ кирим-чиқимини қўшиш', update: 'Уруғ ҳисобини таҳрирлаш', delete: 'Уруғ ҳисобини ўчириш' }],
-  ['status', 'Жорий ҳолат', { view: 'Жорий ҳолатни кўриш' }],
-  ['market', 'Маркетплейс', { view: 'Эълонларни кўриш', create: 'Эълон қўшиш', update: 'Эълонни таҳрирлаш', delete: 'Эълонни ўчириш' }],
-  ['billing', 'Биллинг', { view: 'Тўловларни кўриш', create: 'Тўлов қўшиш', update: 'Тўловни таҳрирлаш', delete: 'Тўловни ўчириш' }],
-  ['users', 'Фойдаланувчилар', { view: 'Фойдаланувчиларни кўриш', create: 'Фойдаланувчи қўшиш', update: 'Фойдаланувчини таҳрирлаш', password: 'Паролни кўриш ва алмаштириш', delete: 'Фойдаланувчини ўчириш' }],
-  ['roles', 'Роллар', { manage: 'Ролларни бошқариш' }],
+const FULL = ['view', 'create', 'update', 'delete'];
+const ACTIONS = {
+  data: FULL, inseminators: FULL, farmers: FULL, inseminations: FULL, semen: FULL, status: ['view'], market: FULL, billing: FULL,
+  users: [...FULL, 'password'], roles: ['manage'],
+};
+const of = (keys, list) => keys.flatMap((k) => ACTIONS[k].filter((a) => !list || list.includes(a)).map((a) => `${k}.${a}`));
+const WORK_KEYS = Object.keys(ACTIONS).filter((k) => !['users', 'roles'].includes(k));
+const GRANTABLE = of(Object.keys(ACTIONS));
+const ALL = [ADMIN_PERM, ...GRANTABLE];
+const WORK = of(WORK_KEYS);
+const VIEW = of(WORK_KEYS, ['view']);
+
+/** Асосий рухсатлар: [коди, номи, очадиган амаллари] */
+const PERMISSIONS = [
+  [ADMIN_PERM, 'Администратор', []],
+  ['product.owner', 'Раҳбар', [...WORK, 'users.view']],
+  ['users.view', 'Фойдаланувчилар рўйхати', ['users.view']],
+  ['user.work', 'Фойдаланувчи', WORK],
+  ['users.create', 'Фойдаланувчи қўшиш', ['users.create']],
+  ['users.update', 'Фойдаланувчини таҳрирлаш', ['users.update']],
+  ['users.password', 'Паролни алмаштириш', ['users.password']],
+  ['users.delete', 'Фойдаланувчини ўчириш', ['users.delete']],
+  ['roles.manage', 'Роль қўшиш', ['roles.manage']],
+  ['user.guest', 'Кўрувчи', VIEW],
+  ['org.admin', 'Ташкилот администратори', [...WORK, ...of(['users'])]],
 ];
-const ACTION = { view: 'кўриш', create: 'қўшиш', update: 'таҳрирлаш', password: 'парол', delete: 'ўчириш', manage: 'бошқариш' };
-const BASE = new Map([
-  [ADMIN_PERM, { section: 'Тизим', action: 'тўлиқ бошқарув', name: 'Администратор' }],
-  ...SECTIONS.flatMap(([key, section, names]) => Object.entries(names).map(([a, name]) => [`${key}.${a}`, { section, action: ACTION[a], name }])),
-]);
-const ALL = [...BASE.keys()];
-const GRANTABLE = ALL.filter((c) => c !== ADMIN_PERM);
-const WORK = GRANTABLE.filter((c) => !/^(users|roles)\./.test(c)); // тизим бошқарувидан ташқари ҳаммаси
-const LEGACY = new Map(SECTIONS.filter(([, , n]) => n.update).map(([k]) => [`${k}.edit`, ['create', 'update', 'delete'].map((a) => `${k}.${a}`)]));
+/** Асосий роллар (ўчирилмайди) ва биринчи марта қўшиладиган тайёр роллар: [коди, номи, рухсати] */
+const SYSTEM_ROLES = [
+  ['admin', 'Администратор', []],
+  ['operator', 'Фойдаланувчи', ['user.work']],
+  ['viewer', 'Кўрувчи', ['user.guest']],
+];
+const READY_ROLES = [
+  ['owner', 'Раҳбар', ['product.owner']],
+  ['users_list', 'Фойдаланувчилар рўйхати', ['users.view']],
+  ['users_create', 'Фойдаланувчи қўшиш', ['users.create']],
+  ['users_update', 'Фойдаланувчини таҳрирлаш', ['users.update']],
+  ['users_password', 'Паролни алмаштириш', ['users.password']],
+  ['users_delete', 'Фойдаланувчини ўчириш', ['users.delete']],
+  ['roles_add', 'Роль қўшиш', ['roles.manage']],
+];
 
-const catalog = async () => new Map((await q('SELECT * FROM permissions ORDER BY id')).map((p) => [p.code, p]));
+const catalog = async (db = pool) => new Map((await db.query('SELECT * FROM permissions ORDER BY is_system DESC, id')).rows.map((p) => [p.code, p]));
 
-/** Рухсатлар очадиган асосий рухсатлар (қўшимча рухсат бир нечтасини очиши мумкин) */
-const expand = (codes, cat) => new Set((codes || []).flatMap((c) => (BASE.has(c) ? [c] : cat.get(c)?.grants || [])).filter((c) => GRANTABLE.includes(c)));
+/** Рухсатлар очадиган амаллар */
+const expand = (codes, cat) => new Set((codes || []).flatMap((c) => cat.get(c)?.grants || []).filter((c) => GRANTABLE.includes(c)));
 
 /** Роль амалда нималарга ҳуқуқ беради: администраторда ҳаммаси, фаол бўлмаган роль ва рухсатда — ҳеч нарса */
 function effective(role, codes, active, cat) {
   if (role === 'admin') return ALL;
   if (!active) return [];
-  const on = (c) => cat.get(c)?.is_active;
-  const set = new Set([...expand((codes || []).filter(on), cat)].filter(on));
-  for (const [key, , names] of SECTIONS) {
-    const own = Object.keys(names).map((a) => `${key}.${a}`).filter((c) => set.has(c));
-    if (!own.length || !names.view) continue;
-    // бўлимни кўрмасдан унда ишлаб бўлмайди
-    if (on(`${key}.view`)) set.add(`${key}.view`);
-    else own.forEach((c) => set.delete(c));
-  }
+  const set = expand((codes || []).filter((c) => cat.get(c)?.is_active), cat);
+  // бўлимни кўрмасдан унда ишлаб бўлмайди
+  for (const c of [...set]) if (ACTIONS[c.split('.')[0]].includes('view')) set.add(c.split('.')[0] + '.view');
   return ALL.filter((c) => set.has(c));
 }
 
@@ -78,20 +92,47 @@ export async function checkTarget(me, id) {
   return u;
 }
 
-/** Асосий рухсат ва роллар; администратор уларни ўзгартирган бўлса — тегилмайди */
+/** Асосий рухсат ва роллар. Номи ва ҳолатини администратор ўзгартирган бўлса — тегилмайди */
 export async function ensureRoles() {
-  const cat = await catalog();
-  for (const [code, { name }] of BASE) if (!cat.has(code)) await q('INSERT INTO permissions(code, name, is_system) VALUES ($1,$2,true) ON CONFLICT DO NOTHING', [code, name]);
-  const roles = await q('SELECT id, code, permissions FROM roles');
-  for (const [code, name, perms] of [
-    ['admin', 'администратор', []],
-    ['operator', 'фойдаланувчи', WORK],
-    ['viewer', 'кўрувчи', WORK.filter((c) => c.endsWith('.view'))],
-  ])
-    if (!roles.some((r) => r.code === code)) await q('INSERT INTO roles(code, name, permissions, is_system) VALUES ($1,$2,$3,true) ON CONFLICT DO NOTHING', [code, name, perms]);
-  // аввалги умумий «.edit» рухсати қўшиш, таҳрирлаш ва ўчиришга ажратилди
-  for (const r of roles)
-    if (r.permissions.some((c) => LEGACY.has(c))) await q('UPDATE roles SET permissions=$2 WHERE id=$1', [r.id, [...new Set(r.permissions.flatMap((c) => LEGACY.get(c) || [c]))]]);
+  await tx(async (db) => {
+    const cat = await catalog(db);
+    if (!cat.has('user.work')) await firstSetup(db, cat);
+    // очадиган амаллари кодда белгиланади — янги бўлим қўшилса, ўзи янгиланади
+    for (const [code, name, grants] of PERMISSIONS)
+      await db.query('UPDATE permissions SET grants=$2 WHERE code=$1 AND is_system AND grants IS DISTINCT FROM $2', [code, grants]);
+  });
+}
+
+/** Биринчи ишга тушиш ёки аввалги узун рўйхатдан (ҳар амал алоҳида рухсат эди) қисқасига ўтиш: ҳеч бир роль ҳуқуқини йўқотмайди */
+async function firstSetup(db, old) {
+  const LEGACY = new Map(WORK_KEYS.map((k) => [`${k}.edit`, of([k], ['create', 'update', 'delete'])]));
+  await db.query('DELETE FROM permissions WHERE is_system');
+  for (const [code, name, grants] of PERMISSIONS)
+    await db.query('INSERT INTO permissions(code, name, grants, is_active, is_system) VALUES ($1,$2,$3,$4,true)', [code, name, grants, old.get(code)?.is_active ?? true]);
+  const cat = await catalog(db);
+
+  const roles = (await db.query('SELECT * FROM roles')).rows;
+  for (const [code, name, perms] of [...SYSTEM_ROLES, ...READY_ROLES]) {
+    const system = SYSTEM_ROLES.some((r) => r[0] === code);
+    if (!roles.some((r) => r.code === code)) await db.query('INSERT INTO roles(code, name, permissions, is_system) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING', [code, name, perms, system]);
+    else if (system) await db.query('UPDATE roles SET name=$2 WHERE code=$1 AND lower(name)=lower($2)', [code, name]); // номи бош ҳарфдан
+  }
+  for (const r of roles) {
+    if (r.code === 'admin') continue;
+    const codes = [...new Set(r.permissions.flatMap((c) => LEGACY.get(c) || [c]))];
+    const keep = codes.filter((c) => cat.has(c));
+    const rest = codes.filter((c) => !cat.has(c) && GRANTABLE.includes(c));
+    const same = (list) => list.length === rest.length && list.every((c) => rest.includes(c));
+    if (same(WORK)) keep.push('user.work');
+    else if (same(VIEW)) keep.push('user.guest');
+    else if (rest.length) {
+      // бошқача тузилган роль — ўз рухсати билан қолади
+      const code = `role.${r.id}`;
+      await db.query('INSERT INTO permissions(code, name, grants) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [code, r.name, rest]);
+      keep.push(code);
+    }
+    await db.query('UPDATE roles SET permissions=$2 WHERE id=$1', [r.id, keep]);
+  }
 }
 
 /* ---------- API рухсатлари ---------- */
@@ -148,10 +189,10 @@ const cleanName = (v, label) => {
 };
 
 /* ---------- Рухсатлар ---------- */
-const publicPerm = (p) => ({ id: p.id, code: p.code, name: p.name, is_active: p.is_active, is_system: p.is_system, grants: p.grants, section: BASE.get(p.code)?.section || 'Қўшимча', action: BASE.get(p.code)?.action || p.name });
+const publicPerm = (p) => ({ id: p.id, code: p.code, name: p.name, is_active: p.is_active, is_system: p.is_system, grants: p.grants });
 const cleanGrants = (v) => {
-  const list = Array.isArray(v) ? GRANTABLE.filter((c) => v.includes(c)) : [];
-  if (!list.length) throw new HttpError(400, 'Рухсат нимани очишини белгиланг');
+  const list = Array.isArray(v) ? WORK.filter((c) => v.includes(c)) : [];
+  if (!list.length) throw new HttpError(400, 'Камида битта бўлимни белгиланг');
   return list;
 };
 export const permissionsRouter = Router();
@@ -166,7 +207,7 @@ permissionsRouter.post('/', async (req, res) => {
   const name = cleanName(req.body?.name, 'Рухсат');
   const code = String(req.body?.code ?? '').trim().toLowerCase();
   if (!/^[a-z][a-z0-9]*([._-][a-z0-9]+)*$/.test(code) || code.length < 3 || code.length > 60) throw new HttpError(400, 'Код лотин ҳарфларида бўлсин, масалан: billing.kassir');
-  if (LEGACY.has(code) || (await one('SELECT id FROM permissions WHERE code=$1', [code]))) throw new HttpError(409, 'Бу код банд');
+  if (await one('SELECT id FROM permissions WHERE code=$1', [code])) throw new HttpError(409, 'Бу код банд');
   const grants = cleanGrants(req.body.grants);
   res.status(201).json(publicPerm(await one('INSERT INTO permissions(code, name, grants, is_active) VALUES ($1,$2,$3,$4) RETURNING *', [code, name, grants, req.body.is_active !== false])));
 });

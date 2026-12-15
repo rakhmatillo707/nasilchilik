@@ -3,7 +3,7 @@ import { NavLink } from 'react-router-dom';
 import { api, can, ADMIN, useApi } from '../api.js';
 import { norm } from '../components/select.jsx';
 import { confirmDelete, FormModal, PageHeader, Select, Table, toast } from '../components/ui.jsx';
-import { Glyph, useMobile } from '../components/mobile.jsx';
+import { Glyph } from '../components/mobile.jsx';
 
 /* Профиль ичидаги бўлимлар: профиль, рухсатлар, роллар */
 const MENU = [
@@ -89,8 +89,8 @@ export function PermissionsPage() {
       {edit && (
         <FormModal
           title={edit.id ? 'Рухсатни таҳрирлаш' : 'Янги рухсат'}
-          width={edit.is_system ? 460 : 780}
-          cols={edit.is_system ? 1 : 3}
+          width={460}
+          cols={1}
           initial={edit}
           fields={[
             { name: 'name', label: 'номи', required: true, placeholder: 'масалан: Кассир' },
@@ -102,7 +102,7 @@ export function PermissionsPage() {
         >
           {(s, set) => (
             <>
-              {!edit.is_system && <Picker title="қайси амалларни очади" perms={list.data.filter((p) => p.is_system && p.code !== ADMIN)} value={s.grants} onChange={(v) => set('grants', v)} />}
+              {!edit.is_system && <SectionPicker value={s.grants} onChange={(v) => set('grants', v)} />}
               <DeleteRow show={edit.id && !edit.is_system} path={`/permissions/${edit.id}`} done={() => closed(true)}>
                 Рухсатни ўчириш
               </DeleteRow>
@@ -114,29 +114,15 @@ export function PermissionsPage() {
   );
 }
 
-const SHORT = 3; // узун рўйхат жадвални чўзиб юбормасин
-function PermissionLines({ perms }) {
-  const mobile = useMobile();
-  const [all, setAll] = useState(false);
-  const more = perms.length - SHORT;
-  return (
-    <span className="perm-lines">
-      {(all ? perms : perms.slice(0, SHORT)).map((p) => (
-        <span key={p.code} className={p.is_active ? '' : 'muted'}>
-          {p.name} ({p.code})
-        </span>
-      ))}
-      {more > 0 &&
-        (mobile ? (
-          <span className="muted">яна {more} та</span>
-        ) : (
-          <button type="button" className="link" onClick={() => setAll(!all)}>
-            {all ? 'йиғиш' : `яна ${more} та`}
-          </button>
-        ))}
-    </span>
-  );
-}
+const PermissionLines = ({ perms }) => (
+  <span className="perm-lines">
+    {perms.map((p) => (
+      <span key={p.code} className={p.is_active ? '' : 'muted'}>
+        {p.name} ({p.code})
+      </span>
+    ))}
+  </span>
+);
 
 export function RolesPage() {
   const list = useApi('/roles', []);
@@ -161,7 +147,8 @@ export function RolesPage() {
       {edit && (
         <FormModal
           title={edit.id ? 'Ролни таҳрирлаш' : 'Янги роль'}
-          width={780}
+          width={460}
+          cols={1}
           initial={edit}
           fields={[{ name: 'name', label: 'роль номи', required: true, placeholder: 'масалан: ҳисобчи' }, statusField]}
           onSave={({ id, name, permissions, is_active }) => api(id ? `/roles/${id}` : '/roles', { method: id ? 'PUT' : 'POST', body: { name, permissions, is_active: is_active === 'true' } })}
@@ -169,7 +156,17 @@ export function RolesPage() {
         >
           {(s, set) => (
             <>
-              <Picker title="рухсатлари" perms={perms.filter((p) => p.code !== ADMIN)} value={s.permissions} onChange={(v) => set('permissions', v)} />
+              <fieldset className="sub-block perm-pick">
+                <legend>рухсатлари</legend>
+                {perms
+                  .filter((p) => p.code !== ADMIN)
+                  .map((p) => (
+                    <label key={p.code} className={p.is_active ? '' : 'muted'}>
+                      <input type="checkbox" checked={s.permissions.includes(p.code)} onChange={(e) => set('permissions', e.target.checked ? [...s.permissions, p.code] : s.permissions.filter((c) => c !== p.code))} />
+                      {p.name}
+                    </label>
+                  ))}
+              </fieldset>
               <DeleteRow show={edit.id && !edit.is_system} path={`/roles/${edit.id}`} done={() => closed(true)}>
                 Ролни ўчириш
               </DeleteRow>
@@ -181,39 +178,32 @@ export function RolesPage() {
   );
 }
 
-/** Рухсатларни бўлимлар бўйича белгилаш */
-function Picker({ title, perms, value, onChange }) {
-  const sections = [...new Set(perms.map((p) => p.section))];
-  const all = perms.length > 0 && perms.every((p) => value.includes(p.code));
-  const toggle = (code, on) => {
-    const view = code.replace(/\.[^.]+$/, '.view');
-    const next = new Set(value);
-    if (on) {
-      next.add(code);
-      if (perms.some((p) => p.code === view && p.is_system)) next.add(view); // бўлимни кўрмасдан унда ишлаб бўлмайди
-    } else next.delete(code);
-    onChange([...next]);
+const SECTIONS = { data: 'Маълумотлар', inseminators: 'Осеменатор', farmers: 'Чорвадорлар', inseminations: 'Уруғлантириш', semen: 'Уруғ ҳисоби', status: 'Жорий ҳолат', market: 'Маркетплейс', billing: 'Биллинг' };
+const WORK = ['create', 'update', 'delete'];
+/** Янги рухсат қайси бўлимни очади: фақат кўриш ёки унда ишлаш ҳам */
+function SectionPicker({ value, onChange }) {
+  const toggle = (key, work, on) => {
+    const rest = value.filter((c) => !c.startsWith(key + '.'));
+    if (work ? true : on) rest.push(`${key}.view`);
+    if (work && on) rest.push(...WORK.map((a) => `${key}.${a}`));
+    onChange(rest);
   };
   return (
     <fieldset className="sub-block perm-pick">
-      <legend>{title}</legend>
-      <label>
-        <input type="checkbox" checked={all} onChange={() => onChange(all ? [] : perms.map((p) => p.code))} />
-        <b>Ҳаммаси</b>
-      </label>
-      {sections.map((section) => (
-        <div key={section} className="perm-row">
-          <b>{section}</b>
-          <div>
-            {perms
-              .filter((p) => p.section === section)
-              .map((p) => (
-                <label key={p.code} title={`${p.name} (${p.code})`} className={p.is_active ? '' : 'muted'}>
-                  <input type="checkbox" checked={value.includes(p.code)} onChange={(e) => toggle(p.code, e.target.checked)} />
-                  {p.action}
-                </label>
-              ))}
-          </div>
+      <legend>бўлимлар</legend>
+      {Object.entries(SECTIONS).map(([key, label]) => (
+        <div key={key} className="perm-row">
+          <b>{label}</b>
+          <label>
+            <input type="checkbox" checked={value.includes(`${key}.view`)} onChange={(e) => toggle(key, false, e.target.checked)} />
+            кўриш
+          </label>
+          {key !== 'status' && (
+            <label>
+              <input type="checkbox" checked={WORK.some((a) => value.includes(`${key}.${a}`))} onChange={(e) => toggle(key, true, e.target.checked)} />
+              ишлаш
+            </label>
+          )}
         </div>
       ))}
     </fieldset>
