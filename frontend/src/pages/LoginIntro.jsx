@@ -98,9 +98,11 @@ export const SECTIONS = [
   },
 ];
 
-export function LoginIntro({ tab, setTab }) {
+/** tab: 'login' — форма очиқ (ёнида биринчи бўлим маълумоти, менюда ҳеч бири танланмаган) ёки SECTIONS калити */
+export function LoginIntro({ tab, setTab, onLogin }) {
   const tabs = useRef(null);
-  const cur = SECTIONS.find((x) => x.key === tab);
+  const login = tab === 'login';
+  const cur = SECTIONS.find((x) => x.key === tab) || SECTIONS[0];
   // клавиатурада: ← → Home End
   const onKeyDown = (e) => {
     const i = SECTIONS.indexOf(cur);
@@ -119,10 +121,15 @@ export function LoginIntro({ tab, setTab }) {
           <b>Насилчилик</b>
           <small>ахборот тизими</small>
         </div>
+        {!login && (
+          <button type="button" className="btn intro-login" onClick={onLogin}>
+            Кириш
+          </button>
+        )}
       </header>
       <div className="intro-tabs" role="tablist" aria-label="Тизим ҳақида" ref={tabs} onKeyDown={onKeyDown}>
         {SECTIONS.map((x) => (
-          <button key={x.key} id={'intro-tab-' + x.key} type="button" role="tab" aria-selected={x === cur} aria-controls="intro-panel" tabIndex={x === cur ? 0 : -1} onClick={() => setTab(x.key)}>
+          <button key={x.key} id={'intro-tab-' + x.key} type="button" role="tab" aria-selected={!login && x === cur} aria-controls="intro-panel" tabIndex={x === cur ? 0 : -1} onClick={() => setTab(x.key)}>
             {x.label}
           </button>
         ))}

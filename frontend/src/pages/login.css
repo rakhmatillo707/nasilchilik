@@ -1,18 +1,21 @@
 /*
- * Кириш ва ариза саҳифаси: орқада яйлов, тепада 4 та бўлим, чапда танланган бўлим маълумоти (LoginIntro), ўнгда форма.
+ * Кириш ва ариза саҳифаси: орқада яйлов, тепада ўртада 4 та бўлим (LoginIntro), чапда маълумот, ўнгда форма.
+ * Бўлим босилса форма яширилади, маълумот ўртага чиқади ва тепада ўнгда «Кириш» тугмаси пайдо бўлади — у формани қайтаради.
  * Бўлим алмашганда осмон ранги ва қуёш ҳам силжийди: тонг → эрталаб → кундуз → шом.
  * Телефонда: номи → форма → бўлимлар ва маълумот.
  */
 .login-page { --sky: #14233f; --sun: 0px, 0px; --edge: clamp(28px, 5vw, 88px); --shift: max(11vw - 100px, 75.6vw - 972px, 0px); position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template: auto 1fr / minmax(0, 1fr) minmax(380px, 440px); column-gap: clamp(32px, 6vw, 110px); min-height: 100vh; min-height: 100dvh; padding: 0 calc(var(--edge) + var(--shift)) 0 var(--edge); background: var(--sky); color: #dbe5f7; transition: background-color .7s var(--ease); }
-/* --shift: форма ўнг четдан ўртага қанча сурилади (кенг экранда кўпроқ). Бўлимлар қатори четда қолади */
+/* --shift: форма ўнг четдан ўртага қанча сурилади (кенг экранда кўпроқ). Тепа қатор четгача қолади */
 .login-page[data-tab=stages] { --sky: #1b3a74; --sun: 50px, -44px; }
 .login-page[data-tab=semen] { --sky: #24509c; --sun: 110px, -66px; }
 .login-page[data-tab=market] { --sky: #33274f; --sun: 100px, -16px; }
 
-.intro-brand { grid-area: 1 / 1; display: flex; align-items: center; gap: 12px; padding: 26px 0; }
+.intro-brand { grid-area: 1 / 1 / 2 / 3; margin-right: calc(-1 * var(--shift)); display: flex; align-items: center; gap: 12px; padding: 26px 0; }
 .intro-brand b { display: block; color: #fff; font-size: 17px; }
 .intro-brand small { color: #b9c8e4; font-size: 13px; }
-.intro-tabs { grid-area: 1 / 1 / 2 / 3; margin-right: calc(-1 * var(--shift)); justify-self: end; align-self: center; display: flex; gap: clamp(4px, 1vw, 16px); }
+.intro-brand .intro-login { min-height: 42px; margin-left: auto; padding: 0 24px; border-color: #fff; font-size: 15px; font-weight: 600; animation: fade-in .25s; }
+.intro-login:focus-visible { outline: 2px solid #ffd27a; outline-offset: 2px; }
+.intro-tabs { grid-area: 1 / 1 / 2 / 3; margin-right: calc(-1 * var(--shift)); justify-self: center; align-self: center; display: flex; gap: clamp(4px, 1vw, 16px); }
 .intro-tabs button { position: relative; min-height: 44px; padding: 0 14px; border: 0; background: none; color: #c6d3ea; font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: color .15s; }
 .intro-tabs button::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 4px; height: 3px; border-radius: 2px; background: #ffd27a; transform: scaleX(0); transition: transform .3s var(--ease); }
 .intro-tabs button:hover, .intro-tabs [aria-selected=true] { color: #fff; }
@@ -20,6 +23,7 @@
 .intro-tabs button:focus-visible { outline: 2px solid #ffd27a; outline-offset: -2px; border-radius: 8px; }
 
 .intro-panel { grid-area: 2 / 1; max-width: 640px; padding: clamp(20px, 7vh, 84px) 0 clamp(170px, 27vh, 280px); }
+.login-page:not([data-tab=login]) .intro-panel { grid-column: 1 / 3; justify-self: center; width: 100%; max-width: 760px; margin-right: calc(-1 * var(--shift)); }
 .intro-body { animation: rise-in .4s var(--ease) backwards; }
 .intro-body h1 { margin: 0 0 14px; color: #fff; font-size: clamp(28px, 3vw, 44px); font-weight: 700; line-height: 1.14; letter-spacing: -.015em; text-wrap: balance; }
 .intro-text { max-width: 54ch; margin: 0 0 clamp(22px, 4vh, 36px); font-size: 16px; line-height: 1.6; text-wrap: pretty; }
@@ -53,6 +57,7 @@
 .sun { transform: translate(var(--sun)); transition: transform .9s var(--ease); }
 
 .login-side { grid-area: 2 / 2; display: grid; place-items: center; padding: 12px 0 max(48px, 55vh - 370px); color: var(--text); }
+.login-side[hidden] { display: none; }
 .login-card { display: flex; flex-direction: column; gap: 18px; width: 100%; padding: 32px; background: var(--panel); border-radius: 18px; box-shadow: 0 24px 60px #0a142b66; animation: rise-in .4s var(--ease) backwards; }
 .login-card h2 { margin: 0; font-size: 24px; line-height: 1.25; letter-spacing: -.01em; text-wrap: balance; }
 .login-ask { display: grid; gap: 10px; padding-top: 18px; border-top: 1px solid var(--line); text-align: center; color: var(--muted); }
@@ -66,13 +71,15 @@
   .parts p { display: none; }
 }
 
+@media (min-width: 901px) and (max-width: 1040px) { .intro-tabs button { padding: 0 8px; } .intro-tabs button::after { left: 8px; right: 8px; } }
+
 @media (max-width: 900px) {
   .login-page { display: flex; flex-direction: column; padding: 0 18px; }
-  .intro-brand { padding: calc(18px + env(safe-area-inset-top)) 0 18px; }
+  .intro-brand { margin-right: 0; padding: calc(18px + env(safe-area-inset-top)) 0 18px; }
   .login-side { order: 1; width: 100%; max-width: 516px; margin: 0 auto; padding: 0; }
   .login-card { padding: 22px 20px; }
   .login-card h2 { font-size: 21px; }
-  .intro-tabs, .intro-panel { width: 100%; max-width: 516px; margin: 0 auto; }
+  .intro-tabs, .intro-panel, .login-page:not([data-tab=login]) .intro-panel { width: 100%; max-width: 516px; margin: 0 auto; }
   .intro-tabs { order: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; padding-top: 24px; }
   .intro-tabs button { padding: 0 6px; }
   .intro-panel { order: 3; padding: 22px 0 190px; }

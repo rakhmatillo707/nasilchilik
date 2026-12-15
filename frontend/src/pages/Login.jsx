@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api, session, useApi } from '../api.js';
 import { PasswordInput } from '../components/ui.jsx';
 import { InstallButton } from '../components/install.jsx';
@@ -12,7 +12,8 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const info = useApi('/apply').data; // { enabled, sms }
   const [tab, setTab] = useState('login');
-  const [section, setSection] = useState('about'); // чапдаги бўлим
+  const [section, setSection] = useState('login'); // 'login' — форма кўринади; бўлим танланса, форма ўрнида фақат ўша бўлим
+  const card = useRef(null);
   const [apply, setApply] = useState(NEW_APPLY);
 
   const submit = async (e) => {
@@ -28,11 +29,18 @@ export default function Login() {
     }
   };
 
+  // ёзилган логин ва ариза йўқолмаслиги учун форма ўчирилмайди, фақат яширилади
+  const openLogin = () => {
+    setTab('login');
+    setSection('login');
+    requestAnimationFrame(() => card.current?.querySelector('input')?.focus());
+  };
+
   return (
     <div className="login-page" data-tab={section}>
-      <LoginIntro tab={section} setTab={setSection} />
-      <main className="login-side">
-        <div className="login-card">
+      <LoginIntro tab={section} setTab={setSection} onLogin={openLogin} />
+      <main className="login-side" hidden={section !== 'login'}>
+        <div className="login-card" ref={card}>
           <h2>{tab === 'apply' ? 'Рўйхатдан ўтиш учун ариза' : 'Тизимга кириш'}</h2>
           {tab === 'apply' ? (
             <Apply sms={info?.sms} state={apply} setState={setApply} onLogin={() => setTab('login')} />
