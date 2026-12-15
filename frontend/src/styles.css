@@ -185,13 +185,6 @@ input:disabled, select:disabled { background: #f3f5f7; }
 .card-foot { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 8px; }
 
 .user-info { min-width: 0; }
-
-.login-page { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; background: linear-gradient(135deg, #14233f, #2559c7); padding: 20px; }
-.login-card { background: #fff; border-radius: 12px; padding: 28px; width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 20px 60px #0004; }
-.login-card h2 { margin: 6px 0 0; font-size: 18px; }
-.brand.dark { padding: 0; border: 0; }
-.brand.dark b { color: var(--text); }
-.brand.dark small { color: var(--muted); }
 .btn-block { width: 100%; justify-content: center; padding: 10px; }
 
 /* иловани ўрнатиш */
@@ -297,7 +290,6 @@ body.modal-open { overflow: hidden; }
   .card-img { height: 120px; }
 
   .toaster { left: 12px; right: 12px; bottom: calc(142px + env(safe-area-inset-bottom)); }
-  .login-card { padding: 22px; }
 }
 
 @media (max-width: 480px) {
@@ -405,7 +397,6 @@ input, select, textarea { transition: border-color .15s, background .15s; }
 @media (hover: hover) { .cards .card:hover { transform: translateY(-3px); box-shadow: 0 8px 22px #0000001a; } }
 
 .picker-list { animation: rise-in .16s var(--ease); }
-.login-card { animation: rise-in .4s var(--ease) backwards; }
 
 /* ---------- сана ва йил танлаш ---------- */
 .date-field { position: relative; min-width: 138px; }
