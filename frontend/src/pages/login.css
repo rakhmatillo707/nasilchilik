@@ -3,7 +3,8 @@
  * Бўлим алмашганда осмон ранги ва қуёш ҳам силжийди: тонг → эрталаб → кундуз → шом.
  * Телефонда: номи → форма → бўлимлар ва маълумот.
  */
-.login-page { --sky: #14233f; --sun: 0px, 0px; position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template: auto 1fr / minmax(0, 1fr) minmax(380px, 440px); column-gap: clamp(32px, 6vw, 110px); min-height: 100vh; min-height: 100dvh; padding: 0 clamp(28px, 5vw, 88px); background: var(--sky); color: #dbe5f7; transition: background-color .7s var(--ease); }
+.login-page { --sky: #14233f; --sun: 0px, 0px; position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template: auto 1fr / minmax(0, 1fr) minmax(380px, 440px); column-gap: clamp(32px, 6vw, 110px); min-height: 100vh; min-height: 100dvh; padding: 0 clamp(45px, 16vw - 100px, 320px) 0 clamp(28px, 5vw, 88px); background: var(--sky); color: #dbe5f7; transition: background-color .7s var(--ease); }
+/* ўнг четдаги бўшлиқ каттароқ: форма экран четига тақалиб қолмасин */
 .login-page[data-tab=stages] { --sky: #1b3a74; --sun: 50px, -44px; }
 .login-page[data-tab=semen] { --sky: #24509c; --sun: 110px, -66px; }
 .login-page[data-tab=market] { --sky: #33274f; --sun: 100px, -16px; }
@@ -64,9 +65,6 @@
   .pasture { height: 150px; }
   .parts p { display: none; }
 }
-
-/* торроқ экран: сигир форма ортида қолмасин */
-@media (min-width: 901px) and (max-width: 1240px) { .pasture { left: -25%; width: 125%; } }
 
 @media (max-width: 900px) {
   .login-page { display: flex; flex-direction: column; padding: 0 18px; }
