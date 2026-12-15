@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'api.dart';
 import 'pages/home.dart';
 import 'pages/login.dart';
+import 'pages/pay.dart';
 import 'ui/theme.dart';
 import 'ui/widgets.dart';
 
@@ -19,7 +20,7 @@ class App extends StatefulWidget {
 }
 
 class _AppState extends State<App> {
-  bool signedIn = Session.I.signedIn;
+  bool signedIn = Session.I.signedIn, unpaid = Session.I.needsPayment;
 
   @override
   void initState() {
@@ -34,9 +35,12 @@ class _AppState extends State<App> {
   }
 
   void _sync() {
-    // чиқилганда очиқ саҳифаларнинг ҳаммаси ёпилади
-    if (signedIn && !Session.I.signedIn) navKey.currentState?.popUntil((r) => r.isFirst);
-    setState(() => signedIn = Session.I.signedIn);
+    // чиқилганда ва обуна тугаганда очиқ саҳифаларнинг ҳаммаси ёпилади
+    if ((signedIn && !Session.I.signedIn) || (!unpaid && Session.I.needsPayment)) navKey.currentState?.popUntil((r) => r.isFirst);
+    setState(() {
+      signedIn = Session.I.signedIn;
+      unpaid = Session.I.needsPayment;
+    });
   }
 
   @override
@@ -49,6 +53,10 @@ class _AppState extends State<App> {
         locale: const Locale('uz'),
         supportedLocales: const [Locale('uz')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        home: signedIn ? HomePage(key: ValueKey(Session.I.access)) /* роль ўзгарса меню ва ҳуқуқлар янгиланади */ : const LoginPage(),
+        home: !signedIn
+            ? const LoginPage()
+            : unpaid
+            ? const PayPage()
+            : HomePage(key: ValueKey(Session.I.access)) /* роль ўзгарса меню ва ҳуқуқлар янгиланади */,
       );
 }

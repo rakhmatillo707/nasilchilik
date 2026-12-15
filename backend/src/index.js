@@ -12,6 +12,7 @@ import reports from './reports.js';
 import { ensureRoles, guard, permissionsRouter, rolesRouter } from './roles.js';
 import { authPublic, authPrivate, usersRouter, requireAuth, ensureAdmin } from './auth.js';
 import { applicationsRouter, applyPublic } from './applications.js';
+import { clickRouter, paidOnly, subscriptionRouter } from './click.js';
 
 const PROD = process.env.NODE_ENV === 'production';
 const app = express();
@@ -49,8 +50,11 @@ app.get('/api/health', async (_req, res) => {
 
 app.use('/api/auth', authPublic);
 app.use('/api/apply', applyPublic);
+app.use('/api/click', clickRouter); // Click сервери чақиради, имзо билан текширилади
 app.use('/api', requireAuth);
 app.use('/api/auth', authPrivate);
+app.use('/api/subscription', subscriptionRouter);
+app.use('/api', paidOnly); // қуйидагилар — фақат обунаси борларга
 app.use('/api/users', usersRouter);
 app.use('/api/applications', applicationsRouter);
 app.use('/api/permissions', permissionsRouter);

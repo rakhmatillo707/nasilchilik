@@ -2,6 +2,7 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import { pool, q, one, tx } from './db.js';
 import { HttpError } from './crud.js';
+import { CLICK_ON } from './click.js';
 
 /*
  * Амаллар (farmers.view, billing.create …) — серверда текшириладиган энг майда ҳуқуқлар (guard, need). Улар сайтда кўринмайди.
@@ -68,10 +69,13 @@ function effective(role, codes, active, cat) {
 /** Фойдаланувчи роли номи ва рухсатлари билан */
 export async function loadUser(id) {
   const [u, cat] = await Promise.all([
-    one('SELECT u.*, r.name AS role_name, r.permissions AS role_perms, r.is_active AS role_active FROM users u LEFT JOIN roles r ON r.code=u.role WHERE u.id=$1', [id]),
+    one('SELECT u.*, (u.must_pay AND (u.paid_until IS NULL OR u.paid_until < current_date)) AS unpaid, r.name AS role_name, r.permissions AS role_perms, r.is_active AS role_active FROM users u LEFT JOIN roles r ON r.code=u.role WHERE u.id=$1', [id]),
     catalog(),
   ]);
-  if (u) u.permissions = effective(u.role, u.role_perms, u.role_active, cat);
+  if (u) {
+    u.permissions = effective(u.role, u.role_perms, u.role_active, cat);
+    u.needs_payment = CLICK_ON && u.unpaid && u.role !== 'admin'; // администратор ўзини тўсиб қўймасин
+  }
   return u;
 }
 

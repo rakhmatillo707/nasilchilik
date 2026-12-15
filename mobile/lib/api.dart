@@ -62,6 +62,8 @@ class Session extends ChangeNotifier {
   String? notice;
 
   bool get signedIn => token != null && user != null;
+  /// Йиллик обуна тўланмаган: фақат тўлов саҳифаси очилади
+  bool get needsPayment => user?['needs_payment'] == true;
   bool get isAdmin => user?['role'] == 'admin';
 
   /// Рухсатлар сервердан келади (backend/src/roles.js) ва сервер ҳам текширади: 'farmers.create', 'users.view' …
@@ -189,6 +191,8 @@ Future<dynamic> api(String path, {String method = 'GET', Object? body, String? s
   if (res.statusCode >= 400) {
     final msg = data is Map && data['error'] is String ? data['error'] as String : 'Хато: ${res.statusCode}';
     if (res.statusCode == 401 && path != '/auth/login' && sentToken != null && sentToken == s.token) s.signOut(msg);
+    // обуна муддати иш пайтида тугади
+    if (res.statusCode == 402 && s.user != null && !s.needsPayment) s.setUser({...s.user!, 'needs_payment': true});
     throw ApiError(msg, res.statusCode);
   }
   if (data == null) throw const ApiError('Сервердан нотўғри жавоб келди. Манзилни текширинг');

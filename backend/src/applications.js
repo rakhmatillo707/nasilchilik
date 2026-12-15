@@ -5,6 +5,7 @@ import { q, one, tx } from './db.js';
 import { HttpError } from './crud.js';
 import { checkRole, need } from './roles.js';
 import { createUser, hmac } from './auth.js';
+import { CLICK_ON } from './click.js';
 import { SMS_ON, SMS_TEST, codeText, loginText, sendSms } from './sms.js';
 
 /*
@@ -37,7 +38,7 @@ const limiter = (limit) =>
 
 /* ---------- Ариза берувчига (логинсиз) ---------- */
 export const applyPublic = Router();
-applyPublic.get('/', (_req, res) => res.json({ enabled: true, sms: SMS_ON }));
+applyPublic.get('/', (_req, res) => res.json({ enabled: true, sms: SMS_ON, click: CLICK_ON }));
 
 applyPublic.post('/code', limiter(10), async (req, res) => {
   if (!SMS_ON) throw new HttpError(503, 'SMS хизмати ҳали уланмаган. Саҳифани янгилаб, аризани кодсиз юборинг');
@@ -105,7 +106,7 @@ applicationsRouter.get('/', async (req, res) => {
   const status = STATUS.includes(req.query.status) ? req.query.status : 'new';
   res.json(
     await q(
-      `SELECT a.id, a.full_name, a.phone, a.status, a.verified, a.created_at, a.decided_at, a.user_id, u.username, coalesce(d.full_name, d.username) AS decided_by
+      `SELECT a.id, a.full_name, a.phone, a.status, a.verified, a.created_at, a.decided_at, a.user_id, u.username, u.must_pay, u.paid_until, coalesce(d.full_name, d.username) AS decided_by
        FROM applications a LEFT JOIN users u ON u.id=a.user_id LEFT JOIN users d ON d.id=a.decided_by
        WHERE a.status=$1 ORDER BY coalesce(a.decided_at, a.created_at) DESC, a.id DESC LIMIT 500`,
       [status]
@@ -132,6 +133,8 @@ applicationsRouter.post('/:id/approve', async (req, res) => {
     const a = await take(db, req.params.id);
     if (await hasUser(a.phone)) throw new HttpError(409, 'Бу рақамли фойдаланувчи бор. Аризани рад этинг ёки аввал ўша фойдаланувчини текширинг');
     const u = await createUser(db, { username: a.phone, password, full_name, position: req.body?.position, role, phone: '+' + a.phone });
+    // Click уланган бўлса — биринчи киришда тўлайди; администратор «текин» деб белгилаши мумкин
+    if (CLICK_ON && req.body?.must_pay !== false) await db.query('UPDATE users SET must_pay=true WHERE id=$1', [u.id]);
     await decide(db, a.id, 'approved', req.user.id, u.id);
     return u;
   });

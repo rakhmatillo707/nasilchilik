@@ -5,6 +5,7 @@ import '../ui/form.dart';
 import '../ui/pickers.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
+import 'pay.dart';
 import 'users.dart';
 
 String _name(Rec u) => joinText([u['full_name']]).isEmpty ? '${u['username'] ?? ''}' : '${u['full_name']}';
@@ -170,6 +171,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 ('Телефон рақами', joinText([u['phone']]).isEmpty ? '—' : u['phone']),
                 ('Лавозими', u['position']),
                 ('Роли', u['role_name']),
+                if (u['must_pay'] == true && u['paid_until'] != null) ('Обуна', '${fmtDate(u['paid_until'])} гача'),
               ]),
               const SizedBox(height: 10),
               Panel(
@@ -180,6 +182,10 @@ class _ProfilePageState extends State<ProfilePage> {
                 ]),
               ),
               const SizedBox(height: 14),
+              if (u['must_pay'] == true) ...[
+                OutlinedButton.icon(onPressed: openClick, icon: const Icon(Icons.payments_outlined, size: 19), label: const Text('Обунани бир йилга узайтириш')),
+                const SizedBox(height: 10),
+              ],
               FilledButton.icon(onPressed: () => _edit(u), icon: const Icon(Icons.edit_outlined, size: 19), label: const Text('Таҳрирлаш')),
               const SizedBox(height: 10),
               OutlinedButton.icon(onPressed: _changePassword, icon: const Icon(Icons.key_outlined, size: 19), label: const Text('Паролни алмаштириш')),

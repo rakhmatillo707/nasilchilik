@@ -299,6 +299,23 @@ CREATE TABLE IF NOT EXISTS sms_codes (
   sent_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Click орқали йиллик обуна (click.js). must_pay — тўловсиз кира олмайди; paid_until — обунанинг охирги куни
+ALTER TABLE users ADD COLUMN IF NOT EXISTS must_pay BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS paid_until DATE;
+CREATE TABLE IF NOT EXISTS click_payments (
+  id SERIAL PRIMARY KEY,                   -- Click'да merchant_trans_id
+  user_id INT REFERENCES users(id) ON DELETE SET NULL,
+  username TEXT NOT NULL,                  -- фойдаланувчи ўчирилса ҳам тўлов кимники экани қолади
+  amount NUMERIC(14,2) NOT NULL,
+  status TEXT NOT NULL DEFAULT 'new',      -- 'new' | 'prepared' | 'paid' | 'cancelled'
+  click_trans_id BIGINT,
+  start_date DATE,
+  end_date DATE,
+  paid_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_click_user ON click_payments(user_id);
+
 CREATE INDEX IF NOT EXISTS idx_animals_farmer ON animals(farmer_id);
 CREATE INDEX IF NOT EXISTS idx_insem_animal ON inseminations(animal_id);
 CREATE INDEX IF NOT EXISTS idx_insem_inseminator ON inseminations(inseminator_id);

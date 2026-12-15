@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { api, fmtDate, useApi } from '../api.js';
+import { api, fmtDate, today, useApi } from '../api.js';
 import { ask, Badge, FormModal, Modal, PageHeader, Phone, RowActions, Table, Tabs, toast } from '../components/ui.jsx';
-import { roleOpts } from './Users.jsx';
+import { PAY_FIELD, roleOpts } from './Users.jsx';
 
 /* Сайтдан келган аризалар: тасдиқланса фойдаланувчи яратилади, логин ва пароли SMS орқали кетади (SMS уланмаган бўлса — шу ерда кўрсатилади) */
 const TABS = [
@@ -13,18 +13,24 @@ const EMPTY = { new: 'Янги ариза йўқ', approved: 'Тасдиқлан
 /** Менюдаги янги аризалар сони янгилансин */
 const changed = () => window.dispatchEvent(new Event('applications'));
 
+const payState = (r) => {
+  if (!r.username) return '';
+  if (!r.must_pay) return <Badge tone="gray">текин</Badge>;
+  return r.paid_until >= today() ? <Badge tone="green">{fmtDate(r.paid_until)} гача</Badge> : <Badge tone="amber">{r.paid_until ? 'муддати тугаган' : 'тўланмаган'}</Badge>;
+};
+
 export default function ApplicationsPage() {
   const [tab, setTab] = useState('new');
   const { data, loading, error, reload } = useApi(`/applications?status=${tab}`, []);
   const roles = useApi('/roles', []).data;
-  const sms = useApi('/apply').data?.sms;
+  const { sms, click } = useApi('/apply').data || {};
   const [edit, setEdit] = useState(null);
   const [made, setMade] = useState(null); // SMS кетмаса: логин ва парол
   const rows = data.filter((r) => r.status === tab); // бўлим алмашганда эскилари кўриниб турмасин
   const refresh = () => (reload(), changed());
 
-  const approve = async ({ id, full_name, position, role }) => {
-    const r = await api(`/applications/${id}/approve`, { method: 'POST', body: { full_name, position, role } });
+  const approve = async ({ id, full_name, position, role, must_pay }) => {
+    const r = await api(`/applications/${id}/approve`, { method: 'POST', body: { full_name, position, role, must_pay: must_pay === 'true' } });
     if (r.sms_test) toast(`Синов режими: SMS ҳақиқатда кетмади. Логин: ${r.username}`);
     else if (r.sms) toast('Логин ва парол SMS орқали юборилди');
     else setMade({ full_name, phone: r.username, username: r.username, password: r.password });
@@ -62,7 +68,7 @@ export default function ApplicationsPage() {
                   label: '',
                   render: (r) => (
                     <RowActions>
-                      <button type="button" className="act act-check" onClick={() => setEdit({ id: r.id, full_name: r.full_name, position: '', role: 'operator' })}>
+                      <button type="button" className="act act-check" onClick={() => setEdit({ id: r.id, full_name: r.full_name, position: '', role: 'operator', must_pay: 'true' })}>
                         тасдиқлаш
                       </button>
                       <button type="button" className="act act-del" onClick={() => reject(r)}>
@@ -73,7 +79,7 @@ export default function ApplicationsPage() {
                 },
               ]
             : [
-                ...(tab === 'approved' ? [{ key: 'username', label: 'логин', render: (r) => r.username || 'ўчирилган' }] : []),
+                ...(tab === 'approved' ? [{ key: 'username', label: 'логин', render: (r) => r.username || 'ўчирилган' }, ...(click ? [{ key: 'paid_until', label: 'обунаси', render: payState }] : [])] : []),
                 { key: 'decided_at', label: 'кўрилган санаси', render: (r) => fmtDate(r.decided_at) },
                 { key: 'decided_by', label: 'ким кўрган' },
               ]),
@@ -89,6 +95,7 @@ export default function ApplicationsPage() {
             { name: 'full_name', label: 'Ф.И.Ш', required: true },
             { name: 'position', label: 'лавозими' },
             { name: 'role', label: 'роли', type: 'select', options: roleOpts(roles, ''), required: true },
+            click && PAY_FIELD,
           ]}
           onSave={approve}
           onClose={() => (setEdit(null), refresh())}

@@ -9,6 +9,7 @@ import { Glyph, TabBar, useMobile } from './components/mobile.jsx';
 import Login from './pages/Login.jsx';
 import UsersPage from './pages/Users.jsx';
 import ApplicationsPage from './pages/Applications.jsx';
+import PayPage from './pages/Pay.jsx';
 import ProfilePage from './pages/Profile.jsx';
 import { PermissionsPage, ProfileLayout, RolesPage } from './pages/Roles.jsx';
 import TodayPage from './pages/Today.jsx';
@@ -48,7 +49,7 @@ export default function App() {
   }, []);
 
   // янги аризалар сони: бўлим алмашганда ва ариза кўрилганда янгиланади
-  const applied = useApi(can('users.create', user) ? '/applications/count' : null);
+  const applied = useApi(can('users.create', user) && !user.needs_payment ? '/applications/count' : null);
   useEffect(() => {
     window.addEventListener('applications', applied.reload);
     return () => window.removeEventListener('applications', applied.reload);
@@ -70,6 +71,15 @@ export default function App() {
 
   // сессия янгиланмагунча (эски кириш) рухсатлар номаълум — /auth/me жавобини кутамиз
   if (!user.permissions) return <PageLoading />;
+
+  if (user.needs_payment)
+    return (
+      <>
+        <PayPage user={user} />
+        <ConfirmHost />
+        <Toaster />
+      </>
+    );
 
   const menu = MENU.filter((m) => can(m.perm, user));
   const page = (perm, el) => (can(perm, user) ? el : <div className="empty-page">Бу бўлимга рухсатингиз йўқ. Керак бўлса, администраторга мурожаат қилинг.</div>);

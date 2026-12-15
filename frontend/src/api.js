@@ -49,6 +49,8 @@ export async function api(path, { method = 'GET', body } = {}) {
   }
   const data = await res.json().catch(() => null);
   if (res.status === 401 && !path.startsWith('/auth/login')) session.clear();
+  // обуна муддати иш пайтида тугади — тўлов саҳифаси очилади
+  if (res.status === 402 && session.user && !session.user.needs_payment) session.set({ user: { ...session.user, needs_payment: true } });
   if (!res.ok) throw new Error(data?.error || `Хато: ${res.status}`);
   return data;
 }

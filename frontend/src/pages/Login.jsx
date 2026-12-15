@@ -12,6 +12,7 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const info = useApi('/apply').data; // { enabled, sms }
   const [tab, setTab] = useState('login');
+  const [section, setSection] = useState('about'); // чапдаги бўлим
   const [apply, setApply] = useState(NEW_APPLY);
 
   const submit = async (e) => {
@@ -28,20 +29,11 @@ export default function Login() {
   };
 
   return (
-    <div className="login-page">
-      <LoginIntro />
+    <div className="login-page" data-tab={section}>
+      <LoginIntro tab={section} setTab={setSection} />
       <main className="login-side">
         <div className="login-card">
           <h2>{tab === 'apply' ? 'Рўйхатдан ўтиш учун ариза' : 'Тизимга кириш'}</h2>
-          {info?.enabled && (
-            <div className="login-tabs" role="group" aria-label="Кириш ёки ариза">
-              {[['login', 'Кириш'], ['apply', 'Ариза ташлаш']].map(([k, label]) => (
-                <button key={k} type="button" className={tab === k ? 'active' : ''} aria-pressed={tab === k} onClick={() => setTab(k)}>
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
           {tab === 'apply' ? (
             <Apply sms={info?.sms} state={apply} setState={setApply} onLogin={() => setTab('login')} />
           ) : (
@@ -61,12 +53,17 @@ export default function Login() {
             </form>
           )}
           {info?.enabled && tab === 'login' && (
-            <p className="login-ask">
-              Логинингиз йўқми?{' '}
-              <button type="button" className="login-link" onClick={() => setTab('apply')}>
-                Ариза ташланг
+            <div className="login-ask">
+              <span>Логинингиз йўқми?</span>
+              <button type="button" className="btn btn-block" onClick={() => setTab('apply')}>
+                Ариза ташлаш
               </button>
-            </p>
+            </div>
+          )}
+          {tab === 'apply' && apply.step !== 'done' && (
+            <button type="button" className="login-link center" onClick={() => setTab('login')}>
+              Логиним бор, кириш
+            </button>
           )}
           <InstallButton />
         </div>

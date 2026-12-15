@@ -12,9 +12,9 @@ const SECRET = process.env.JWT_SECRET || (PROD ? null : 'dev-secret-change-me');
 if (!SECRET) throw new Error('JWT_SECRET муҳит ўзгарувчиси берилмаган');
 const TTL = process.env.JWT_TTL || '12h';
 
-const publicUser = (u) => ({ id: u.id, username: u.username, full_name: u.full_name, phone: u.phone, position: u.position, role: u.role, role_name: u.role_name, is_active: u.is_active, last_login: u.last_login, created_at: u.created_at });
+const publicUser = (u) => ({ id: u.id, username: u.username, full_name: u.full_name, phone: u.phone, position: u.position, role: u.role, role_name: u.role_name, is_active: u.is_active, last_login: u.last_login, created_at: u.created_at, must_pay: u.must_pay, paid_until: u.paid_until });
 /** Фойдаланувчининг ўзига — расми билан (рўйхатда расм юборилмайди, оғирлашиб кетмасин) */
-const ownUser = (u) => ({ ...publicUser(u), permissions: u.permissions, photo: u.photo });
+const ownUser = (u) => ({ ...publicUser(u), permissions: u.permissions, photo: u.photo, needs_payment: u.needs_payment });
 
 function cleanPhone(v) {
   const s = String(v ?? '').trim();
@@ -186,19 +186,20 @@ usersRouter.post('/', need('users.create'), async (req, res) => {
   res.status(201).json(publicUser(await loadUser(u.id)));
 });
 usersRouter.put('/:id', need('users.update', 'users.password'), async (req, res) => {
-  const { full_name, phone, position, role, is_active, password } = req.body || {};
+  const { full_name, phone, position, role, is_active, must_pay, password } = req.body || {};
   // роли ўзгармаса текширилмайди: фаолсизлантирилган ролдаги одамни ҳам таҳрирлаш мумкин
   const old = await checkTarget(req.user, req.params.id);
   const can = (p) => req.user.permissions.includes(p);
   if (password && !can('users.password')) throw new HttpError(403, 'Паролни алмаштириш рухсати йўқ');
-  if ([full_name, phone, position, role, is_active].some((v) => v !== undefined) && !can('users.update')) throw new HttpError(403, 'Фойдаланувчини таҳрирлаш рухсати йўқ');
+  if ([full_name, phone, position, role, is_active, must_pay].some((v) => v !== undefined) && !can('users.update')) throw new HttpError(403, 'Фойдаланувчини таҳрирлаш рухсати йўқ');
   if (password) checkPassword(password); // ҳеч нарса сақланмасдан олдин
   const newRole = role && role !== old.role;
   if (old.id === req.user.id && (newRole || is_active === false)) throw new HttpError(400, 'Ўз ролингизни ўзгартира ёки ўзингизни блоклай олмайсиз');
+  if (old.id === req.user.id && must_pay === false && req.user.must_pay && req.user.role !== 'admin') throw new HttpError(400, 'Ўзингизни тўловдан озод қила олмайсиз');
   if (newRole) await checkRole(req.user, role);
   const u = await one(
-    `UPDATE users SET full_name=coalesce($2,full_name), position=coalesce($3,position), role=coalesce($4,role), is_active=coalesce($5,is_active), phone=coalesce($6,phone) WHERE id=$1 RETURNING *`,
-    [req.params.id, full_name ?? null, position ?? null, role ?? null, is_active ?? null, phone == null ? null : cleanPhone(phone)]
+    `UPDATE users SET full_name=coalesce($2,full_name), position=coalesce($3,position), role=coalesce($4,role), is_active=coalesce($5,is_active), phone=coalesce($6,phone), must_pay=coalesce($7,must_pay) WHERE id=$1 RETURNING *`,
+    [req.params.id, full_name ?? null, position ?? null, role ?? null, is_active ?? null, phone == null ? null : cleanPhone(phone), must_pay ?? null]
   );
   if (!u) throw new HttpError(404, 'Топилмади');
   const changed = password && (await setPassword(u.id, password));

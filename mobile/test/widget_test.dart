@@ -12,7 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Серверсиз: сўровларга тайёр жавоб қайтаради
 void main() {
   final sent = <http.Request>[];
-  var expired = false, smsOn = false;
+  var expired = false, smsOn = false, unpaid = false;
 
   http.Response reply(Object body, [int status = 200]) => http.Response.bytes(utf8.encode(jsonEncode(body)), status);
 
@@ -20,6 +20,7 @@ void main() {
     sent.clear();
     expired = false;
     smsOn = false;
+    unpaid = false;
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
     await Session.I.signOut();
@@ -45,7 +46,9 @@ void main() {
           {'id': 1, 'code': 'admin', 'name': 'Администратор', 'is_active': true, 'allowed': true},
         ]);
       }
-      if (p == '/api/auth/me') return reply({...?Session.I.user});
+      if (p == '/api/auth/me') return reply({...?Session.I.user, 'needs_payment': unpaid});
+      if (p == '/api/subscription') return reply({'price': 44000});
+      if (unpaid) return reply({'error': 'Обуна тўланмаган'}, 402);
       if (p == '/api/auth/profile') return reply({...?Session.I.user, ...jsonDecode(r.body) as Map<String, dynamic>});
       if (p == '/api/reports/farmers') {
         return reply([
@@ -305,5 +308,17 @@ void main() {
     n = 0;
     await expectLater(saveRec('/farmers', {'full_name': 'A'}), throwsA(isA<ApiError>()));
     expect(n, 1);
+  });
+
+  testWidgets('обуна тўланмаган бўлса фақат тўлов саҳифаси очилади, тўлангач бўлимлар чиқади', (t) async {
+    unpaid = true;
+    await enter(t, 'to-gri-parol');
+    expect(find.text('${fmtNum(44000)} сўм / 1 йил'), findsOneWidget);
+    expect(find.text('Меню'), findsNothing);
+    unpaid = false;
+    await t.tap(find.text('Тўладим, текшириш'));
+    await t.pumpAndSettle();
+    expect(find.text('Click орқали тўлаш'), findsNothing);
+    expect(find.text('Меню'), findsWidgets);
   });
 }

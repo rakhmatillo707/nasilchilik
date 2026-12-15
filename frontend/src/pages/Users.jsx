@@ -9,16 +9,20 @@ export const roleOpts = (roles, current) => roles.filter((r) => (r.is_active && 
 
 const NO_PASSWORD = 'эски парол номаълум: фойдаланувчи бир марта тизимга кирса кўринади. Ёки янгисини ёзинг';
 
+/** Обуна тўлови: ариза тасдиқлашда ва фойдаланувчини таҳрирлашда (Click уланган бўлса) */
+export const PAY_FIELD = { name: 'must_pay', label: 'тўлов', type: 'select', required: true, options: [{ value: 'true', label: 'Click орқали тўлайди' }, { value: 'false', label: 'текин (тўлов сўралмайди)' }] };
+
 export default function UsersPage() {
   const { data, loading, reload } = useApi('/users', []);
   const canUpdate = can('users.update');
   const canPassword = can('users.password');
   const roles = useApi(canUpdate || can('users.create') ? '/roles' : null, []).data;
+  const click = useApi('/apply').data?.click;
   const [edit, setEdit] = useState(null);
   const openEdit = async (r) => {
     try {
       const { password } = !canPassword ? {} : await api(`/users/${r.id}/password`);
-      setEdit({ ...r, is_active: r.is_active ? 'true' : 'false', password: password || '', known: password });
+      setEdit({ ...r, is_active: r.is_active ? 'true' : 'false', must_pay: String(r.must_pay), password: password || '', known: password });
     } catch (e) {
       toast(e.message, 'err');
     }
@@ -72,9 +76,10 @@ export default function UsersPage() {
                   { name: 'role', label: 'роли', type: 'select', options: roleOpts(roles, edit.role), required: true },
                 ]),
             edit.id && canUpdate && { name: 'is_active', label: 'ҳолати', type: 'select', options: [{ value: 'true', label: 'фаол' }, { value: 'false', label: 'блокланган' }] },
+            edit.id && canUpdate && click && PAY_FIELD,
           ]}
           onSave={({ known, ...s }) => {
-            const body = s.id && !canUpdate ? { password: s.password } : { ...s, is_active: s.is_active === undefined ? undefined : s.is_active === 'true' };
+            const body = s.id && !canUpdate ? { password: s.password } : { ...s, is_active: s.is_active === undefined ? undefined : s.is_active === 'true', must_pay: s.must_pay === undefined || !click ? undefined : s.must_pay === 'true' };
             if (!body.password || body.password === known) delete body.password;
             if (!s.id) return api('/users', { method: 'POST', body });
             return api(`/users/${s.id}`, { method: 'PUT', body }).then(({ token, ...u }) => (token && session.set({ token }), u)); // ўз пароли алмашса — янги токен

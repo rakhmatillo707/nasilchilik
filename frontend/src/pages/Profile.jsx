@@ -4,6 +4,7 @@ import { EyeButton, FormModal, Phone, ask, toast } from '../components/ui.jsx';
 import { readPhoto } from '../components/photo.jsx';
 import { Glyph, signOut } from '../components/mobile.jsx';
 import { Avatar } from '../components/avatar.jsx';
+import { PayButton } from './Pay.jsx';
 import { PHONE } from './Farmers.jsx';
 import { PasswordModal, roleOpts } from './Users.jsx';
 
@@ -74,6 +75,7 @@ export default function ProfilePage({ user }) {
     ['inseminators', 'Лавозими', user.position],
     ['users', 'Роли', user.role_name],
     ['today', 'Рўйхатга олинган', fmtDate(user.created_at)],
+    ...(user.must_pay && user.paid_until ? [['billing', 'Обуна', <>{fmtDate(user.paid_until)} гача <PayButton className="btn" label="Яна бир йилга узайтириш" /></>]] : []),
   ];
 
   return (
