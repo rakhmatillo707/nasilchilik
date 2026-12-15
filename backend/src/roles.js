@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { pool, q, one, tx } from './db.js';
 import { HttpError } from './crud.js';
 import { CLICK_ON } from './click.js';
-import { LINK, SCOPE_ACCESS, scopeType } from './scope.js';
+import { LINK, OWN, SCOPE_ACCESS, scopeType } from './scope.js';
 
 /*
  * Амаллар (farmers.view, billing.create …) — серверда текшириладиган энг майда ҳуқуқлар (guard, need). Улар сайтда кўринмайди.
@@ -20,30 +20,16 @@ const WORK_KEYS = Object.keys(ACTIONS).filter((k) => !['users', 'roles'].include
 const GRANTABLE = of(Object.keys(ACTIONS));
 const ALL = [ADMIN_PERM, ...GRANTABLE];
 const WORK = of(WORK_KEYS);
-const VIEW = of(WORK_KEYS, ['view']);
-const AREA = [...of(WORK_KEYS.filter((k) => k !== 'data'), ['view', 'create', 'update']), 'data.view'];
 
-/** Асосий рухсатлар: [коди, номи, очадиган амаллари] */
+/** Асосий рухсатлар: администратор ва Excel'даги учта роль учун кераклари. [коди, номи, очадиган амаллари] */
 const PERMISSIONS = [
   [ADMIN_PERM, 'Администратор', []],
-  ['product.owner', 'Раҳбар', [...WORK, 'users.view']],
   ['users.view', 'Фойдаланувчилар рўйхати', ['users.view']],
   ['user.work', 'Фойдаланувчи', WORK],
   ['users.create', 'Фойдаланувчи қўшиш', ['users.create']],
-  ['users.update', 'Фойдаланувчини таҳрирлаш', ['users.update']],
-  ['users.password', 'Паролни алмаштириш', ['users.password']],
-  ['users.delete', 'Фойдаланувчини ўчириш', ['users.delete']],
-  ['roles.manage', 'Роль қўшиш', ['roles.manage']],
-  ['user.guest', 'Кўрувчи', VIEW],
-  ['org.admin', 'Ташкилот администратори', [...WORK, ...of(['users'])]],
   // «фақат ўзиники» (scope.js): ролга ёлғиз ўзи берилади, ўчириш ҳуқуқи йўқ
   ['inseminator.own', 'Осеменатор: фақат ўз иши', [...of(['inseminators', 'inseminations', 'semen'], ['view', 'create', 'update']), ...of(['farmers', 'status', 'market'], ['view'])]],
   ['farmer.own', 'Чорвадор: фақат ўз чорваси', [...of(['farmers', 'market'], ['view', 'create', 'update']), ...of(['inseminations', 'status', 'billing'], ['view'])]],
-  // ҳудуд менежерлари (scope.js): ҳамма бўлимда ишлайди, лекин фақат ўз ҳудудида; маълумотномани фақат кўради, ўчириш ҳуқуқи йўқ
-  ['region.own', 'Вилоят менежери: фақат ўз вилояти', AREA],
-  ['district.own', 'Туман менежери: фақат ўз тумани', AREA],
-  ['billing.work', 'Бухгалтер: тўлов ва обуналар', of(['billing'], ['view', 'create', 'update'])],
-  ['semen.work', 'Уруғ омбори: уруғ ҳисоби ва буюртмалар', of(['semen'], ['view', 'create', 'update'])],
 ];
 /** Администратор роли ўчирилмайди: усиз тизимни ҳеч ким бошқара олмайди. [коди, номи, рухсати] */
 const SYSTEM_ROLES = [['admin', 'Администратор', []]];
@@ -53,13 +39,8 @@ const EXCEL_ROLES = [
   ['inseminator', 'Осеменатор', ['inseminator.own']],
   ['farmer', 'Чорвадор', ['farmer.own']],
 ];
-/** Аввалги тайёр роллар: ҳеч кимга берилмаган бўлса олиб ташланади. Рухсатлари қолади — керакли ролни администратор ўзи тузади */
+/** Аввалги тайёр роллар: ҳеч кимга берилмаган бўлса олиб ташланади. Керакли ролни администратор ўзи тузади */
 const OLD_ROLES = ['operator', 'viewer', 'owner', 'users_list', 'users_create', 'users_update', 'users_password', 'users_delete', 'roles_add', 'region_manager', 'district_manager', 'accountant', 'storekeeper'];
-/** Кейин қўшилган тўпламлар: аввал ўрнатилган базага бир марта қўшилади. Белгиси — биринчи рухсат базада борми */
-const ADDED = [
-  [['farmer.own', 'inseminator.own'], EXCEL_ROLES],
-  [['region.own', 'district.own', 'billing.work', 'semen.work'], []],
-];
 
 const catalog = async (db = pool) => new Map((await db.query('SELECT * FROM permissions ORDER BY is_system DESC, id')).rows.map((p) => [p.code, p]));
 
@@ -141,16 +122,17 @@ export async function ensureRoles() {
   await tx(async (db) => {
     const cat = await catalog(db);
     if (!cat.has('user.work')) await firstSetup(db, cat);
-    else
-      for (const [codes, roles] of ADDED) {
-        if (cat.has(codes[0])) continue; // роль кейин ўчирилса, қайтиб чиқмайди
-        for (const [code, name, grants] of PERMISSIONS.filter(([c]) => codes.includes(c)))
-          await db.query('INSERT INTO permissions(code, name, grants, is_system) VALUES ($1,$2,$3,true) ON CONFLICT DO NOTHING', [code, name, grants]);
-        for (const [code, name, perms] of roles) await db.query('INSERT INTO roles(code, name, permissions) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [code, name, perms]);
-      }
+    else if (!cat.has('farmer.own')) {
+      // аввал ўрнатилган базага Excel роллари бир марта қўшилади: кейин ўчирилса, қайтиб чиқмайди
+      for (const [code, name, grants] of PERMISSIONS.filter(([c]) => OWN[c]))
+        await db.query('INSERT INTO permissions(code, name, grants, is_system) VALUES ($1,$2,$3,true) ON CONFLICT DO NOTHING', [code, name, grants]);
+      for (const [code, name, perms] of EXCEL_ROLES) await db.query('INSERT INTO roles(code, name, permissions) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [code, name, perms]);
+    }
     // администратор ўзи қўшган ролларнинг коди бошқача (r…), уларга тегилмайди
     await db.query('DELETE FROM roles r WHERE r.code = ANY($1) AND NOT EXISTS (SELECT 1 FROM users u WHERE u.role=r.code)', [OLD_ROLES]);
     await db.query(`UPDATE roles SET is_system=false WHERE is_system AND code <> 'admin'`);
+    // рўйхатдан чиқарилган асосий рухсатлар: бирор ролга берилган бўлса қолади
+    await db.query('DELETE FROM permissions p WHERE p.is_system AND p.code <> ALL($1) AND NOT EXISTS (SELECT 1 FROM roles r WHERE p.code = ANY(r.permissions))', [PERMISSIONS.map(([c]) => c)]);
     // очадиган амаллари кодда белгиланади — янги бўлим қўшилса, ўзи янгиланади
     for (const [code, name, grants] of PERMISSIONS)
       await db.query('UPDATE permissions SET grants=$2 WHERE code=$1 AND is_system AND grants IS DISTINCT FROM $2', [code, grants]);
@@ -178,7 +160,6 @@ async function firstSetup(db, old) {
     const rest = codes.filter((c) => !cat.has(c) && GRANTABLE.includes(c));
     const same = (list) => list.length === rest.length && list.every((c) => rest.includes(c));
     if (same(WORK)) keep.push('user.work');
-    else if (same(VIEW)) keep.push('user.guest');
     else if (rest.length) {
       // бошқача тузилган роль — ўз рухсати билан қолади
       const code = `role.${r.id}`;
