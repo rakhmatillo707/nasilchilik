@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { migrate, pool } from './db.js';
 import api from './routes.js';
 import reports from './reports.js';
+import { ensureRoles, guard, permissionsRouter, rolesRouter } from './roles.js';
 import { authPublic, authPrivate, usersRouter, requireAuth, ensureAdmin } from './auth.js';
 
 const PROD = process.env.NODE_ENV === 'production';
@@ -48,6 +49,9 @@ app.use('/api/auth', authPublic);
 app.use('/api', requireAuth);
 app.use('/api/auth', authPrivate);
 app.use('/api/users', usersRouter);
+app.use('/api/permissions', permissionsRouter);
+app.use('/api/roles', rolesRouter);
+app.use('/api', guard); // қолган ҳамма манзил роль рухсатлари бўйича
 app.use('/api/reports', reports);
 app.use('/api', api);
 app.use('/api', (_req, res) => res.status(404).json({ error: 'API топилмади' }));
@@ -83,6 +87,7 @@ const port = Number(process.env.PORT) || 4000;
 async function start(attempt = 1) {
   try {
     await migrate();
+    await ensureRoles();
     await ensureAdmin();
   } catch (e) {
     // Docker'да база кечроқ кўтарилиши мумкин — бир неча марта уриниб кўрамиз

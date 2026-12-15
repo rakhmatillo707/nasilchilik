@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { api, session, fmtDate } from '../api.js';
+import { api, can, ADMIN, session, useApi, fmtDate } from '../api.js';
 import { EyeButton, FormModal, Phone, ask, toast } from '../components/ui.jsx';
 import { readPhoto } from '../components/photo.jsx';
 import { Glyph, signOut } from '../components/mobile.jsx';
 import { Avatar } from '../components/avatar.jsx';
 import { PHONE } from './Farmers.jsx';
-import { PasswordModal, ROLE_LABEL, ROLE_OPTS } from './Users.jsx';
+import { PasswordModal, roleOpts } from './Users.jsx';
 
 const save = async (body) => {
   const user = await api('/auth/profile', { method: 'PUT', body });
@@ -35,6 +35,8 @@ function OwnPassword() {
 }
 
 export default function ProfilePage({ user }) {
+  const admin = can(ADMIN, user);
+  const roles = useApi(admin ? '/roles' : null, []).data;
   const [edit, setEdit] = useState(false);
   const [pwd, setPwd] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -70,7 +72,7 @@ export default function ProfilePage({ user }) {
     ['key', 'Парол', <OwnPassword key={pwd} />],
     ['call', 'Телефон рақами', user.phone && <Phone value={user.phone} />],
     ['inseminators', 'Лавозими', user.position],
-    ['users', 'Роли', ROLE_LABEL[user.role]],
+    ['users', 'Роли', user.role_name],
     ['today', 'Рўйхатга олинган', fmtDate(user.created_at)],
   ];
 
@@ -81,7 +83,7 @@ export default function ProfilePage({ user }) {
         <Avatar user={user} className="avatar-xl" />
         <div className="profile-name">
           <h2>{user.full_name || user.username}</h2>
-          <small>{user.position || ROLE_LABEL[user.role]}</small>
+          <small>{user.position || user.role_name}</small>
         </div>
         <div className="profile-photo">
           <label className={'btn' + (busy ? ' busy' : '')}>
@@ -129,7 +131,7 @@ export default function ProfilePage({ user }) {
             { name: 'username', label: 'логин (тизимга шу ном билан кирасиз)', required: true },
             { name: 'phone', label: 'телефон рақами', ...PHONE },
             { name: 'position', label: 'лавозими' },
-            user.role === 'admin' && { name: 'role', label: 'роли', type: 'select', options: ROLE_OPTS, required: true },
+            admin && { name: 'role', label: 'роли', type: 'select', options: roleOpts(roles, user.role), required: true },
           ]}
           onSave={saveForm}
           onClose={() => setEdit(false)}

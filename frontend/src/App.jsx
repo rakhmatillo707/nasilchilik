@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { api, session } from './api.js';
-import { Toaster } from './components/ui.jsx';
+import { api, can, canEdit, ADMIN, session } from './api.js';
+import { PageLoading, Toaster } from './components/ui.jsx';
 import { ConfirmHost } from './components/dialog.jsx';
 import { InstallButton } from './components/install.jsx';
 import { Avatar } from './components/avatar.jsx';
 import { Glyph, TabBar, useMobile } from './components/mobile.jsx';
 import Login from './pages/Login.jsx';
-import UsersPage, { ROLE_LABEL } from './pages/Users.jsx';
+import UsersPage from './pages/Users.jsx';
 import ProfilePage from './pages/Profile.jsx';
+import { PermissionsPage, ProfileLayout, RolesPage } from './pages/Roles.jsx';
 import TodayPage from './pages/Today.jsx';
 import DataPage from './pages/Data.jsx';
 import { InseminatorsPage, InseminatorDetail } from './pages/Inseminators.jsx';
@@ -20,14 +21,14 @@ import MarketPage from './pages/Market.jsx';
 import { BillingPage, BillingFarmer } from './pages/Billing.jsx';
 
 const MENU = [
-  { to: '/data', label: 'Маълумотлар', icon: 'data' },
-  { to: '/inseminators', label: 'Осеменатор', icon: 'inseminators' },
-  { to: '/farmers', label: 'Чорвадорлар', icon: 'farmers' },
-  { to: '/inseminations', label: 'Уруғлантириш', icon: 'inseminations' },
-  { to: '/semen', label: 'Уруғ ҳисоби', icon: 'semen' },
-  { to: '/status', label: 'Жорий ҳолат', icon: 'status' },
-  { to: '/market', label: 'Маркетплейс', icon: 'market' },
-  { to: '/billing', label: 'Биллинг', icon: 'billing' },
+  { to: '/data', label: 'Маълумотлар', icon: 'data', perm: 'data.view' },
+  { to: '/inseminators', label: 'Осеменатор', icon: 'inseminators', perm: 'inseminators.view' },
+  { to: '/farmers', label: 'Чорвадорлар', icon: 'farmers', perm: 'farmers.view' },
+  { to: '/inseminations', label: 'Уруғлантириш', icon: 'inseminations', perm: 'inseminations.view' },
+  { to: '/semen', label: 'Уруғ ҳисоби', icon: 'semen', perm: 'semen.view' },
+  { to: '/status', label: 'Жорий ҳолат', icon: 'status', perm: 'status.view' },
+  { to: '/market', label: 'Маркетплейс', icon: 'market', perm: 'market.view' },
+  { to: '/billing', label: 'Биллинг', icon: 'billing', perm: 'billing.view' },
 ];
 
 const TODAY = new Date().toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -58,10 +59,16 @@ export default function App() {
       </>
     );
 
+  // сессия янгиланмагунча (эски кириш) рухсатлар номаълум — /auth/me жавобини кутамиз
+  if (!user.permissions) return <PageLoading />;
+
+  const menu = MENU.filter((m) => can(m.perm, user));
+  const page = (perm, el) => (can(perm, user) ? el : <div className="empty-page">Бу бўлимга рухсатингиз йўқ. Керак бўлса, администраторга мурожаат қилинг.</div>);
+  const today = can('status.view', user) || can('inseminations.view', user);
   const name = user.full_name || user.username;
   const current = [...MENU, { to: '/today', label: 'Бугун' }, { to: '/users', label: 'Фойдаланувчилар' }, { to: '/profile', label: 'Профиль' }].find((m) => location.pathname.startsWith(m.to));
   return (
-    <div className={'layout' + (user.role === 'viewer' ? ' readonly' : '')}>
+    <div className={'layout' + (canEdit() ? '' : ' readonly')}>
       <header className="topbar">
         <b>{current?.label || 'Насилчилик'}</b>
         {current?.to === '/today' && <span>{TODAY}</span>}
@@ -78,7 +85,7 @@ export default function App() {
           </div>
         </div>
         <nav>
-          {MENU.map((m) => (
+          {menu.map((m) => (
             <NavLink key={m.to} to={m.to} className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '')}>
               <span className="nav-ico">
                 <Glyph name={m.icon} size={19} />
@@ -86,7 +93,7 @@ export default function App() {
               {m.label}
             </NavLink>
           ))}
-          {user.role === 'admin' && (
+          {can(ADMIN, user) && (
             <NavLink to="/users" className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '')}>
               <span className="nav-ico">
                 <Glyph name="users" size={19} />
@@ -102,7 +109,7 @@ export default function App() {
             <Avatar user={user} />
             <span className="user-info">
               <b>{name}</b>
-              <small>{user.position || ROLE_LABEL[user.role]}</small>
+              <small>{user.position || user.role_name}</small>
             </span>
             <svg className="user-go" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M9 5l7 7-7 7" />
@@ -113,25 +120,27 @@ export default function App() {
       <main className="content">
         <div key={location.pathname} className="page-in">
           <Routes>
-            <Route path="/" element={<Navigate to={mobile ? '/today' : '/data'} replace />} />
-            <Route path="/today" element={mobile ? <TodayPage canEdit={user.role !== 'viewer'} /> : <Navigate to="/data" replace />} />
-            <Route path="/data" element={<DataPage />} />
-            <Route path="/inseminators" element={<InseminatorsPage />} />
-            <Route path="/inseminators/:id" element={<InseminatorDetail />} />
-            <Route path="/farmers" element={<FarmersPage />} />
-            <Route path="/farmers/:id" element={<FarmerDetail />} />
-            <Route path="/inseminations" element={<InseminationsPage />} />
-            <Route path="/inseminations/farmer/:id" element={<FarmerInseminations />} />
-            <Route path="/semen" element={<SemenPage />} />
-            <Route path="/semen/inseminator/:id" element={<SemenInseminator />} />
-            <Route path="/status" element={<StatusPage />} />
-            <Route path="/status/farmer/:id" element={<StatusFarmer />} />
-            <Route path="/status/animal/:id" element={<StatusAnimal />} />
-            <Route path="/market" element={<MarketPage />} />
-            <Route path="/billing" element={<BillingPage />} />
-            <Route path="/billing/farmer/:id" element={<BillingFarmer />} />
-            <Route path="/profile" element={<ProfilePage user={user} />} />
-            {user.role === 'admin' && <Route path="/users" element={<UsersPage />} />}
+            <Route path="/" element={<Navigate to={mobile && today ? '/today' : menu[0]?.to || '/profile'} replace />} />
+            <Route path="/today" element={mobile && today ? <TodayPage /> : <Navigate to="/" replace />} />
+            <Route path="/data" element={page('data.view', <DataPage />)} />
+            <Route path="/inseminators" element={page('inseminators.view', <InseminatorsPage />)} />
+            <Route path="/inseminators/:id" element={page('inseminators.view', <InseminatorDetail />)} />
+            <Route path="/farmers" element={page('farmers.view', <FarmersPage />)} />
+            <Route path="/farmers/:id" element={page('farmers.view', <FarmerDetail />)} />
+            <Route path="/inseminations" element={page('inseminations.view', <InseminationsPage />)} />
+            <Route path="/inseminations/farmer/:id" element={page('inseminations.view', <FarmerInseminations />)} />
+            <Route path="/semen" element={page('semen.view', <SemenPage />)} />
+            <Route path="/semen/inseminator/:id" element={page('semen.view', <SemenInseminator />)} />
+            <Route path="/status" element={page('status.view', <StatusPage />)} />
+            <Route path="/status/farmer/:id" element={page('status.view', <StatusFarmer />)} />
+            <Route path="/status/animal/:id" element={page('status.view', <StatusAnimal />)} />
+            <Route path="/market" element={page('market.view', <MarketPage />)} />
+            <Route path="/billing" element={page('billing.view', <BillingPage />)} />
+            <Route path="/billing/farmer/:id" element={page('billing.view', <BillingFarmer />)} />
+            <Route path="/profile" element={<ProfileLayout><ProfilePage user={user} /></ProfileLayout>} />
+            <Route path="/profile/permissions" element={<ProfileLayout><PermissionsPage user={user} /></ProfileLayout>} />
+            <Route path="/profile/roles" element={page(ADMIN, <ProfileLayout><RolesPage /></ProfileLayout>)} />
+            <Route path="/users" element={page(ADMIN, <UsersPage />)} />
             <Route path="*" element={<div className="empty-page">Саҳифа топилмади</div>} />
           </Routes>
         </div>

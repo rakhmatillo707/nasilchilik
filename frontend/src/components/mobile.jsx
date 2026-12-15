@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { session } from '../api.js';
+import { can, ADMIN, session } from '../api.js';
 import { MOBILE, useSwipeClose } from './popover.jsx';
 import { Avatar } from './avatar.jsx';
 import { ask } from './dialog.jsx';
@@ -41,19 +41,20 @@ export const Glyph = ({ name, size = 24 }) => (
 );
 
 const TABS = [
-  { to: '/today', label: 'Бугун', icon: 'today' },
-  { to: '/farmers', label: 'Чорвадорлар', icon: 'farmers' },
-  { to: '/inseminations', label: 'Уруғлантириш', icon: 'inseminations' },
-  { to: '/status', label: 'Ҳолат', icon: 'status' },
+  { to: '/today', label: 'Бугун', icon: 'today', perm: ['status.view', 'inseminations.view'] },
+  { to: '/farmers', label: 'Чорвадорлар', icon: 'farmers', perm: 'farmers.view' },
+  { to: '/inseminations', label: 'Уруғлантириш', icon: 'inseminations', perm: 'inseminations.view' },
+  { to: '/status', label: 'Ҳолат', icon: 'status', perm: 'status.view' },
 ];
 const MORE = [
-  { to: '/market', label: 'Бозор', sub: 'чорва сотув эълонлари', icon: 'market' },
-  { to: '/inseminators', label: 'Осеменаторлар', sub: 'ходимлар ва хизматлари', icon: 'inseminators' },
-  { to: '/semen', label: 'Уруғ ҳисоби', sub: 'кирим, чиқим, буюртма', icon: 'semen' },
-  { to: '/billing', label: 'Биллинг', sub: 'тўлов ва обуна', icon: 'billing' },
-  { to: '/data', label: 'Маълумотлар', sub: 'зотлар ва биологик даврлар', icon: 'data' },
+  { to: '/market', label: 'Бозор', sub: 'чорва сотув эълонлари', icon: 'market', perm: 'market.view' },
+  { to: '/inseminators', label: 'Осеменаторлар', sub: 'ходимлар ва хизматлари', icon: 'inseminators', perm: 'inseminators.view' },
+  { to: '/semen', label: 'Уруғ ҳисоби', sub: 'кирим, чиқим, буюртма', icon: 'semen', perm: 'semen.view' },
+  { to: '/billing', label: 'Биллинг', sub: 'тўлов ва обуна', icon: 'billing', perm: 'billing.view' },
+  { to: '/data', label: 'Маълумотлар', sub: 'зотлар ва биологик даврлар', icon: 'data', perm: 'data.view' },
 ];
-const USERS = { to: '/users', label: 'Фойдаланувчилар', sub: 'логин ва ҳуқуқлар', icon: 'users' };
+const USERS = { to: '/users', label: 'Фойдаланувчилар', sub: 'логин ва ҳуқуқлар', icon: 'users', perm: ADMIN };
+const allowed = (user) => (m) => [m.perm].flat().some((p) => can(p, user));
 
 /* ---------- Пастдан чиқадиган ойна ---------- */
 /** children: (close) => JSX. rowId — ойна қайси қаторники (ўчиришда ўша қатор топилади) */
@@ -99,7 +100,7 @@ export function TabBar({ user, name }) {
   const [open, setOpen] = useState(false);
   const { pathname, search } = useLocation();
   const nav = useNavigate();
-  const more = user.role === 'admin' ? [...MORE, USERS] : MORE;
+  const more = [...MORE, USERS].filter(allowed(user));
   const deep = pathname.split('/').filter(Boolean).length > 1 || new URLSearchParams(search).has('region');
   // ҳавола орқали тўғридан-тўғри кирилган бўлса — орқада саҳифа йўқ, бўлим бошига қайтамиз
   const back = () => (window.history.state?.idx > 0 ? nav(-1) : nav('/' + pathname.split('/')[1]));
@@ -112,7 +113,7 @@ export function TabBar({ user, name }) {
         </button>
       )}
       <nav className="tabbar" aria-label="Асосий меню">
-        {TABS.map((t) => (
+        {TABS.filter(allowed(user)).map((t) => (
           <NavLink
             key={t.to}
             to={t.to}
@@ -125,7 +126,7 @@ export function TabBar({ user, name }) {
             {t.label}
           </NavLink>
         ))}
-        <button type="button" className={'tabbar-item' + (open || pathname === '/profile' || more.some((m) => pathname.startsWith(m.to)) ? ' active' : '')} aria-expanded={open} onClick={() => setOpen(true)}>
+        <button type="button" className={'tabbar-item' + (open || pathname.startsWith('/profile') || more.some((m) => pathname.startsWith(m.to)) ? ' active' : '')} aria-expanded={open} onClick={() => setOpen(true)}>
           <span className="tabbar-ico">
             <Glyph name="menu" />
           </span>
@@ -154,7 +155,7 @@ export function TabBar({ user, name }) {
                 <Avatar user={user} className="avatar-md" />
                 <span className="peer-body">
                   <b>{name}</b>
-                  <small>Профиль, парол, чиқиш</small>
+                  <small>Профиль, рухсатлар, парол, чиқиш</small>
                 </span>
                 <i className="peer-go" />
               </NavLink>

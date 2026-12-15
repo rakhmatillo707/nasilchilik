@@ -1,15 +1,17 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api, useApi, fmtDate, session } from '../api.js';
 import { PHONE } from './Farmers.jsx';
 import { toast, Table, PageHeader, FormModal, RowActions, confirmDelete, Badge, Phone } from '../components/ui.jsx';
 
-export const ROLE_LABEL = { admin: 'администратор', operator: 'фойдаланувчи', viewer: 'кўрувчи' };
-export const ROLE_OPTS = Object.entries(ROLE_LABEL).map(([value, label]) => ({ value, label }));
+/** Танлаш учун фаол роллар; ҳозиргиси фаол бўлмаса ҳам рўйхатда туради */
+export const roleOpts = (roles, current) => roles.filter((r) => r.is_active || r.code === current).map((r) => ({ value: r.code, label: r.name }));
 
 const NO_PASSWORD = 'эски парол номаълум: фойдаланувчи бир марта тизимга кирса кўринади. Ёки янгисини ёзинг';
 
 export default function UsersPage() {
   const { data, loading, reload } = useApi('/users', []);
+  const roles = useApi('/roles', []).data;
   const [edit, setEdit] = useState(null);
   const openEdit = async (r) => {
     try {
@@ -27,7 +29,7 @@ export default function UsersPage() {
         </button>
       </PageHeader>
       <p className="muted small">
-        Администратор — ҳамма нарса, шу жумладан логин ва роллар; фойдаланувчи — маълумот киритади ва таҳрирлайди, бу бўлимни кўрмайди; кўрувчи — фақат кўради.
+        Фойдаланувчи нимани кўриши ва ўзгартириши унинг ролига боғлиқ. Ролларни <Link to="/profile/roles">Профиль → Роллар</Link> бўлимида қўшиш ва ўзгартириш мумкин.
       </p>
       <Table
         loading={loading}
@@ -37,7 +39,7 @@ export default function UsersPage() {
           { key: 'full_name', label: 'Ф.И.Ш' },
           { key: 'phone', label: 'тел рақами', render: (r) => <Phone value={r.phone} /> },
           { key: 'position', label: 'лавозими' },
-          { key: 'role', label: 'роли', render: (r) => ROLE_LABEL[r.role] },
+          { key: 'role', label: 'роли', render: (r) => r.role_name },
           { key: 'is_active', label: 'ҳолати', render: (r) => <Badge tone={r.is_active ? 'green' : 'gray'}>{r.is_active ? 'фаол' : 'блокланган'}</Badge> },
           { key: 'last_login', label: 'охирги кириш', render: (r) => fmtDate(r.last_login) },
           {
@@ -62,7 +64,7 @@ export default function UsersPage() {
             { name: 'full_name', label: 'Ф.И.Ш' },
             { name: 'phone', label: 'телефон рақами', ...PHONE },
             { name: 'position', label: 'лавозими' },
-            { name: 'role', label: 'роли', type: 'select', options: ROLE_OPTS, required: true },
+            { name: 'role', label: 'роли', type: 'select', options: roleOpts(roles, edit.role), required: true },
             edit.id && { name: 'is_active', label: 'ҳолати', type: 'select', options: [{ value: 'true', label: 'фаол' }, { value: 'false', label: 'блокланган' }] },
           ]}
           onSave={({ known, ...s }) => {

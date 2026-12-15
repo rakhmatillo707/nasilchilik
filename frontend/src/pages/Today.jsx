@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api, useApi, today, fmtDate } from '../api.js';
+import { api, can, useApi, today, fmtDate } from '../api.js';
 import { Empty, FarmerPicker, toast, telHref } from '../components/ui.jsx';
 import { Glyph, Sheet } from '../components/mobile.jsx';
 import { InseminationForm, ResultForm } from './Inseminations.jsx';
@@ -23,7 +23,9 @@ const when = (t) =>
   t.bucket === 'late' ? `${t.late_days} кун кечикди` : t.bucket === 'soon' ? (t.in_days === 1 ? 'эртага' : `${t.in_days} кундан кейин`) : `${fmtDate(t.due_to)} гача`;
 const animal = (t) => [t.species, t.tag_number, t.nickname].filter(Boolean).join(' · ');
 
-export default function TodayPage({ canEdit }) {
+export default function TodayPage() {
+  const canEdit = can('inseminations.edit');
+  const canAdd = ['inseminations', 'farmers', 'market'].filter((k) => can(`${k}.edit`));
   const nav = useNavigate();
   const { data, loading, error, reload } = useApi('/reports/tasks', []);
   const [tab, setTab] = useState(null);
@@ -47,9 +49,11 @@ export default function TodayPage({ canEdit }) {
 
   return (
     <div className="today">
-      <div className="toolbar">
-        <FarmerPicker onPick={(f) => nav(`/farmers/${f.id}`)} />
-      </div>
+      {can('farmers.view') && (
+        <div className="toolbar">
+          <FarmerPicker onPick={(f) => nav(`/farmers/${f.id}`)} />
+        </div>
+      )}
       <div className="seg" role="tablist">
         {TABS.map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={current === k} className={current === k ? 'active' : ''} onClick={() => setTab(k)}>
@@ -93,7 +97,7 @@ export default function TodayPage({ canEdit }) {
           {list[0].total > list.length && <p className="peers-note">Энг яқин {list.length} та кўрсатилди, жами {list[0].total}</p>}
         </div>
       )}
-      {canEdit && (
+      {canAdd.length > 0 && (
         <div className="page-actions">
           <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
             + Қўшиш
@@ -135,9 +139,11 @@ export default function TodayPage({ canEdit }) {
                     <Glyph name="call" size={18} /> Қўнғироқ
                   </a>
                 )}
-                <button type="button" className="act act-edit" onClick={() => nav(`/status/animal/${task.id}`)}>
-                  Тарихи
-                </button>
+                {can('status.view') && (
+                  <button type="button" className="act act-edit" onClick={() => nav(`/status/animal/${task.id}`)}>
+                    Тарихи
+                  </button>
+                )}
                 {canEdit && (
                   <button type="button" className="act act-check wide" onClick={() => start(task)}>
                     {task.kind === 'insem' ? 'Уруғлантиришни киритиш' : 'Натижани киритиш'}
@@ -161,7 +167,7 @@ export default function TodayPage({ canEdit }) {
                   ['inseminations', 'Уруғлантириш', 'чорвадорни топиб, ёзув қўшиш', () => nav('/inseminations')],
                   ['farmers', 'Янги чорвадор', 'исми, телефони, ҳудуди', () => setForm({ type: 'farmer', initial: {} })],
                   ['market', 'Сотув эълони', 'бозорга чорва қўйиш', () => nav('/market')],
-                ].map(([icon, label, sub, go]) => (
+                ].filter(([k]) => canAdd.includes(k)).map(([icon, label, sub, go]) => (
                   <button key={icon} type="button" className="menu-item" onClick={() => (close(), go())}>
                     <span className="menu-ico">
                       <Glyph name={icon} size={22} />

@@ -242,7 +242,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   full_name TEXT,
   position TEXT,
-  role TEXT NOT NULL DEFAULT 'operator',   -- 'admin' | 'operator' | 'viewer'
+  role TEXT NOT NULL DEFAULT 'operator',   -- roles.code
   is_active BOOLEAN NOT NULL DEFAULT true,
   last_login TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -251,6 +251,18 @@ CREATE TABLE IF NOT EXISTS users (
 ALTER TABLE users ADD COLUMN IF NOT EXISTS phone TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS photo TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS password_enc TEXT; -- администраторга кўрсатиш учун шифрланган парол (auth.js)
+
+-- Роллар: рухсатлар рўйхати ва асосий роллар roles.js да
+CREATE TABLE IF NOT EXISTS roles (
+  id SERIAL PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  permissions TEXT[] NOT NULL DEFAULT '{}',
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  is_system BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_roles_name ON roles(lower(name));
 
 CREATE INDEX IF NOT EXISTS idx_animals_farmer ON animals(farmer_id);
 CREATE INDEX IF NOT EXISTS idx_insem_animal ON inseminations(animal_id);

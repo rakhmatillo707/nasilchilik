@@ -26,8 +26,16 @@ export const session = {
   },
 };
 
-/** Кўрувчи роли фақат ўқийди — унга ўзгартириш тугмалари кўрсатилмайди */
-export const canEdit = () => session.user?.role !== 'viewer';
+/* ---------- рухсатлар (рўйхати: backend/src/roles.js; сервер ҳам текширади) ---------- */
+export const ADMIN = 'system.admin';
+export const can = (perm, user = session.user) => !!user?.permissions?.includes(perm);
+// бўлимдаги ўзгартириш тугмалари қайси рухсатга боғлиқ
+const EDIT = {
+  data: 'data.edit', inseminators: 'inseminators.edit', farmers: 'farmers.edit', inseminations: 'inseminations.edit', semen: 'semen.edit',
+  status: 'inseminations.edit', today: 'inseminations.edit', market: 'market.edit', billing: 'billing.edit', users: ADMIN, profile: ADMIN,
+};
+/** Очиқ турган бўлимда ўзгартириш мумкинми — мумкин бўлмаса тугмалар кўрсатилмайди */
+export const canEdit = () => can(EDIT[window.location.pathname.split('/')[1]]);
 
 export async function api(path, { method = 'GET', body } = {}) {
   const headers = {};
