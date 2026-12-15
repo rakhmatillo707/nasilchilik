@@ -156,7 +156,7 @@ class _StatusAnimalPageState extends State<StatusAnimalPage> {
           return SectionPage(
             title: animalName(a),
             sub: '${widget.farmer['full_name']}',
-            add: !female ? null : AddButton('Уруғлантириш', () => _open(inseminationForm(widget.farmer, {'animal_id': a['id'], 'insem_date': today()}), reload)),
+            add: !female || !can('inseminations.create') ? null : AddButton('Уруғлантириш', () => _open(inseminationForm(widget.farmer, {'animal_id': a['id'], 'insem_date': today()}), reload)),
             body: DataList(
               key: list,
               path: '/inseminations?animal_id=${widget.id}',
@@ -173,7 +173,7 @@ class _StatusAnimalPageState extends State<StatusAnimalPage> {
                 ]),
               ],
               cols: _stages(),
-              actions: (r) => [if (Session.I.canEdit) ActButton.check(() => _open(resultForm(r), reload))],
+              actions: (r) => [if (can('inseminations.update')) ActButton.check(() => _open(resultForm(r), reload))],
             ),
           );
         },

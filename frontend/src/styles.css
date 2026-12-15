@@ -48,6 +48,7 @@ nav { padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; }
 .nav-item.active { background: var(--brand); color: #fff; }
 .nav-ico { width: 30px; height: 30px; flex-shrink: 0; border-radius: 8px; background: #ffffff17; display: grid; place-items: center; }
 .nav-item.active .nav-ico { background: #ffffff2e; }
+.menu-count { margin-left: auto; min-width: 22px; padding: 0 7px; border-radius: 11px; background: var(--red); color: #fff; font-size: 12.5px; font-weight: 600; line-height: 22px; text-align: center; }
 .side-note { flex-shrink: 0; padding: 10px 16px 12px; font-size: 11px; color: #8a9cbd; line-height: 1.4; }
 
 .content { flex: 1; padding: 22px 28px 60px; min-width: 0; }

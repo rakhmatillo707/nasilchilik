@@ -33,6 +33,7 @@ const SECTION = { status: 'inseminations', today: 'inseminations' }; // бу с�
 /** Очиқ турган бўлимда амал мумкинми: create, update, delete — мумкин бўлмаса тугмаси кўрсатилмайди */
 export const canDo = (action) => {
   const page = window.location.pathname.split('/')[1];
+  if (page === 'applications') return can('users.create'); // аризани тасдиқлаш — фойдаланувчи қўшиш
   return can(`${SECTION[page] || page}.${action}`) || (page === 'users' && action === 'update' && can('users.password'));
 };
 

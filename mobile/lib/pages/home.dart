@@ -26,14 +26,20 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin {
   late final List<(String, String, IconData, Widget)> sections = [
-    ('Бугун', 'Бугун', Icons.event_available_outlined, const TodayPage()),
-    ('Чорвадорлар', 'Чорвадорлар', Icons.people_outline, DrillPage([farmersSpec()])),
-    ('Уруғлантириш', 'Уруғлантириш', Icons.vaccines_outlined, DrillPage([inseminationsSpec()])),
-    ('Ҳолат', 'Жорий ҳолат', Icons.monitor_heart_outlined, DrillPage(statusSpecs())),
+    if (can('status.view') || can('inseminations.view')) ('Бугун', 'Бугун', Icons.event_available_outlined, const TodayPage()),
+    if (can('farmers.view')) ('Чорвадорлар', 'Чорвадорлар', Icons.people_outline, DrillPage([farmersSpec()])),
+    if (can('inseminations.view')) ('Уруғлантириш', 'Уруғлантириш', Icons.vaccines_outlined, DrillPage([inseminationsSpec()])),
+    if (can('status.view')) ('Ҳолат', 'Жорий ҳолат', Icons.monitor_heart_outlined, DrillPage(statusSpecs())),
     ('Меню', 'Меню', Icons.menu, const _MenuPage()),
   ];
   late final tabs = TabController(length: sections.length, vsync: this)..addListener(_moved);
   int at = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    Session.I.refresh(); // рухсатлар ўзгарган бўлса, саҳифа янгидан қурилади (main.dart)
+  }
 
   void _moved() {
     if (at != tabs.index) setState(() => at = tabs.index);
@@ -57,7 +63,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
           appBar: AppBar(
             title: Text(sections[at].$2),
             actions: [
-              if (at == 0) Padding(padding: const EdgeInsets.only(right: 4), child: Text(fmtDate(today()), style: const TextStyle(color: C.muted, fontSize: 14))),
+              if (sections[at].$1 == 'Бугун') Padding(padding: const EdgeInsets.only(right: 4), child: Text(fmtDate(today()), style: const TextStyle(color: C.muted, fontSize: 14))),
               IconButton(
                 tooltip: 'Профиль',
                 padding: EdgeInsets.zero,
@@ -132,12 +138,12 @@ class _MenuPage extends StatelessWidget {
   Widget build(BuildContext context) {
     void open(Widget page) => go<void>(context, page);
     return ListView(children: [
-      MenuRow(Icons.storefront_outlined, 'Бозор', 'чорва сотув эълонлари', () => open(const MarketPage())),
-      MenuRow(Icons.badge_outlined, 'Осеменаторлар', 'ходимлар ва хизматлари', () => open(DrillPage([inseminatorsSpec()]))),
-      MenuRow(Icons.science_outlined, 'Уруғ ҳисоби', 'кирим, чиқим, буюртма', () => open(DrillPage([semenSpec()]))),
-      MenuRow(Icons.payments_outlined, 'Биллинг', 'тўлов ва обуна', () => open(DrillPage([billingSpec()]))),
-      MenuRow(Icons.menu_book_outlined, 'Маълумотлар', 'зотлар ва биологик даврлар', () => open(const DataPage())),
-      if (Session.I.isAdmin) MenuRow(Icons.admin_panel_settings_outlined, 'Фойдаланувчилар', 'логин ва ҳуқуқлар', () => open(const UsersPage())),
+      if (can('market.view')) MenuRow(Icons.storefront_outlined, 'Бозор', 'чорва сотув эълонлари', () => open(const MarketPage())),
+      if (can('inseminators.view')) MenuRow(Icons.badge_outlined, 'Осеменаторлар', 'ходимлар ва хизматлари', () => open(DrillPage([inseminatorsSpec()]))),
+      if (can('semen.view')) MenuRow(Icons.science_outlined, 'Уруғ ҳисоби', 'кирим, чиқим, буюртма', () => open(DrillPage([semenSpec()]))),
+      if (can('billing.view')) MenuRow(Icons.payments_outlined, 'Биллинг', 'тўлов ва обуна', () => open(DrillPage([billingSpec()]))),
+      if (can('data.view')) MenuRow(Icons.menu_book_outlined, 'Маълумотлар', 'зотлар ва биологик даврлар', () => open(const DataPage())),
+      if (can('users.view')) MenuRow(Icons.admin_panel_settings_outlined, 'Фойдаланувчилар', 'логин ва ҳуқуқлар', () => open(const UsersPage())),
       const SizedBox(height: 14),
       ProfileRow(() => open(const ProfilePage())),
       const SizedBox(height: 16),

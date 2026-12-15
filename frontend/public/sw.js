@@ -17,5 +17,5 @@ self.addEventListener('activate', (e) => {
 });
 
 self.addEventListener('fetch', (e) => {
-  if (e.request.mode === 'navigate') e.respondWith(fetch(e.request).catch(() => caches.match(OFFLINE)));
+  if (e.request.mode === 'navigate' && !e.request.url.endsWith('.apk')) e.respondWith(fetch(e.request).catch(() => caches.match(OFFLINE)));
 });

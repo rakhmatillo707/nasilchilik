@@ -76,7 +76,7 @@ class _MarketPageState extends State<MarketPage> {
                 : TextButton.icon(onPressed: _filter, icon: const Icon(Icons.tune), label: Text('$_active', semanticsLabel: 'Фильтр: $_active')),
           ],
         search: SearchField(key: ValueKey(_searchKey), hint: 'ФИШ, телефон, зоти…', initial: search, onChanged: (v) => setState(() => search = v)),
-        add: AddButton('Эълон қўшиш', () => _edit({'species': 'қорамол', 'status': 'актив', 'region_id': filter['region_id'], 'district_id': filter['district_id']})),
+        add: !can('market.create') ? null : AddButton('Эълон қўшиш', () => _edit({'species': 'қорамол', 'status': 'актив', 'region_id': filter['region_id'], 'district_id': filter['district_id']})),
         body: DataList(
           key: list,
           path: path('/market', {...filter, 'search': search}),
@@ -122,10 +122,13 @@ class _Listing extends StatelessWidget {
             const SizedBox(height: 8),
             if ('${m['phone'] ?? ''}'.trim().isNotEmpty)
               SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: () => callPhone(m['phone']), icon: const Icon(Icons.call_outlined, size: 19), label: Text('${m['phone']}'))),
-            if (Session.I.canEdit)
+            if (can('market.update') || can('market.delete'))
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Row(children: [Expanded(child: ActButton.edit(onEdit)), const SizedBox(width: 8), Expanded(child: ActButton.delete(onDelete))]),
+                child: Row(spacing: 8, children: [
+                  if (can('market.update')) Expanded(child: ActButton.edit(onEdit)),
+                  if (can('market.delete')) Expanded(child: ActButton.delete(onDelete)),
+                ]),
               ),
           ]),
         ),

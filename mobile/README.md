@@ -5,7 +5,7 @@ iPhone учун IPA GitHub'да йиғилади (Mac керак эмас).
 
 ## Телефонга ўрнатиш
 
-1. **Android:** `Nasilchilik.apk` файлини телефонга юборинг ва очинг. Телефон «номаълум манба» деб сўраса — рухсат беринг.
+1. **Android:** сайтда «Иловани юклаб олиш» тугмасини босинг (ёки `Nasilchilik.apk` ни телефонга юборинг) ва файлни очинг. Телефон «номаълум манба» деб сўраса — рухсат беринг.
    **iPhone:** қуйидаги «iPhone (IPA)» бўлимига қаранг.
 2. Компьютерда дастурни ишга туширинг (`start.bat`). Телефон ва компьютер **битта Wi-Fi**'да бўлсин.
 3. Иловада «Сервер манзили»га компьютернинг IP манзилини ёзинг, масалан `192.168.1.5`
@@ -31,11 +31,13 @@ iPhone учун IPA GitHub'да йиғилади (Mac керак эмас).
 cd mobile
 flutter pub get
 flutter test
-flutter build apk --release --target-platform android-arm,android-arm64
+flutter build apk --release --target-platform android-arm,android-arm64 --dart-define=API_URL=https://169-58-32-120.sslip.io
+Copy-Item build/app/outputs/flutter-apk/app-release.apk ../frontend/public/Nasilchilik.apk
 ```
 
-Натижа: `build/app/outputs/flutter-apk/app-release.apk`. Сервер манзилини олдиндан ёзиб қўйиш учун
-`--dart-define=API_URL=https://nasilchilik.uz` қўшинг.
+Натижа `frontend/public/` га кўчирилади — сайтдаги тугма шу файлни беради. Ҳар сафар `pubspec.yaml` даги версияни оширинг.
+APK доим **шу компьютерда** йиғилсин: имзо калити (`~/.android/debug.keystore`) бошқа бўлса, телефон янгиланишни қабул қилмайди.
+Домен ўзгарса, `API_URL` ни шу ерда ва `.github/workflows/ios.yml` да алмаштиринг.
 
 Google Play'га чиқариш учун ўз имзо калитингиз керак: https://docs.flutter.dev/deployment/android
 (ҳозирги APK debug калити билан имзоланган — қўлда ўрнатишга етади).

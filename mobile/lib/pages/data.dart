@@ -74,7 +74,7 @@ class _DataPageState extends State<DataPage> {
   Widget build(BuildContext context) => SectionPage(
         title: 'Маълумотлар',
         sub: breeds ? 'чорва зотлари' : 'биологик даврлар',
-        add: AddButton(
+        add: !can('data.create') ? null : AddButton(
           breeds ? 'Зот қўшиш' : 'Давр қўшиш',
           () => _edit(breeds
               ? {'species': sp ?? 'қорамол', 'status': 'актив'}
@@ -104,9 +104,9 @@ class _DataPageState extends State<DataPage> {
                   Col('birth', 'туғилиш', text: (r) => '${r['birth_min']}–${r['birth_max']} кун'),
                 ],
           actions: (r) => [
-            if (Session.I.canEdit) ...[
-              ActButton.edit(() => _edit(r)),
-              ActButton.delete(() async {
+            ...[
+              if (can('data.update')) ActButton.edit(() => _edit(r)),
+              if (can('data.delete')) ActButton.delete(() async {
                 if (!await deleteRec(context, '/${breeds ? 'breeds' : 'periods'}/${r['id']}', '${breeds ? r['name_cyr'] : r['species']}')) return;
                 Refs.clear();
                 list.currentState?.reload();

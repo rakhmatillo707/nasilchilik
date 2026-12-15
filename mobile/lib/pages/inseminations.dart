@@ -80,7 +80,7 @@ class _FarmerInseminationsPageState extends State<FarmerInseminationsPage> {
         builder: (f, _) => SectionPage(
           title: '${f['full_name']}',
           sub: 'уруғлантириш маълумотлари',
-          add: AddButton('Уруғлантириш', () => _open(inseminationForm(f, {'insem_date': today()}))),
+          add: !can('inseminations.create') ? null : AddButton('Уруғлантириш', () => _open(inseminationForm(f, {'insem_date': today()}))),
           body: DataList(
             key: list,
             path: '/inseminations?farmer_id=${widget.id}',
@@ -103,10 +103,10 @@ class _FarmerInseminationsPageState extends State<FarmerInseminationsPage> {
               const Col('note', 'изоҳ'),
             ],
             actions: (r) => [
-              if (Session.I.canEdit) ...[
-                ActButton.check(() => _open(resultForm(r))),
-                ActButton.edit(() => _open(inseminationForm(f, r))),
-                ActButton.delete(() async {
+              ...[
+                if (can('inseminations.update')) ActButton.check(() => _open(resultForm(r))),
+                if (can('inseminations.update')) ActButton.edit(() => _open(inseminationForm(f, r))),
+                if (can('inseminations.delete')) ActButton.delete(() async {
                   if (await deleteRec(context, '/inseminations/${r['id']}', joinText([r['species'], r['tag_number'], fmtDate(r['insem_date'])], ' '))) list.currentState?.reload();
                 }),
               ],

@@ -1,12 +1,17 @@
 import { useState } from 'react';
-import { api, session } from '../api.js';
+import { api, session, useApi } from '../api.js';
 import { PasswordInput } from '../components/ui.jsx';
 import { InstallButton } from '../components/install.jsx';
+import { Apply, NEW_APPLY } from './Apply.jsx';
+import './login.css';
 
 export default function Login() {
   const [f, setF] = useState({ username: '', password: '' });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const canApply = useApi('/apply').data?.enabled;
+  const [tab, setTab] = useState('login');
+  const [apply, setApply] = useState(NEW_APPLY);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -23,7 +28,7 @@ export default function Login() {
 
   return (
     <div className="login-page">
-      <form className="login-card" onSubmit={submit}>
+      <div className="login-card">
         <div className="brand dark">
           <img className="logo" src="/icons/logo.svg" alt="" />
           <div>
@@ -31,21 +36,37 @@ export default function Login() {
             <small>ахборот тизими</small>
           </div>
         </div>
-        <h2>Тизимга кириш</h2>
-        <div className="field">
-          <label htmlFor="username">Логин</label>
-          <input id="username" autoFocus autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} required />
-        </div>
-        <div className="field">
-          <label htmlFor="password">Парол</label>
-          <PasswordInput id="password" autoComplete="current-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required />
-        </div>
-        {error && <div className="alert">{error}</div>}
-        <button className="btn btn-primary btn-block" disabled={busy}>
-          {busy ? 'Текширилмоқда…' : 'Кириш'}
-        </button>
+        {canApply ? (
+          <div className="login-tabs" role="group" aria-label="Кириш ёки ариза">
+            {[['login', 'Кириш'], ['apply', 'Ариза ташлаш']].map(([k, label]) => (
+              <button key={k} type="button" className={tab === k ? 'active' : ''} aria-pressed={tab === k} onClick={() => setTab(k)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <h2>Тизимга кириш</h2>
+        )}
+        {tab === 'apply' ? (
+          <Apply state={apply} setState={setApply} onLogin={() => setTab('login')} />
+        ) : (
+          <form className="login-form" onSubmit={submit}>
+            <div className="field">
+              <label htmlFor="username">Логин</label>
+              <input id="username" autoFocus autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} required />
+            </div>
+            <div className="field">
+              <label htmlFor="password">Парол</label>
+              <PasswordInput id="password" autoComplete="current-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required />
+            </div>
+            {error && <div className="alert">{error}</div>}
+            <button className="btn btn-primary btn-block" disabled={busy}>
+              {busy ? 'Текширилмоқда…' : 'Кириш'}
+            </button>
+          </form>
+        )}
         <InstallButton />
-      </form>
+      </div>
     </div>
   );
 }

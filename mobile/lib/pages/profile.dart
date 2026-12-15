@@ -53,18 +53,12 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   bool busy = false;
+  String? password; // «кўз» босилганда сервердан олинади
 
   @override
   void initState() {
     super.initState();
-    _refresh();
-  }
-
-  /// Сайтда ўзгартирилган бўлса — янгиси кўринсин; алоқа бўлмаса сақлангани қолади
-  Future<void> _refresh() async {
-    try {
-      await Session.I.setUser(await apiRec('/auth/me'));
-    } on ApiError catch (_) {}
+    Session.I.refresh();
   }
 
   Future<Rec> _save(Rec body) async {
@@ -98,7 +92,31 @@ class _ProfilePageState extends State<ProfilePage> {
     if (await ask(context, title: 'Чиқасизми?', text: 'Қайта кириш учун логин ва парол керак бўлади.', ok: 'Чиқиш', icon: Icons.logout)) Session.I.signOut();
   }
 
-  void _edit(Rec u) => go<void>(
+  Future<void> _togglePassword() async {
+    if (password != null) return setState(() => password = null);
+    try {
+      final p = (await apiRec('/auth/password'))['password'] as String?;
+      if (p == null) return toast('Паролни кўриш учун бир марта чиқиб, қайта киринг', error: true);
+      if (mounted) setState(() => password = p);
+    } on ApiError catch (e) {
+      toast(e.message, error: true);
+    }
+  }
+
+  Future<void> _changePassword() async {
+    await go<void>(context, passwordForm());
+    if (mounted) setState(() => password = null); // эскиси кўриниб қолмасин
+  }
+
+  Future<void> _edit(Rec u) async {
+    var roles = const <Opt>[];
+    try {
+      if (Session.I.isAdmin) roles = await roleOpts(u['role']);
+    } on ApiError catch (e) {
+      return toast(e.message, error: true);
+    }
+    if (!mounted) return;
+    await go<void>(
         context,
         FormPage(
           title: 'Профилни таҳрирлаш',
@@ -109,7 +127,7 @@ class _ProfilePageState extends State<ProfilePage> {
             const F('phone', 'телефон рақами', type: T.phone, placeholder: '+998 90 123 45 67'),
             const F('position', 'лавозими'),
             // бошқалар ўзини администратор қилиб олмасин — сервер ҳам рад этади
-            if (Session.I.isAdmin) F('role', 'роли', type: T.select, required: true, options: [for (final e in roleNames.entries) Opt(e.key, e.value)]),
+            if (Session.I.isAdmin) F('role', 'роли', type: T.select, required: true, options: roles),
           ],
           save: (s) async {
             if (s['role'] != u['role'] && !await ask(context, title: 'Роль ўзгартирилсинми?', text: 'Администратор ҳуқуқингиз йўқолади. Уни фақат бошқа администратор қайтара олади.', ok: 'Ўзгартириш', danger: true, icon: Icons.warning_amber_outlined)) {
@@ -119,6 +137,7 @@ class _ProfilePageState extends State<ProfilePage> {
           },
         ),
       );
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -150,12 +169,20 @@ class _ProfilePageState extends State<ProfilePage> {
                 ('Логин', u['username']),
                 ('Телефон рақами', joinText([u['phone']]).isEmpty ? '—' : u['phone']),
                 ('Лавозими', u['position']),
-                ('Роли', roleNames[u['role']]),
+                ('Роли', u['role_name']),
               ]),
+              const SizedBox(height: 10),
+              Panel(
+                child: Row(children: [
+                  const SizedBox(width: 124, child: Text('Парол', style: TextStyle(color: C.muted, fontSize: 13.5))),
+                  Expanded(child: Text(password ?? '••••••••', style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14.5))),
+                  IconButton(tooltip: password == null ? 'Кўрсатиш' : 'Яшириш', icon: Icon(password == null ? Icons.visibility_outlined : Icons.visibility_off_outlined), onPressed: _togglePassword),
+                ]),
+              ),
               const SizedBox(height: 14),
               FilledButton.icon(onPressed: () => _edit(u), icon: const Icon(Icons.edit_outlined, size: 19), label: const Text('Таҳрирлаш')),
               const SizedBox(height: 10),
-              OutlinedButton.icon(onPressed: () => go<void>(context, passwordForm()), icon: const Icon(Icons.key_outlined, size: 19), label: const Text('Паролни алмаштириш')),
+              OutlinedButton.icon(onPressed: _changePassword, icon: const Icon(Icons.key_outlined, size: 19), label: const Text('Паролни алмаштириш')),
               const SizedBox(height: 10),
               OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: C.red), onPressed: _signOut, icon: const Icon(Icons.logout, size: 19), label: const Text('Чиқиш')),
             ]);

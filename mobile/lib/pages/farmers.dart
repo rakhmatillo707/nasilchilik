@@ -59,7 +59,7 @@ class _FarmersListPageState extends State<FarmersListPage> {
         title: 'Чорвадорлар',
         sub: widget.place.districtName,
         search: SearchField(hint: 'ФИШ, паспорт, ЖШШИР, телефон', initial: search, onChanged: (v) => setState(() => search = v)),
-        add: AddButton('Чорвадор қўшиш', () => addFarmer(context, widget.place, () => list.currentState?.reload())),
+        add: !can('farmers.create') ? null : AddButton('Чорвадор қўшиш', () => addFarmer(context, widget.place, () => list.currentState?.reload())),
         body: DataList(
           key: list,
           path: path('/farmers', {'district_id': widget.place.districtId, 'search': search}),
@@ -69,12 +69,12 @@ class _FarmersListPageState extends State<FarmersListPage> {
           cols: const [Col('mahalla', 'МФЙ'), Col('phone', 'телефон'), Col('cattle_count', 'қорамол', sum: true), Col('sheep_count', 'қўй', sum: true)],
           onOpen: (r) => go<void>(context, FarmerPage(r['id'] as int)).then((_) => list.currentState?.reload()),
           actions: (r) => [
-            if (Session.I.canEdit) ...[
-              ActButton.edit(() async {
+            ...[
+              if (can('farmers.update')) ActButton.edit(() async {
                 final x = await go<Object>(context, farmerForm(r));
                 if (x != null) list.currentState?.reload(x);
               }),
-              ActButton.delete(() async {
+              if (can('farmers.delete')) ActButton.delete(() async {
                 if (await deleteRec(context, '/farmers/${r['id']}', r['full_name'] as String?)) list.currentState?.reload();
               }),
             ],
@@ -111,7 +111,7 @@ class _FarmerPageState extends State<FarmerPage> {
         builder: (f, reload) => SectionPage(
           title: '${f['full_name']}',
           sub: 'чорва маълумотлари',
-          add: AddButton('Чорва қўшиш', () => _edit({'species': 'қорамол', 'sex': 'урғочи', 'status': 'боқувда'})),
+          add: !can('farmers.create') ? null : AddButton('Чорва қўшиш', () => _edit({'species': 'қорамол', 'sex': 'урғочи', 'status': 'боқувда'})),
           body: DataList(
             key: list,
             path: path('/animals', {'farmer_id': widget.id, 'breed_id': breed}),
@@ -120,9 +120,11 @@ class _FarmerPageState extends State<FarmerPage> {
             header: [
               InfoPanel(
                 phone: f['phone'],
-                onEdit: () async {
-                  if (await go<Object>(context, farmerForm(f)) != null) reload();
-                },
+                onEdit: !can('farmers.update')
+                    ? null
+                    : () async {
+                        if (await go<Object>(context, farmerForm(f)) != null) reload();
+                      },
                 rows: [
                   ('Ҳудуд', joinText([f['region_name'], f['district_name'], f['mahalla']])),
                   ('Манзил', f['address']),
@@ -150,9 +152,9 @@ class _FarmerPageState extends State<FarmerPage> {
               Col('father', 'отаси', text: (r) => joinText([r['father_breed'], (r['father'] as Map?)?['birth_year']])),
             ],
             actions: (r) => [
-              if (Session.I.canEdit) ...[
-                ActButton.edit(() => _edit(r)),
-                ActButton.delete(() async {
+              ...[
+                if (can('farmers.update')) ActButton.edit(() => _edit(r)),
+                if (can('farmers.delete')) ActButton.delete(() async {
                   if (await deleteRec(context, '/animals/${r['id']}', joinText([r['tag_number'], r['nickname']], ' '))) list.currentState?.reload();
                 }),
               ],

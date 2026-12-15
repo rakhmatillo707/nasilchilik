@@ -57,8 +57,12 @@ function decryptPassword(enc) {
     return null;
   }
 }
+/** Базада очиқ турмайдиган қисқа кодлар учун (applications.js) */
+export const hmac = (text) => crypto.createHmac('sha256', SECRET).update(text).digest('hex');
+/** Паролни алмаштиради ва ҳамма қурилмадаги эски киришларни бекор қилади */
 const setPassword = async (id, password) =>
-  q('UPDATE users SET password_hash=$2, password_enc=$3 WHERE id=$1', [id, await bcrypt.hash(String(password), 10), encryptPassword(password)]);
+  one('UPDATE users SET password_hash=$2, password_enc=$3, token_version=token_version+1 WHERE id=$1 RETURNING *', [id, await bcrypt.hash(String(password), 10), encryptPassword(password)]);
+const newToken = (u) => jwt.sign({ sub: u.id, role: u.role, v: u.token_version }, SECRET, { expiresIn: TTL });
 const sendPassword = (res, u) => res.set('Cache-Control', 'no-store').json({ password: decryptPassword(u.password_enc) });
 
 /** Биринчи ишга тушишда администраторни яратади */
@@ -89,6 +93,7 @@ export async function requireAuth(req, _res, next) {
   }
   const u = await loadUser(payload.sub);
   if (!u || !u.is_active) return next(new HttpError(401, 'Фойдаланувчи фаол эмас'));
+  if ((payload.v ?? 0) !== u.token_version) return next(new HttpError(401, 'Парол алмаштирилган, қайта киринг'));
   req.user = u;
   next();
 }
@@ -110,8 +115,7 @@ authPublic.post('/login', loginLimiter, async (req, res) => {
   // эски фойдаланувчиларнинг пароли фақат кириш пайтида маълум бўлади — шунда сақлаб қоламиз
   const enc = decryptPassword(u.password_enc) === String(password) ? u.password_enc : encryptPassword(password);
   await q('UPDATE users SET last_login=now(), password_enc=$2 WHERE id=$1 AND password_hash=$3', [u.id, enc, u.password_hash]);
-  const token = jwt.sign({ sub: u.id, role: u.role }, SECRET, { expiresIn: TTL });
-  res.json({ token, user: ownUser(await loadUser(u.id)) });
+  res.json({ token: newToken(u), user: ownUser(await loadUser(u.id)) });
 });
 
 export const authPrivate = Router();
@@ -148,9 +152,23 @@ authPrivate.post('/password', async (req, res) => {
   const { old_password, new_password } = req.body || {};
   if (!(await bcrypt.compare(String(old_password || ''), req.user.password_hash))) throw new HttpError(400, 'Жорий парол нотўғри');
   checkPassword(new_password);
-  await setPassword(req.user.id, new_password);
-  res.json({ ok: true });
+  // бошқа қурилмалар чиқиб кетади, шу қурилма янги токен билан қолади
+  res.json({ ok: true, token: newToken(await setPassword(req.user.id, new_password)) });
 });
+
+/** Роль олдиндан checkRole билан текширилган бўлиши керак */
+export async function createUser(db, { username: login, password, full_name, phone, position, role }) {
+  const username = String(login ?? '').trim();
+  if (!username) throw new HttpError(400, 'Логин киритинг');
+  checkPassword(password);
+  if ((await db.query('SELECT id FROM users WHERE lower(username)=lower($1)', [username])).rows.length) throw new HttpError(409, 'Бу логин банд');
+  return (
+    await db.query(
+      `INSERT INTO users(username, password_hash, full_name, position, role, phone, password_enc) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+      [username, await bcrypt.hash(String(password), 10), full_name || null, position || null, role, cleanPhone(phone) || null, encryptPassword(password)]
+    )
+  ).rows[0];
+}
 
 /* ---------- фойдаланувчиларни бошқариш (ҳар амалга алоҳида рухсат) ---------- */
 export const usersRouter = Router();
@@ -162,17 +180,9 @@ usersRouter.get('/:id/password', need('users.password'), async (req, res) => {
   sendPassword(res, u);
 });
 usersRouter.post('/', need('users.create'), async (req, res) => {
-  const { password, full_name, phone, position, role = 'operator' } = req.body || {};
-  const username = String(req.body?.username ?? '').trim();
-  if (!username) throw new HttpError(400, 'Логин киритинг');
+  const role = req.body?.role ?? 'operator';
   await checkRole(req.user, role);
-  checkPassword(password);
-  const ex = await one('SELECT id FROM users WHERE lower(username)=lower($1)', [username]);
-  if (ex) throw new HttpError(409, 'Бу логин банд');
-  const u = await one(
-    `INSERT INTO users(username, password_hash, full_name, position, role, phone, password_enc) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-    [username, await bcrypt.hash(password, 10), full_name || null, position || null, role, cleanPhone(phone) || null, encryptPassword(password)]
-  );
+  const u = await createUser(pool, { ...req.body, role });
   res.status(201).json(publicUser(await loadUser(u.id)));
 });
 usersRouter.put('/:id', need('users.update', 'users.password'), async (req, res) => {
@@ -182,6 +192,7 @@ usersRouter.put('/:id', need('users.update', 'users.password'), async (req, res)
   const can = (p) => req.user.permissions.includes(p);
   if (password && !can('users.password')) throw new HttpError(403, 'Паролни алмаштириш рухсати йўқ');
   if ([full_name, phone, position, role, is_active].some((v) => v !== undefined) && !can('users.update')) throw new HttpError(403, 'Фойдаланувчини таҳрирлаш рухсати йўқ');
+  if (password) checkPassword(password); // ҳеч нарса сақланмасдан олдин
   const newRole = role && role !== old.role;
   if (old.id === req.user.id && (newRole || is_active === false)) throw new HttpError(400, 'Ўз ролингизни ўзгартира ёки ўзингизни блоклай олмайсиз');
   if (newRole) await checkRole(req.user, role);
@@ -190,11 +201,8 @@ usersRouter.put('/:id', need('users.update', 'users.password'), async (req, res)
     [req.params.id, full_name ?? null, position ?? null, role ?? null, is_active ?? null, phone == null ? null : cleanPhone(phone)]
   );
   if (!u) throw new HttpError(404, 'Топилмади');
-  if (password) {
-    checkPassword(password);
-    await setPassword(u.id, password);
-  }
-  res.json(publicUser(await loadUser(u.id)));
+  const changed = password && (await setPassword(u.id, password));
+  res.json({ ...publicUser(await loadUser(u.id)), ...(changed && u.id === req.user.id && { token: newToken(changed) }) });
 });
 usersRouter.delete('/:id', need('users.delete'), async (req, res) => {
   await checkTarget(req.user, req.params.id);

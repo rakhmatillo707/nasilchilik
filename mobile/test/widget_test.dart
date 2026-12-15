@@ -36,6 +36,11 @@ void main() {
             : reply({'error': 'Логин ёки парол нотўғри'}, 401);
       }
       if (expired) return reply({'error': 'Сессия муддати тугади, қайта киринг'}, 401);
+      if (p == '/api/roles') {
+        return reply([
+          {'id': 1, 'code': 'admin', 'name': 'Администратор', 'is_active': true, 'allowed': true},
+        ]);
+      }
       if (p == '/api/auth/me') return reply({...?Session.I.user});
       if (p == '/api/auth/profile') return reply({...?Session.I.user, ...jsonDecode(r.body) as Map<String, dynamic>});
       if (p == '/api/reports/farmers') {
@@ -163,7 +168,8 @@ void main() {
     expect(jsonDecode(sent.last.body), {'photo': null});
     expect(find.text('Расм қўйиш'), findsOneWidget);
 
-    await t.ensureVisible(find.text('Таҳрирлаш'));
+    await t.scrollUntilVisible(find.text('Таҳрирлаш'), 100, scrollable: find.byType(Scrollable).last);
+    await t.pumpAndSettle();
     await t.tap(find.text('Таҳрирлаш'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField).at(1), 'yangi');
@@ -175,13 +181,43 @@ void main() {
     expect(find.text('+998 90 123 45 67'), findsOneWidget);
 
     // чиқиш профил ичида
-    await t.ensureVisible(find.text('Чиқиш'));
+    await t.scrollUntilVisible(find.text('Чиқиш'), 100, scrollable: find.byType(Scrollable).last);
+    await t.pumpAndSettle();
     await t.tap(find.text('Чиқиш'));
     await t.pumpAndSettle();
     await t.tap(find.text('Чиқиш').last);
     await t.pumpAndSettle();
     expect(Session.I.signedIn, isFalse);
     expect(find.text('Кириш'), findsOneWidget);
+  });
+
+  testWidgets('рухсатлар: кассирда фақат биллинг, ўчириш тугмаси йўқ; рухсат ўзгарса меню янгиланади', (t) async {
+    await enter(t, 'to-gri-parol');
+    await Session.I.setUser({...?Session.I.user, 'role': 'r1', 'permissions': ['billing.view', 'billing.create']});
+    await t.pumpAndSettle();
+    expect(find.text('Бугун'), findsNothing);
+    expect(find.text('Чорвадорлар'), findsNothing);
+    expect(find.text('Биллинг'), findsOneWidget);
+    expect(find.text('Бозор'), findsNothing);
+    expect(find.text('Фойдаланувчилар'), findsNothing);
+    expect(can('billing.create'), isTrue);
+    expect(can('billing.delete'), isFalse);
+    await Session.I.setUser({...?Session.I.user, 'permissions': ['farmers.view', 'users.view']});
+    await t.pumpAndSettle();
+    expect(find.text('Чорвадорлар'), findsWidgets);
+    await t.tap(find.text('Меню'));
+    await t.pumpAndSettle();
+    expect(find.text('Фойдаланувчилар'), findsOneWidget);
+    expect(find.text('Биллинг'), findsNothing);
+  });
+
+  testWidgets('парол алмашса янги токен ишлатилади', (t) async {
+    await enter(t, 'to-gri-parol');
+    await Session.I.setToken('t2');
+    await apiList('/market');
+    expect(sent.last.headers['Authorization'], 'Bearer t2');
+    await Session.I.signOut();
+    await t.pumpAndSettle();
   });
 
   testWidgets('сессия тугаса кириш саҳифасига қайтади', (t) async {

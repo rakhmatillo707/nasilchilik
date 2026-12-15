@@ -6,10 +6,12 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { migrate, pool } from './db.js';
+import { HttpError } from './crud.js';
 import api from './routes.js';
 import reports from './reports.js';
 import { ensureRoles, guard, permissionsRouter, rolesRouter } from './roles.js';
 import { authPublic, authPrivate, usersRouter, requireAuth, ensureAdmin } from './auth.js';
+import { applicationsRouter, applyPublic } from './applications.js';
 
 const PROD = process.env.NODE_ENV === 'production';
 const app = express();
@@ -46,9 +48,11 @@ app.get('/api/health', async (_req, res) => {
 });
 
 app.use('/api/auth', authPublic);
+app.use('/api/apply', applyPublic);
 app.use('/api', requireAuth);
 app.use('/api/auth', authPrivate);
 app.use('/api/users', usersRouter);
+app.use('/api/applications', applicationsRouter);
 app.use('/api/permissions', permissionsRouter);
 app.use('/api/roles', rolesRouter);
 app.use('/api', guard); // қолган ҳамма манзил роль рухсатлари бўйича
@@ -60,6 +64,8 @@ app.use('/api', (_req, res) => res.status(404).json({ error: 'API топилма
 const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../frontend/dist');
 if (fs.existsSync(dist)) {
   app.use(express.static(dist, { maxAge: '7d', index: false, setHeaders: (res, p) => /(\.html|sw\.js|\.webmanifest|\.apk)$/.test(p) && res.setHeader('Cache-Control', 'no-cache') }));
+  // APK сайтга қўйилмаган бўлса — унинг номи билан index.html юкланиб қолмасин
+  app.get(/\.apk$/, (_req, res) => res.status(404).type('text').send('Илова файли ҳали қўйилмаган'));
   app.get(/.*/, (_req, res) => {
     res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(dist, 'index.html'));
@@ -75,7 +81,8 @@ app.use((err, _req, res, _next) => {
   if (err.code === '23505') message = 'Бундай ёзув аллақачон мавжуд';
   if (err.code === '23502') message = `Мажбурий майдон тўлдирилмаган: ${err.column}`;
   if (err.code?.startsWith('22')) message = 'Киритилган қиймат нотўғри (сана ёки сонни текширинг)';
-  if (status >= 500) {
+  // HttpError — атайлаб ёзилган хабар (масалан «SMS юборилмади»), уни яширмаймиз
+  if (status >= 500 && !(err instanceof HttpError)) {
     console.error(err);
     if (PROD) message = 'Сервер хатоси';
   }

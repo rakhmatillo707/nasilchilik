@@ -63,7 +63,19 @@ class Session extends ChangeNotifier {
 
   bool get signedIn => token != null && user != null;
   bool get isAdmin => user?['role'] == 'admin';
-  bool get canEdit => user?['role'] != 'viewer';
+
+  /// Рухсатлар сервердан келади (backend/src/roles.js) ва сервер ҳам текширади: 'farmers.create', 'users.view' …
+  bool can(String perm) {
+    final list = user?['permissions'];
+    if (list is List) return list.contains(perm);
+    // илова янгилангандан кейин, /auth/me жавоби келгунча — эски учта роль бўйича
+    if (isAdmin) return true;
+    if (perm.startsWith('users.') || perm.startsWith('roles.')) return false;
+    return user?['role'] == 'operator' || perm.endsWith('.view');
+  }
+
+  /// Роль ёки рухсатлар ўзгарганини билиш учун
+  String get access => '${user?['role']} ${(user?['permissions'] as List?)?.join(' ')}';
 
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
@@ -94,6 +106,20 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Парол алмашганда сервер шу қурилмага янги токен беради (эскилари бекор бўлади)
+  Future<void> setToken(Object? t) async {
+    if (token == null || t is! String) return;
+    token = t;
+    await _secure.write(key: _tokenKey, value: t);
+  }
+
+  /// Сайтда роль, рухсат ёки профиль ўзгарган бўлса — янгиланади; алоқа бўлмаса сақлангани қолади
+  Future<void> refresh() async {
+    try {
+      await setUser(await apiRec('/auth/me'));
+    } on ApiError catch (_) {}
+  }
+
   /// Профиль ўзгарганда (расм, логин, телефон)
   Future<void> setUser(Rec u) async {
     if (token == null) return;
@@ -113,6 +139,8 @@ class Session extends ChangeNotifier {
     (await SharedPreferences.getInstance()).remove(_userKey);
   }
 }
+
+bool can(String perm) => Session.I.can(perm);
 
 /* ---------- сўровлар ---------- */
 

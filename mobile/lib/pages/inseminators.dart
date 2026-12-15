@@ -77,7 +77,7 @@ class _InseminatorsListPageState extends State<InseminatorsListPage> {
         title: 'Осеменаторлар',
         sub: widget.place.districtName,
         search: SearchField(hint: 'ФИШ, паспорт, ЖШШИР, телефон', initial: search, onChanged: (v) => setState(() => search = v)),
-        add: AddButton('Осеменатор қўшиш', () => addInseminator(context, widget.place, () => list.currentState?.reload())),
+        add: !can('inseminators.create') ? null : AddButton('Осеменатор қўшиш', () => addInseminator(context, widget.place, () => list.currentState?.reload())),
         body: DataList(
           key: list,
           path: path('/inseminators', {'district_id': widget.place.districtId, 'year': widget.place.year, 'search': search}),
@@ -86,12 +86,12 @@ class _InseminatorsListPageState extends State<InseminatorsListPage> {
           cols: const [Col('phone', 'телефон'), Col('education', 'маълумоти'), Col('service_count', 'хизмат сони', sum: true)],
           onOpen: (r) => go<void>(context, InseminatorPage(r['id'] as int)).then((_) => list.currentState?.reload()),
           actions: (r) => [
-            if (Session.I.canEdit) ...[
-              ActButton.edit(() async {
+            ...[
+              if (can('inseminators.update')) ActButton.edit(() async {
                 final x = await go<Object>(context, inseminatorForm(r));
                 if (x != null) list.currentState?.reload(x);
               }),
-              ActButton.delete(() async {
+              if (can('inseminators.delete')) ActButton.delete(() async {
                 if (await deleteRec(context, '/inseminators/${r['id']}', r['full_name'] as String?)) list.currentState?.reload();
               }),
             ],
@@ -157,7 +157,7 @@ class _InseminatorPageState extends State<InseminatorPage> {
         builder: (ins, reload) => SectionPage(
           title: '${ins['full_name']}',
           sub: joinText([ins['region_name'], ins['district_name']]),
-          add: services ? AddButton('Хизмат қўшиш', () => _edit({'species': 'қорамол', 'status': 'актив'})) : null,
+          add: services && can('inseminators.create') ? AddButton('Хизмат қўшиш', () => _edit({'species': 'қорамол', 'status': 'актив'})) : null,
           body: DataList(
             key: list,
             path: services ? '/services?inseminator_id=${widget.id}' : '/inseminations?inseminator_id=${widget.id}',
@@ -168,9 +168,11 @@ class _InseminatorPageState extends State<InseminatorPage> {
               InfoPanel(
                 phone: ins['phone'],
                 photo: ins['photo'] as String?,
-                onEdit: () async {
-                  if (await go<Object>(context, inseminatorForm(ins)) != null) reload();
-                },
+                onEdit: !can('inseminators.update')
+                    ? null
+                    : () async {
+                        if (await go<Object>(context, inseminatorForm(ins)) != null) reload();
+                      },
                 rows: [
                   ('Телефон', ins['phone']),
                   ('Манзил', ins['address']),
@@ -186,9 +188,9 @@ class _InseminatorPageState extends State<InseminatorPage> {
             ],
             cols: _cols,
             actions: (r) => [
-              if (services && Session.I.canEdit) ...[
-                ActButton.edit(() => _edit(r)),
-                ActButton.delete(() async {
+              if (services) ...[
+                if (can('inseminators.update')) ActButton.edit(() => _edit(r)),
+                if (can('inseminators.delete')) ActButton.delete(() async {
                   if (await deleteRec(context, '/services/${r['id']}', joinText([r['species'], r['breed_name']], ' — '))) list.currentState?.reload();
                 }),
               ],

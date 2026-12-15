@@ -80,6 +80,23 @@ docker compose logs -f app     # илова логлари
 docker compose restart app     # қайта ишга тушириш
 ```
 
+## 7. «Ариза ташлаш» ва SMS (Eskiz)
+
+Калит киритилмагунча кириш ойнасида «Ариза ташлаш» кўринмайди. Ёқиш учун серверда `/opt/nasilchilik/.env` га ёзинг:
+
+```
+ESKIZ_EMAIL=...
+ESKIZ_PASSWORD=...
+ESKIZ_FROM=4546
+```
+
+Сўнг `docker compose up -d`. Иккита матн Eskiz'да олдиндан тасдиқланган бўлиши керак (`backend/src/sms.js` билан сўзма-сўз бир хил):
+
+- `Nasilchilik tizimiga kirish kodi: 123456. Kodni hech kimga bermang.`
+- `Nasilchilik tizimiga arizangiz tasdiqlandi. Login: 998901234567 Parol: abc23defg`
+
+Бир кунда энг кўпи билан `SMS_DAILY_LIMIT` (200) та тасдиқлаш коди юборилади.
+
 ## Хавфсизлик
 
 - Биринчи киришдан сўнг админ паролини алмаштиринг (чап панел → «парол»).

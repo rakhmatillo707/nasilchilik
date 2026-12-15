@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { api, can, canDo, session } from './api.js';
+import { api, can, canDo, session, useApi } from './api.js';
 import { PageLoading, Toaster } from './components/ui.jsx';
 import { ConfirmHost } from './components/dialog.jsx';
 import { InstallButton } from './components/install.jsx';
@@ -8,6 +8,7 @@ import { Avatar } from './components/avatar.jsx';
 import { Glyph, TabBar, useMobile } from './components/mobile.jsx';
 import Login from './pages/Login.jsx';
 import UsersPage from './pages/Users.jsx';
+import ApplicationsPage from './pages/Applications.jsx';
 import ProfilePage from './pages/Profile.jsx';
 import { PermissionsPage, ProfileLayout, RolesPage } from './pages/Roles.jsx';
 import TodayPage from './pages/Today.jsx';
@@ -46,8 +47,16 @@ export default function App() {
     return () => window.removeEventListener('session', sync);
   }, []);
 
+  // янги аризалар сони: бўлим алмашганда ва ариза кўрилганда янгиланади
+  const applied = useApi(can('users.create', user) ? '/applications/count' : null);
+  useEffect(() => {
+    window.addEventListener('applications', applied.reload);
+    return () => window.removeEventListener('applications', applied.reload);
+  }, [applied.reload]);
+
   useEffect(() => {
     window.scrollTo(0, 0);
+    applied.reload();
   }, [location.pathname]);
 
   if (!user)
@@ -66,7 +75,7 @@ export default function App() {
   const page = (perm, el) => (can(perm, user) ? el : <div className="empty-page">Бу бўлимга рухсатингиз йўқ. Керак бўлса, администраторга мурожаат қилинг.</div>);
   const today = can('status.view', user) || can('inseminations.view', user);
   const name = user.full_name || user.username;
-  const current = [...MENU, { to: '/today', label: 'Бугун' }, { to: '/users', label: 'Фойдаланувчилар' }, { to: '/profile', label: 'Профиль' }].find((m) => location.pathname.startsWith(m.to));
+  const current = [...MENU, { to: '/today', label: 'Бугун' }, { to: '/users', label: 'Фойдаланувчилар' }, { to: '/applications', label: 'Аризалар' }, { to: '/profile', label: 'Профиль' }].find((m) => location.pathname.startsWith(m.to));
   return (
     <div className={'layout' + (canDo('create') ? '' : ' no-create') + (canDo('update') ? '' : ' no-update')}>
       <header className="topbar">
@@ -99,6 +108,15 @@ export default function App() {
                 <Glyph name="users" size={19} />
               </span>
               Фойдаланувчилар
+            </NavLink>
+          )}
+          {can('users.create', user) && (
+            <NavLink to="/applications" className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '')}>
+              <span className="nav-ico">
+                <Glyph name="applications" size={19} />
+              </span>
+              Аризалар
+              {applied.data?.count > 0 && <span className="menu-count">{applied.data.count}</span>}
             </NavLink>
           )}
         </nav>
@@ -141,11 +159,12 @@ export default function App() {
             <Route path="/profile/permissions" element={<ProfileLayout><PermissionsPage /></ProfileLayout>} />
             <Route path="/profile/roles" element={page('roles.manage', <ProfileLayout><RolesPage /></ProfileLayout>)} />
             <Route path="/users" element={page('users.view', <UsersPage />)} />
+            <Route path="/applications" element={page('users.create', <ApplicationsPage />)} />
             <Route path="*" element={<div className="empty-page">Саҳифа топилмади</div>} />
           </Routes>
         </div>
       </main>
-      {mobile && <TabBar user={user} name={name} />}
+      {mobile && <TabBar user={user} name={name} applied={applied.data?.count || 0} />}
       <ConfirmHost />
       <Toaster />
     </div>

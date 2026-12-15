@@ -209,7 +209,7 @@ class _SemenInseminatorPageState extends State<SemenInseminatorPage> {
           title: '${ins['full_name']}',
           sub: joinText([ins['region_name'], ins['district_name']]),
           actions: [if (!orders) YearButton(year, (y) => setState(() => year = y))],
-          add: AddButton(orders ? 'Буюртма қўшиш' : 'Кирим / чиқим', _add),
+          add: !can('semen.create') ? null : AddButton(orders ? 'Буюртма қўшиш' : 'Кирим / чиқим', _add),
           body: DataList(
             key: list,
             path: orders ? '/orders?inseminator_id=${widget.id}' : '/semen-transactions?inseminator_id=${widget.id}',
@@ -234,9 +234,9 @@ class _SemenInseminatorPageState extends State<SemenInseminatorPage> {
                     const Col('description', 'мазмуни'),
                   ],
             actions: (r) => [
-              if (Session.I.canEdit) ...[
-                ActButton.edit(() => orders ? _open(_orderForm(r)) : _editTx(r)),
-                if (orders || r['insemination_id'] == null) ActButton.delete(() => _delete(r)),
+              ...[
+                if (can('semen.update')) ActButton.edit(() => orders ? _open(_orderForm(r)) : _editTx(r)),
+                if (can('semen.delete') && (orders || r['insemination_id'] == null)) ActButton.delete(() => _delete(r)),
               ],
             ],
           ),

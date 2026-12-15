@@ -18,18 +18,33 @@ const installed = () => window.matchMedia('(display-mode: standalone)').matches 
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const isAndroid = /android/i.test(navigator.userAgent);
 
-const help = () =>
+const APK = '/Nasilchilik.apk'; // frontend/public ичида, янгилаш: mobile/README.md
+
+const iosHelp = () =>
   ask({
     tone: 'info',
     title: 'Иловани ўрнатиш',
-    text: isIOS
-      ? 'Сайтни Safari’да очинг. «Улашиш» (Поделиться / Share) тугмасини босинг, сўнг «Бош экранга қўшиш» (На экран «Домой» / Add to Home Screen) ни танланг.'
-      : 'Сайтни Chrome’да очинг. Юқоридаги ⋮ менюни босинг, сўнг «Иловани ўрнатиш» ёки «Бош экранга қўшиш» (Добавить на гл. экран) ни танланг.',
+    text: 'Сайтни Safari’да очинг. «Улашиш» (Поделиться / Share) тугмасини босинг, сўнг «Бош экранга қўшиш» (На экран «Домой» / Add to Home Screen) ни танланг.',
     ok: 'Тушунарли',
     cancel: null,
   });
 
-/** Телефонга (ёки компьютерга) илова қилиб ўрнатиш. Ўрнатилган бўлса ёки иложи бўлмаса кўринмайди */
+const apkHelp = () =>
+  ask({
+    tone: 'info',
+    title: 'Илова юкланмоқда',
+    text: 'Юклаб бўлгач, «Nasilchilik.apk» файлини очинг ва «Ўрнатиш» (Установить) ни босинг. Телефон «номаълум манба» деб сўраса — рухсат беринг.',
+    ok: 'Тушунарли',
+    cancel: null,
+  });
+
+const Icon = () => (
+  <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M10 3v9M6.5 8.8L10 12.3l3.5-3.5M4 13.5v2.2c0 .7.6 1.3 1.3 1.3h9.4c.7 0 1.3-.6 1.3-1.3v-2.2" />
+  </svg>
+);
+
+/** Android — APK юкланади, iPhone — йўриқнома, компьютер — браузер орқали ўрнатиш. Ўрнатилган бўлса ёки иложи бўлмаса кўринмайди */
 export function InstallButton({ className = '' }) {
   const [, redraw] = useState(0);
   useEffect(() => {
@@ -39,8 +54,15 @@ export function InstallButton({ className = '' }) {
   }, []);
 
   if (installed() || !(prompt || isIOS || isAndroid)) return null;
+  if (isAndroid)
+    return (
+      <a className={'install ' + className} href={APK} download="Nasilchilik.apk" onClick={apkHelp}>
+        <Icon />
+        Иловани юклаб олиш
+      </a>
+    );
   const click = async () => {
-    if (!prompt) return help();
+    if (!prompt) return iosHelp();
     const p = prompt;
     prompt = null; // бир хабарни икки марта ишлатиб бўлмайди
     await p.prompt();
@@ -48,9 +70,7 @@ export function InstallButton({ className = '' }) {
   };
   return (
     <button type="button" className={'install ' + className} onClick={click}>
-      <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M10 3v9M6.5 8.8L10 12.3l3.5-3.5M4 13.5v2.2c0 .7.6 1.3 1.3 1.3h9.4c.7 0 1.3-.6 1.3-1.3v-2.2" />
-      </svg>
+      <Icon />
       Иловани ўрнатиш
     </button>
   );

@@ -95,7 +95,7 @@ class _BillingFarmerPageState extends State<BillingFarmerPage> {
           return SectionPage(
             title: '${f['full_name']}',
             sub: 'тўлов ва обуна',
-            add: !pays ? null : AddButton('Тўлов қўшиш', () => _edit({'pay_date': today(), ...nextPeriod(subs, today())}, reload)),
+            add: !pays || !can('billing.create') ? null : AddButton('Тўлов қўшиш', () => _edit({'pay_date': today(), ...nextPeriod(subs, today())}, reload)),
             body: DataList(
               key: list,
               path: '${pays ? '/payments' : '/subscriptions'}?farmer_id=${widget.id}',
@@ -111,9 +111,9 @@ class _BillingFarmerPageState extends State<BillingFarmerPage> {
                 Col('period', 'обуна даври', text: (r) => r['start_date'] == null ? '' : '${fmtDate(r['start_date'])} – ${fmtDate(r['end_date'])}'),
               ],
               actions: (r) => [
-                if (pays && Session.I.canEdit) ...[
-                  ActButton.edit(() => _edit(r, reload)),
-                  ActButton.delete(() async {
+                if (pays) ...[
+                  if (can('billing.update')) ActButton.edit(() => _edit(r, reload)),
+                  if (can('billing.delete')) ActButton.delete(() async {
                     if (!await deleteRec(context, '/payments/${r['id']}', 'Тўлов ${fmtDate(r['pay_date'])}')) return;
                     list.currentState?.reload();
                     reload();

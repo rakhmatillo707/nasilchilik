@@ -214,7 +214,7 @@ class SectionPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final tabs = InTabs.of(context) != null;
     final back = !tabs && Navigator.canPop(context);
-    final plus = add != null && Session.I.canEdit ? add : null;
+    final plus = add;
     final bar = [
       if (back)
         SizedBox(
@@ -579,13 +579,13 @@ class InfoPanel extends StatelessWidget {
               Expanded(child: Text('$value', style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14.5))),
             ]),
           ),
-        if (hasPhone || (onEdit != null && Session.I.canEdit))
+        if (hasPhone || onEdit != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Row(children: [
               if (hasPhone) Expanded(child: OutlinedButton.icon(onPressed: () => callPhone(phone), icon: const Icon(Icons.call_outlined, size: 19), label: const FittedBox(child: Text('Қўнғироқ')))),
-              if (hasPhone && onEdit != null && Session.I.canEdit) const SizedBox(width: 10),
-              if (onEdit != null && Session.I.canEdit) Expanded(child: OutlinedButton.icon(onPressed: onEdit, icon: const Icon(Icons.edit_outlined, size: 19), label: const FittedBox(child: Text('Таҳрирлаш')))),
+              if (hasPhone && onEdit != null) const SizedBox(width: 10),
+              if (onEdit != null) Expanded(child: OutlinedButton.icon(onPressed: onEdit, icon: const Icon(Icons.edit_outlined, size: 19), label: const FittedBox(child: Text('Таҳрирлаш')))),
             ]),
           ),
       ]),

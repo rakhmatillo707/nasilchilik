@@ -26,6 +26,7 @@ const ICONS = {
   billing: 'M3 6h18v12H3zM3 10h18M7 14.5h4',
   data: 'M5 4h13a1 1 0 011 1v15H6.5A1.5 1.5 0 015 18.5zM5 18.5A1.5 1.5 0 016.5 17H19M9 8h6',
   users: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4',
+  applications: 'M6 3h9l4 4v14H6zM14.5 3v4.5H19M9 12h7M9 16h5',
   key: 'M8 15a4 4 0 110-8 4 4 0 010 8zM12 11h9v3.5M17.5 11v3',
   user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4.5 20.5c.6-4 3.6-6 7.5-6s6.9 2 7.5 6',
   camera: 'M4 8h3l1.6-2.5h6.8L17 8h3a1 1 0 011 1v9.5a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1zM12 16.7a3.4 3.4 0 100-6.8 3.4 3.4 0 000 6.8z',
@@ -54,6 +55,7 @@ const MORE = [
   { to: '/data', label: 'Маълумотлар', sub: 'зотлар ва биологик даврлар', icon: 'data', perm: 'data.view' },
 ];
 const USERS = { to: '/users', label: 'Фойдаланувчилар', sub: 'логин ва ҳуқуқлар', icon: 'users', perm: 'users.view' };
+const APPLIED = { to: '/applications', label: 'Аризалар', sub: 'рўйхатдан ўтиш сўровлари', icon: 'applications', perm: 'users.create' };
 const allowed = (user) => (m) => [m.perm].flat().some((p) => can(p, user));
 
 /* ---------- Пастдан чиқадиган ойна ---------- */
@@ -96,11 +98,11 @@ export const signOut = async () => {
 };
 
 /* ---------- Пастки меню ---------- */
-export function TabBar({ user, name }) {
+export function TabBar({ user, name, applied }) {
   const [open, setOpen] = useState(false);
   const { pathname, search } = useLocation();
   const nav = useNavigate();
-  const more = [...MORE, USERS].filter(allowed(user));
+  const more = [...MORE, USERS, APPLIED].filter(allowed(user));
   const deep = pathname.split('/').filter(Boolean).length > 1 || new URLSearchParams(search).has('region');
   // ҳавола орқали тўғридан-тўғри кирилган бўлса — орқада саҳифа йўқ, бўлим бошига қайтамиз
   const back = () => (window.history.state?.idx > 0 ? nav(-1) : nav('/' + pathname.split('/')[1]));
@@ -147,6 +149,7 @@ export function TabBar({ user, name }) {
                       <b>{m.label}</b>
                       <small>{m.sub}</small>
                     </span>
+                    {m === APPLIED && applied > 0 && <span className="menu-count">{applied}</span>}
                   </NavLink>
                 ))}
               </div>

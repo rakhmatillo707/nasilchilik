@@ -76,7 +76,8 @@ export default function UsersPage() {
           onSave={({ known, ...s }) => {
             const body = s.id && !canUpdate ? { password: s.password } : { ...s, is_active: s.is_active === undefined ? undefined : s.is_active === 'true' };
             if (!body.password || body.password === known) delete body.password;
-            return s.id ? api(`/users/${s.id}`, { method: 'PUT', body }) : api('/users', { method: 'POST', body });
+            if (!s.id) return api('/users', { method: 'POST', body });
+            return api(`/users/${s.id}`, { method: 'PUT', body }).then(({ token, ...u }) => (token && session.set({ token }), u)); // ўз пароли алмашса — янги токен
           }}
           onClose={(saved) => (setEdit(null), saved && reload())}
         />
@@ -96,7 +97,7 @@ export function PasswordModal({ onClose }) {
         { name: 'old_password', type: 'password', label: 'жорий парол', required: true },
         { name: 'new_password', type: 'password', label: 'янги парол (камида 8 белги)', required: true },
       ]}
-      onSave={(s) => api('/auth/password', { method: 'POST', body: s })}
+      onSave={(s) => api('/auth/password', { method: 'POST', body: s }).then(({ token }) => session.set({ token }))}
       onClose={onClose}
     />
   );
