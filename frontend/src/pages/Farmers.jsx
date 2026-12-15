@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, useApi, qs, scope, fmtDate, SPECIES, ANIMAL_STATUS, SEX } from '../api.js';
 import {
-  DrillReport, PageLoading, Phone, InfoCard, DateInput, Select, Trash, Table, FormModal, RowActions, confirmDelete, SearchBox, PageHeader, Crumbs, StatusBadge, Tabs, FormGrid, BreedSelect, useBreeds, opts,
+  DrillReport, PageLoading, Phone, InfoCard, DateInput, Select, Trash, Table, FormModal, RowActions, confirmDelete, SearchBox, PageHeader, placeFields, Crumbs, StatusBadge, Tabs, FormGrid, BreedSelect, useBreeds, opts,
   useDrill, FarmerPicker,
 } from '../components/ui.jsx';
 
@@ -95,8 +95,7 @@ export function FarmerForm({ initial, onClose }) {
         { name: 'birth_date', label: 'туғилган санаси', type: 'date' },
         { name: 'pinfl', label: 'ЖШШИР', ...PINFL },
         { name: 'phone', label: 'телефон рақами', ...PHONE },
-        { name: 'region_id', label: 'вилоят', type: 'region', required: true },
-        { name: 'district_id', label: 'тумани', type: 'district', required: true },
+        ...placeFields({ label: 'вилоят', required: true }, { label: 'тумани', required: true }),
         { name: 'mahalla', label: 'МФЙ', type: 'datalist', options: mahallas },
         { name: 'address', label: 'манзили' },
         { name: 'location', label: 'локацияси', ...LOCATION },

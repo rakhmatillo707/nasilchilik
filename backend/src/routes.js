@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { pool, q, one, tx } from './db.js';
 import { crud, insertRow, updateRow, HttpError } from './crud.js';
-import { column, scopeSql, servedFarmer } from './scope.js';
+import { area, column, inArea, inseminatorInArea, scopeSql, servedFarmer, servesArea } from './scope.js';
 
 const api = Router();
 
@@ -12,6 +12,44 @@ const positive = (v, label) => {
 const keepHistory = (sql, message) => async (id, method) => {
   if (method === 'DELETE' && (await one(`SELECT EXISTS (${sql}) AS used`, [id])).used) throw new HttpError(409, message);
 };
+
+/* ---------- Ҳудуд менежерлари: ёзув ўз ҳудудидан ташқарига чиқмасин ---------- */
+const OUTSIDE = 'Сизнинг ҳудудингизда эмас';
+/** region_id, district_id: бошқа ҳудуд танланса — хато, танланмаса — ўзиники қўйилади */
+const placeIn = (type) => async (data, id) => {
+  if (data[`${type}_id`] != null && Number(data[`${type}_id`]) !== id) throw new HttpError(403, `Танланган ҳудуд: ${OUTSIDE.toLowerCase()}`);
+  if (type === 'district') return Object.assign(data, { district_id: id, region_id: (await one('SELECT region_id FROM districts WHERE id=$1', [id])).region_id });
+  data.region_id = id;
+  if (data.district_id != null && !(await one('SELECT 1 FROM districts WHERE id=$1 AND region_id=$2', [data.district_id, id]))) throw new HttpError(400, 'Бу туман танланган вилоятга тегишли эмас');
+};
+/** Боғланган ёзув (чорвадор, чорва, осеменатор) ҳам шу ҳудудда бўлиши шарт. sql — FROM … WHERE x.id=$1 AND */
+const needs = (col, label, from, rules) => (type) => async (data, id) => {
+  if (data[col] != null && !(await one(`SELECT 1 FROM ${from} WHERE x.id=$1 AND ${rules[type](id)}`, [data[col]]))) throw new HttpError(403, `${label}: ${OUTSIDE.toLowerCase()}`);
+};
+const farmerIn = needs('farmer_id', 'Чорвадор', 'farmers x', inArea('x'));
+const inseminatorIn = needs('inseminator_id', 'Осеменатор', 'inseminators x', inArea('x'));
+const animalIn = needs('animal_id', 'Чорва', 'animals x JOIN farmers f ON f.id=x.farmer_id', inArea('f'));
+const serverIn = needs('inseminator_id', 'Осеменатор', 'inseminators x', servesArea('x'));
+/** Хизмат ҳудуди: менежер фақат ўз ҳудудини қўшади; администратор аввал берган бошқа ҳудудлар сақланади */
+const areasIn = (type) => async (_data, id, { row, body }) => {
+  if (!Array.isArray(body.areas)) return;
+  const key = (a) => `${a.region_id || ''}/${a.district_id || ''}`;
+  const had = new Set(row ? (await q('SELECT region_id, district_id FROM inseminator_areas WHERE inseminator_id=$1', [row])).map(key) : []);
+  for (const a of body.areas) if (a.region_id && !had.has(key(a)) && Number(a[`${type}_id`]) !== id) throw new HttpError(403, `Хизмат кўрсатиш манзили: ${OUTSIDE.toLowerCase()}`);
+};
+const all = (...checks) => async (...args) => {
+  for (const c of checks) await c(...args);
+};
+/** Осеменаторга тегишли жадваллар (хизмат, уруғ, буюртма) */
+const ofInseminator = area((_col, type) => {
+  const mine = inseminatorInArea('t.inseminator_id')[type];
+  return { see: mine, edit: mine, check: inseminatorIn(type) };
+});
+/** Чорвадорга тегишли жадваллар (чорва, тўлов) */
+const ofFarmer = area((col, type) => {
+  const mine = (id) => `EXISTS (SELECT 1 FROM farmers z WHERE z.id=t.farmer_id AND z.${col}=${id})`;
+  return { see: mine, edit: mine, check: farmerIn(type) };
+});
 
 /* ---------- Ҳудудлар ---------- */
 api.get('/regions', async (_req, res) => res.json(await q('SELECT * FROM regions ORDER BY id')));
@@ -40,7 +78,7 @@ api.get('/geo/:level/:id', async (req, res) => {
 api.use(
   '/breeds',
   crud('breeds', ['species', 'name_cyr', 'name_lat', 'name_ru', 'status'], {
-    scope: { farmer: { see: () => 'true' }, inseminator: { see: () => 'true' } },
+    scope: { farmer: { see: () => 'true' }, inseminator: { see: () => 'true' }, ...area(() => ({ see: () => 'true' })) },
     filters: { species: 't.species', status: 't.status' },
     search: ['t.name_cyr', 't.name_lat', 't.name_ru'],
     order: 't.species, t.name_cyr',
@@ -51,6 +89,7 @@ api.use(
 api.use(
   '/periods',
   crud('bio_periods', ['species', 'first_insem_min', 'first_insem_max', 'check1_min', 'check1_max', 'uzd_days', 'rectal_days', 'birth_min', 'birth_max'], {
+    scope: area(() => ({ see: () => 'true' })),
     order: 't.id',
     required: ['species'],
     validate: (d) => {
@@ -75,7 +114,10 @@ async function saveAreas(db, id, areas) {
 api.use(
   '/inseminators',
   crud('inseminators', INS_FIELDS, {
-    scope: { inseminator: { see: column('t.id') } }, // ўз картасини кўради; ҳудудини ўзи кенгайтириб ололмайди
+    scope: {
+      inseminator: { see: column('t.id') }, // ўз картасини кўради; ҳудудини ўзи кенгайтириб ололмайди
+      ...area((_col, type) => ({ see: servesArea('t')[type], edit: inArea('t')[type], check: all(placeIn(type), areasIn(type)) })),
+    },
     // year берилса — шу йилги хизматлар (жамланма ҳисобот билан бир хил чиқиши учун)
     select: (query) => `SELECT t.*, r.name AS region_name, d.name AS district_name,
       (SELECT count(*)::int FROM inseminations i WHERE i.inseminator_id=t.id${Number.isInteger(Number(query.year || NaN)) ? ` AND extract(year from i.insem_date)=${Number(query.year)}` : ''}) AS service_count,
@@ -110,7 +152,7 @@ api.use(
 api.use(
   '/services',
   crud('inseminator_services', ['inseminator_id', 'species', 'breed_id', 'price', 'info', 'photo', 'status', 'service_date'], {
-    scope: { inseminator: { see: column('t.inseminator_id'), own: 'inseminator_id' } },
+    scope: { inseminator: { see: column('t.inseminator_id'), own: 'inseminator_id' }, ...ofInseminator },
     select: `SELECT t.*, b.name_cyr AS breed_name, s.cnt AS used_count, s.total AS used_sum
       FROM inseminator_services t LEFT JOIN breeds b ON b.id=t.breed_id
       -- ёзувда нарх кўрсатилган бўлса ўша, бўлмаса хизмат нархи
@@ -126,7 +168,7 @@ api.use(
 api.use(
   '/farmers',
   crud('farmers', ['passport', 'birth_date', 'full_name', 'pinfl', 'region_id', 'district_id', 'mahalla', 'address', 'phone', 'location'], {
-    scope: { farmer: { see: column('t.id') }, inseminator: { see: servedFarmer('t'), hide: ['passport', 'pinfl', 'birth_date'] } },
+    scope: { farmer: { see: column('t.id') }, inseminator: { see: servedFarmer('t'), hide: ['passport', 'pinfl', 'birth_date'] }, ...area((_col, type) => ({ see: inArea('t')[type], edit: inArea('t')[type], check: placeIn(type) })) },
     select: `SELECT t.*, r.name AS region_name, d.name AS district_name,
       (SELECT count(*)::int FROM animals a WHERE a.farmer_id=t.id AND a.status='боқувда' AND a.species='қорамол') AS cattle_count,
       (SELECT count(*)::int FROM animals a WHERE a.farmer_id=t.id AND a.status='боқувда' AND a.species='қўй') AS sheep_count,
@@ -166,7 +208,7 @@ async function saveCalves(db, animalId, calves) {
 api.use(
   '/animals',
   crud('animals', ['farmer_id', 'species', 'breed_id', 'nickname', 'sex', 'tag_number', 'birth_year', 'color', 'notes', 'photo', 'status', 'last_calving_date', 'mother', 'father'], {
-    scope: { farmer: { see: column('t.farmer_id'), own: 'farmer_id' }, inseminator: { see: servedFarmer('f') } },
+    scope: { farmer: { see: column('t.farmer_id'), own: 'farmer_id' }, inseminator: { see: servedFarmer('f') }, ...ofFarmer },
     select: `SELECT t.*, b.name_cyr AS breed_name, f.full_name AS farmer_name,
       mb.name_cyr AS mother_breed, fb.name_cyr AS father_breed,
       (SELECT count(*)::int FROM calves c WHERE c.mother_id=t.id) AS calves_count,
@@ -305,6 +347,15 @@ api.use(
             throw new HttpError(403, 'Бу чорва сизнинг хизмат ҳудудингизда эмас');
         },
       },
+      ...area((col, type) => ({
+        see: inArea('f')[type],
+        edit: (id) => `EXISTS (SELECT 1 FROM animals za JOIN farmers z ON z.id=za.farmer_id WHERE za.id=t.animal_id AND z.${col}=${id})`,
+        check: all(animalIn(type), async (d, id, ctx) => {
+          // аввал ёзилган осеменатор ҳудуддан кетган бўлса ҳам, текширув натижасини киритиш мумкин
+          const old = ctx.row && (await one('SELECT inseminator_id FROM inseminations WHERE id=$1', [ctx.row]));
+          if (!old || Number(d.inseminator_id) !== old.inseminator_id) await serverIn(type)(d, id);
+        }),
+      })),
     },
     filters: {
       farmer_id: 'a.farmer_id',
@@ -358,7 +409,7 @@ async function syncBatchTx(db, b) {
 api.use(
   '/semen-batches',
   crud('semen_batches', BATCH_FIELDS, {
-    scope: { inseminator: { see: column('t.inseminator_id'), own: 'inseminator_id' } },
+    scope: { inseminator: { see: column('t.inseminator_id'), own: 'inseminator_id' }, ...ofInseminator },
     select: `SELECT t.*, b.name_cyr AS breed_name FROM semen_batches t LEFT JOIN breeds b ON b.id=t.breed_id`,
     filters: { inseminator_id: 't.inseminator_id' },
     order: 't.batch_date DESC, t.id DESC',
@@ -382,7 +433,7 @@ api.use(
 api.use(
   '/semen-transactions',
   crud('semen_transactions', ['inseminator_id', 'tx_date', 'tx_type', 'description', 'qty', 'price'], {
-    scope: { inseminator: { see: column('t.inseminator_id'), own: 'inseminator_id' } },
+    scope: { inseminator: { see: column('t.inseminator_id'), own: 'inseminator_id' }, ...ofInseminator },
     select: `SELECT t.*, t.qty * t.price AS amount FROM semen_transactions t`,
     filters: { inseminator_id: 't.inseminator_id', year: 'extract(year from t.tx_date)::int', tx_type: 't.tx_type' },
     order: 't.tx_date, t.id',
@@ -414,7 +465,7 @@ async function saveOrderItems(db, orderId, items) {
 api.use(
   '/orders',
   crud('semen_orders', ['inseminator_id', 'order_date', 'status', 'delivered_date', 'delivered_qty', 'delivered_sum'], {
-    scope: { inseminator: { see: column('t.inseminator_id'), own: 'inseminator_id' } },
+    scope: { inseminator: { see: column('t.inseminator_id'), own: 'inseminator_id' }, ...ofInseminator },
     select: `SELECT t.*, ins.full_name AS inseminator_name, ins.phone AS inseminator_phone,
       ins.region_id, ins.district_id, r.name AS region_name, d.name AS district_name,
       coalesce(it.qty,0) AS qty, coalesce(it.total,0) AS total, coalesce(it.items,'[]'::json) AS items
@@ -452,7 +503,8 @@ api.use(
   '/market',
   crud('market_listings', ['farmer_id', 'species', 'breed_id', 'region_id', 'district_id', 'full_name', 'phone', 'price', 'info', 'photo', 'status'], {
     // бозор ҳаммага очиқ, лекин ёпилган эълонлар фақат эгасига кўринади
-    scope: { farmer: { see: (id) => `(t.status='актив' OR t.farmer_id=${id})`, own: 'farmer_id' }, inseminator: { see: () => `t.status='актив'` } },
+    scope: { farmer: { see: (id) => `(t.status='актив' OR t.farmer_id=${id})`, own: 'farmer_id' }, inseminator: { see: () => `t.status='актив'` },
+      ...area((col, type) => ({ see: (id) => `(t.status='актив' OR t.${col}=${id})`, edit: inArea('t')[type], check: all(placeIn(type), farmerIn(type)) })) },
     select: `SELECT t.*, b.name_cyr AS breed_name, r.name AS region_name, d.name AS district_name
       FROM market_listings t LEFT JOIN breeds b ON b.id=t.breed_id
       LEFT JOIN regions r ON r.id=t.region_id LEFT JOIN districts d ON d.id=t.district_id`,
@@ -467,7 +519,7 @@ api.use(
 api.use(
   '/payments',
   crud('payments', ['farmer_id', 'pay_date', 'amount'], {
-    scope: { farmer: { see: column('t.farmer_id') } },
+    scope: { farmer: { see: column('t.farmer_id') }, ...ofFarmer },
     select: `SELECT t.*, f.full_name AS farmer_name, f.phone AS farmer_phone, f.region_id, f.district_id,
       s.start_date, s.end_date
       FROM payments t JOIN farmers f ON f.id=t.farmer_id
@@ -507,7 +559,7 @@ api.use(
 api.use(
   '/subscriptions',
   crud('subscriptions', ['farmer_id', 'sub_date', 'amount', 'start_date', 'end_date'], {
-    scope: { farmer: { see: column('t.farmer_id') } },
+    scope: { farmer: { see: column('t.farmer_id') }, ...ofFarmer },
     select: `SELECT t.*, f.full_name AS farmer_name FROM subscriptions t JOIN farmers f ON f.id=t.farmer_id`,
     filters: { farmer_id: 't.farmer_id', year: 'extract(year from t.sub_date)::int' },
     order: 't.sub_date DESC, t.id DESC',

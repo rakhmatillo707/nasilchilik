@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { api, useApi, qs, canDo, CUR_YEAR, fmtNum } from '../api.js';
+import { api, area, useApi, qs, canDo, CUR_YEAR, fmtNum } from '../api.js';
 import { DateInput, YearInput, YearSelect } from './date.jsx';
 import { Select, Combo } from './select.jsx';
 import { PhotoInput, Trash } from './photo.jsx';
@@ -801,8 +801,9 @@ export function RowActions({ onEdit, onDelete, children }) {
 /* ---------- Иерархия: Республика → Вилоят → Туман ---------- */
 export function useDrill() {
   const [sp, setSp] = useSearchParams();
-  const region = sp.get('region') || '';
-  const district = sp.get('district') || '';
+  // ҳудуд менежерида ўз вилояти ёки туманидан юқорига чиқилмайди
+  const region = String(area()?.region_id || sp.get('region') || '');
+  const district = String(area()?.district_id || sp.get('district') || '');
   const year = sp.get('year') || String(CUR_YEAR);
   const go = (patch) => {
     const next = new URLSearchParams(sp);
@@ -829,6 +830,12 @@ export function Crumbs({ items }) {
   );
 }
 
+/** Формадаги вилоят ва туман: ҳудуд менежерида ўзиники танланган ва ўзгармайди */
+export const placeFields = (region, district) => [
+  { name: 'region_id', type: 'region', disabled: !!area(), ...region },
+  { name: 'district_id', type: 'district', disabled: !!area()?.district_id, ...district },
+];
+
 /** Вилоят/туман номлари ва навигация "нон увоқлари" */
 const geoNames = new Map(); // босилган қатор номи дарҳол сарлавҳада чиқиши учун
 export function useGeoNames(region, district) {
@@ -841,8 +848,9 @@ export function useGeoNames(region, district) {
 export function DrillCrumbs({ drill, base = [] }) {
   const { region, district, go } = drill;
   const { regionName, districtName } = useGeoNames(region, district);
-  const items = [...base, { label: 'Республика', onClick: region ? () => go({ region: '', district: '' }) : null }];
-  if (region) items.push({ label: regionName, onClick: district ? () => go({ district: '' }) : null });
+  const items = [...base];
+  if (!area()) items.push({ label: 'Республика', onClick: region ? () => go({ region: '', district: '' }) : null });
+  if (region) items.push({ label: regionName, onClick: district && !area()?.district_id ? () => go({ district: '' }) : null });
   if (district) items.push({ label: districtName });
   return <Crumbs items={items} />;
 }

@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { pool, q, one, tx } from './db.js';
 import { HttpError } from './crud.js';
 import { CLICK_ON } from './click.js';
-import { LINK, OWN, SCOPE_ACCESS, scopeType } from './scope.js';
+import { LINK, SCOPE_ACCESS, scopeType } from './scope.js';
 
 /*
  * Амаллар (farmers.view, billing.create …) — серверда текшириладиган энг майда ҳуқуқлар (guard, need). Улар сайтда кўринмайди.
@@ -21,6 +21,7 @@ const GRANTABLE = of(Object.keys(ACTIONS));
 const ALL = [ADMIN_PERM, ...GRANTABLE];
 const WORK = of(WORK_KEYS);
 const VIEW = of(WORK_KEYS, ['view']);
+const AREA = [...of(WORK_KEYS.filter((k) => k !== 'data'), ['view', 'create', 'update']), 'data.view'];
 
 /** Асосий рухсатлар: [коди, номи, очадиган амаллари] */
 const PERMISSIONS = [
@@ -38,6 +39,11 @@ const PERMISSIONS = [
   // «фақат ўзиники» (scope.js): ролга ёлғиз ўзи берилади, ўчириш ҳуқуқи йўқ
   ['inseminator.own', 'Осеменатор: фақат ўз иши', [...of(['inseminators', 'inseminations', 'semen'], ['view', 'create', 'update']), ...of(['farmers', 'status', 'market'], ['view'])]],
   ['farmer.own', 'Чорвадор: фақат ўз чорваси', [...of(['farmers', 'market'], ['view', 'create', 'update']), ...of(['inseminations', 'status', 'billing'], ['view'])]],
+  // ҳудуд менежерлари (scope.js): ҳамма бўлимда ишлайди, лекин фақат ўз ҳудудида; маълумотномани фақат кўради, ўчириш ҳуқуқи йўқ
+  ['region.own', 'Вилоят менежери: фақат ўз вилояти', AREA],
+  ['district.own', 'Туман менежери: фақат ўз тумани', AREA],
+  ['billing.work', 'Бухгалтер: тўлов ва обуналар', of(['billing'], ['view', 'create', 'update'])],
+  ['semen.work', 'Уруғ омбори: уруғ ҳисоби ва буюртмалар', of(['semen'], ['view', 'create', 'update'])],
 ];
 /** Асосий роллар (ўчирилмайди) ва биринчи марта қўшиладиган тайёр роллар: [коди, номи, рухсати] */
 const SYSTEM_ROLES = [
@@ -47,18 +53,25 @@ const SYSTEM_ROLES = [
 ];
 const READY_ROLES = [
   ['owner', 'Раҳбар', ['product.owner']],
-  ['users_list', 'Фойдаланувчилар рўйхати', ['users.view']],
-  ['users_create', 'Фойдаланувчи қўшиш', ['users.create']],
-  ['users_update', 'Фойдаланувчини таҳрирлаш', ['users.update']],
-  ['users_password', 'Паролни алмаштириш', ['users.password']],
-  ['users_delete', 'Фойдаланувчини ўчириш', ['users.delete']],
-  ['roles_add', 'Роль қўшиш', ['roles.manage']],
 ];
+/** Аввалги тайёр роллар: лавозим эмас, битта амал эди. Рухсати рўйхатда қолади, роль эса ишлатилмаган бўлса олиб ташланади */
+const OLD_ROLES = [['users_list', 'users.view'], ['users_create', 'users.create'], ['users_update', 'users.update'], ['users_password', 'users.password'], ['users_delete', 'users.delete'], ['roles_add', 'roles.manage']];
 /** Excel'даги роллар. Менежер аризаларни ҳам кўради ва осеменатор, чорвадорга логин очади */
 const EXCEL_ROLES = [
   ['manager', 'Менежер', ['user.work', 'users.view', 'users.create']],
   ['inseminator', 'Осеменатор', ['inseminator.own']],
   ['farmer', 'Чорвадор', ['farmer.own']],
+];
+const STAFF_ROLES = [
+  ['region_manager', 'Вилоят менежери', ['region.own']],
+  ['district_manager', 'Туман менежери', ['district.own']],
+  ['accountant', 'Бухгалтер', ['billing.work']],
+  ['storekeeper', 'Уруғ омбори ходими', ['semen.work']],
+];
+/** Кейин қўшилган тўпламлар: аввал ўрнатилган базага бир марта қўшилади. Белгиси — биринчи рухсат базада борми */
+const ADDED = [
+  [['farmer.own', 'inseminator.own'], EXCEL_ROLES],
+  [['region.own', 'district.own', 'billing.work', 'semen.work'], STAFF_ROLES],
 ];
 
 const catalog = async (db = pool) => new Map((await db.query('SELECT * FROM permissions ORDER BY is_system DESC, id')).rows.map((p) => [p.code, p]));
@@ -85,11 +98,18 @@ export async function loadUser(id) {
   if (u) {
     u.permissions = effective(u.role, u.role_perms, u.role_active, cat);
     const type = scopeType(u.role_perms);
-    u.scope = u.role !== 'admin' && type ? { type, id: u[LINK[type]] } : null;
+    u.scope = u.role !== 'admin' && type ? { type, id: u[LINK[type]], ...(type === 'district' && { region_id: u.region_id }) } : null;
     u.needs_payment = CLICK_ON && u.unpaid && u.role !== 'admin'; // администратор ўзини тўсиб қўймасин
   }
   return u;
 }
+
+const LINK_TEXT = {
+  farmer: ['Бу логин қайси чорвадорники эканини танланг', 'Бундай чорвадор топилмади'],
+  inseminator: ['Бу логин қайси осеменаторники эканини танланг', 'Бундай осеменатор топилмади'],
+  region: ['Менежер қайси вилоятга масъул эканини танланг', 'Бундай вилоят топилмади'],
+  district: ['Менежер қайси туманга масъул эканини танланг', 'Бундай туман топилмади'],
+};
 
 /** Роль рухсатлари me'никидан ошмайдими: ҳеч ким ўзидан кучлироқ ролни бера олмайди ва бошқара олмайди */
 const within = (me, role, codes, cat) => me.permissions.includes(ADMIN_PERM) || (role !== 'admin' && [...expand(codes, cat)].every((c) => me.permissions.includes(c)));
@@ -100,17 +120,18 @@ const within = (me, role, codes, cat) => me.permissions.includes(ADMIN_PERM) || 
  */
 export async function linkFor(role, body = {}, old = {}) {
   const type = role === 'admin' ? null : scopeType((await one('SELECT permissions FROM roles WHERE code=$1', [role]))?.permissions);
-  const link = { farmer_id: null, inseminator_id: null };
+  const link = Object.fromEntries(Object.values(LINK).map((c) => [c, null]));
   if (!type) return link;
   const col = LINK[type];
   const id = Number(body[col] === undefined ? old[col] : body[col]);
   if (!Number.isInteger(id) || id <= 0) {
     // картаси ўчирилган одамни ҳам таҳрирлаш (масалан блоклаш) мумкин бўлсин
     if (body[col] === undefined && old.role === role) return link;
-    throw new HttpError(400, type === 'farmer' ? 'Бу логин қайси чорвадорники эканини танланг' : 'Бу логин қайси осеменаторники эканини танланг');
+    throw new HttpError(400, LINK_TEXT[type][0]);
   }
-  if (!(await one(`SELECT id FROM ${type}s WHERE id=$1`, [id]))) throw new HttpError(400, type === 'farmer' ? 'Бундай чорвадор топилмади' : 'Бундай осеменатор топилмади');
-  return { ...link, [col]: id };
+  const row = await one(`SELECT * FROM ${type}s WHERE id=$1`, [id]);
+  if (!row) throw new HttpError(400, LINK_TEXT[type][1]);
+  return { ...link, [col]: id, ...(type === 'district' && { region_id: row.region_id }) };
 }
 
 /** Фойдаланувчига фақат мавжуд, фаол ва ўзиникидан кучли бўлмаган роль берилади */
@@ -121,7 +142,7 @@ export async function checkRole(me, code) {
 }
 /** Рухсатлари ўзиникидан кўп фойдаланувчига тегиб бўлмайди (масалан администратор пароли) */
 export async function checkTarget(me, id) {
-  const u = await one('SELECT u.id, u.role, u.farmer_id, u.inseminator_id, r.permissions FROM users u LEFT JOIN roles r ON r.code=u.role WHERE u.id=$1', [id]);
+  const u = await one('SELECT u.id, u.role, u.farmer_id, u.inseminator_id, u.region_id, u.district_id, r.permissions FROM users u LEFT JOIN roles r ON r.code=u.role WHERE u.id=$1', [id]);
   if (!u) throw new HttpError(404, 'Топилмади');
   if (u.id !== me.id && !within(me, u.role, u.permissions, await catalog())) throw new HttpError(403, 'Бу фойдаланувчининг рухсатлари сизникидан кўп');
   return u;
@@ -132,11 +153,14 @@ export async function ensureRoles() {
   await tx(async (db) => {
     const cat = await catalog(db);
     if (!cat.has('user.work')) await firstSetup(db, cat);
-    else if (!cat.has('farmer.own')) {
-      // аввал ўрнатилган базага Excel роллари бир марта қўшилади: кейин ўчирилса, қайтиб чиқмайди
-      for (const [code, name, grants] of PERMISSIONS.filter(([c]) => OWN[c]))
-        await db.query('INSERT INTO permissions(code, name, grants, is_system) VALUES ($1,$2,$3,true) ON CONFLICT DO NOTHING', [code, name, grants]);
-      for (const [code, name, perms] of EXCEL_ROLES) await db.query('INSERT INTO roles(code, name, permissions) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [code, name, perms]);
+    else {
+      if (!cat.has('region.own')) for (const [code, perm] of OLD_ROLES) await db.query('DELETE FROM roles r WHERE r.code=$1 AND r.permissions=$2 AND NOT EXISTS (SELECT 1 FROM users u WHERE u.role=r.code)', [code, [perm]]);
+      for (const [codes, roles] of ADDED) {
+        if (cat.has(codes[0])) continue; // роль кейин ўчирилса, қайтиб чиқмайди
+        for (const [code, name, grants] of PERMISSIONS.filter(([c]) => codes.includes(c)))
+          await db.query('INSERT INTO permissions(code, name, grants, is_system) VALUES ($1,$2,$3,true) ON CONFLICT DO NOTHING', [code, name, grants]);
+        for (const [code, name, perms] of roles) await db.query('INSERT INTO roles(code, name, permissions) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [code, name, perms]);
+      }
     }
     // очадиган амаллари кодда белгиланади — янги бўлим қўшилса, ўзи янгиланади
     for (const [code, name, grants] of PERMISSIONS)
@@ -153,7 +177,7 @@ async function firstSetup(db, old) {
   const cat = await catalog(db);
 
   const roles = (await db.query('SELECT * FROM roles')).rows;
-  for (const [code, name, perms] of [...SYSTEM_ROLES, ...READY_ROLES, ...EXCEL_ROLES]) {
+  for (const [code, name, perms] of [...SYSTEM_ROLES, ...READY_ROLES, ...EXCEL_ROLES, ...STAFF_ROLES]) {
     const system = SYSTEM_ROLES.some((r) => r[0] === code);
     if (!roles.some((r) => r.code === code)) await db.query('INSERT INTO roles(code, name, permissions, is_system) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING', [code, name, perms, system]);
     else if (system) await db.query('UPDATE roles SET name=$2 WHERE code=$1 AND lower(name)=lower($2)', [code, name]); // номи бош ҳарфдан

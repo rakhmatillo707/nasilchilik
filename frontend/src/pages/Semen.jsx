@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, useApi, qs, scope, fmtDate, fmtNum, today, CUR_YEAR, SPECIES } from '../api.js';
+import { api, area, useApi, qs, scope, fmtDate, fmtNum, today, CUR_YEAR, SPECIES } from '../api.js';
 import {
   NumInput,
   DrillReport, PageLoading, Select, Trash, ask, Table, FormModal, RowActions, confirmDelete, PageHeader, Crumbs, StatusBadge, Tabs, YearSelect, FormGrid, RegionSelect, BreedSelect, FarmerPicker,
@@ -98,11 +98,11 @@ function AllOrders() {
   const { data, loading } = useApi(`/orders${qs({ region_id: region, status, year })}`, []);
   return (
     <div>
-      <PageHeader title="Республика бўйича уруғ учун буюртмалар">
+      <PageHeader title={area() ? 'Уруғ учун буюртмалар' : 'Республика бўйича уруғ учун буюртмалар'}>
         <YearSelect value={year} onChange={setYear} />
       </PageHeader>
       <div className="toolbar">
-        <RegionSelect empty="барча вилоятлар" value={region} onChange={setRegion} />
+        {!area() && <RegionSelect empty="барча вилоятлар" value={region} onChange={setRegion} />}
         <Select empty="барча ҳолатлар" options={['актив', 'етказилди', 'бекор қилинди']} value={status} onChange={setStatus} />
       </div>
       <Table loading={loading} rows={data} totals columns={orderColumns(true)} onOpen={(r) => nav(`/semen/inseminator/${r.inseminator_id}?tab=orders`)} />

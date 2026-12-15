@@ -257,6 +257,9 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INT NOT NULL DEFAULT 0;
 -- «Фақат ўзиники» роллари (scope.js): бу логин қайси чорвадор ёки осеменатор картасига тегишли
 ALTER TABLE users ADD COLUMN IF NOT EXISTS farmer_id INT REFERENCES farmers(id) ON DELETE SET NULL;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS inseminator_id INT REFERENCES inseminators(id) ON DELETE SET NULL;
+-- Вилоят ва туман менежери: қайси ҳудудга масъул (туман менежерида иккаласи ҳам тўлдирилади)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS region_id INT REFERENCES regions(id) ON DELETE SET NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS district_id INT REFERENCES districts(id) ON DELETE SET NULL;
 
 -- Роллар: рухсатлар рўйхати ва асосий роллар roles.js да
 CREATE TABLE IF NOT EXISTS roles (

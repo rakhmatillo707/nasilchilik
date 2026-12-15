@@ -1,15 +1,20 @@
 import { Router } from 'express';
 import { q } from './db.js';
 import { INSEM_SELECT } from './routes.js';
-import { column, scopeSql, servedFarmer } from './scope.js';
+import { column, inArea, scopeSql, servedFarmer } from './scope.js';
 
 const r = Router();
 
 /** «Фақат ўзиники» роллари учун қўшимча шарт; қоидаси йўқ рол ҳеч нарса кўрмайди */
 const only = (req, rules) => scopeSql(req.user.scope, rules);
-const FARMERS = { farmer: column('f.id'), inseminator: servedFarmer('f') };
-const INSEMS = { farmer: column('x.farmer_id'), inseminator: column('x.inseminator_id') };
-const ANIMALS = { farmer: column('a.farmer_id'), inseminator: column('li.inseminator_id') }; // осеменаторга — охирги марта ўзи уруғлантирганлари
+const FARMERS = { farmer: column('f.id'), inseminator: servedFarmer('f'), ...inArea('f') };
+const INSEMINATORS = { inseminator: column('ins.id'), ...inArea('ins') };
+// ҳудуд менежерига жамланмада фақат ўз вилояти ёки тумани қатори чиқади
+const EVERY = { farmer: () => 'true', inseminator: () => 'true' };
+const REGIONS = { ...EVERY, region: column('id'), district: (id) => `id = (SELECT region_id FROM districts WHERE id=${id})` };
+const DISTRICTS = { ...EVERY, region: column('region_id'), district: column('id') };
+const INSEMS = { farmer: column('x.farmer_id'), inseminator: column('x.inseminator_id'), ...inArea('x') };
+const ANIMALS = { farmer: column('a.farmer_id'), inseminator: column('li.inseminator_id'), ...inArea('f') }; // осеменаторга — охирги марта ўзи уруғлантирганлари
 
 const yearOf = (req) => Number(req.query.year) || new Date().getFullYear();
 
@@ -27,10 +32,10 @@ async function aggregate(req, base, aggs) {
   const baseSql = base(ph);
   let groupSql, key;
   if (req.query.region_id) {
-    groupSql = `SELECT id, name, sort_order AS sort FROM districts WHERE region_id = ${ph(req.query.region_id)}`;
+    groupSql = `SELECT id, name, sort_order AS sort FROM districts WHERE region_id = ${ph(req.query.region_id)} AND ${only(req, DISTRICTS)}`;
     key = 'district_id';
   } else {
-    groupSql = `SELECT id, name, id AS sort FROM regions`;
+    groupSql = `SELECT id, name, id AS sort FROM regions WHERE ${only(req, REGIONS)}`;
     key = 'region_id';
   }
   return q(
@@ -56,7 +61,7 @@ r.get('/inseminators', async (req, res) => {
        FROM inseminators ins
        LEFT JOIN inseminations i ON i.inseminator_id=ins.id AND extract(year from i.insem_date)=${y}
        LEFT JOIN animals a ON a.id=i.animal_id
-       WHERE ${only(req, { inseminator: column('ins.id') })}
+       WHERE ${only(req, INSEMINATORS)}
        GROUP BY ins.id`;
     },
     [
@@ -141,7 +146,7 @@ const semenBase = (req) => (ph) => {
       coalesce(sum(t.qty) FILTER (WHERE extract(year from t.tx_date)=${y} AND t.tx_type='кирим'),0) AS bought,
       coalesce(sum(t.qty) FILTER (WHERE extract(year from t.tx_date)=${y} AND t.tx_type='чиқим'),0) AS used
     FROM inseminators ins LEFT JOIN semen_transactions t ON t.inseminator_id=ins.id
-    WHERE ${only(req, { inseminator: column('ins.id') })}
+    WHERE ${only(req, INSEMINATORS)}
     GROUP BY ins.id`;
 };
 
@@ -290,7 +295,7 @@ r.get('/billing', async (req, res) => {
     await aggregate(
       req,
       (ph) => `SELECT p.id, p.farmer_id, p.amount, f.region_id, f.district_id
-        FROM payments p JOIN farmers f ON f.id=p.farmer_id WHERE extract(year from p.pay_date)=${ph(yearOf(req))} AND ${only(req, { farmer: column('f.id') })}`,
+        FROM payments p JOIN farmers f ON f.id=p.farmer_id WHERE extract(year from p.pay_date)=${ph(yearOf(req))} AND ${only(req, { farmer: column('f.id'), ...inArea('f') })}`,
       ['count(DISTINCT b.farmer_id)::int AS users', 'coalesce(sum(b.amount),0)/1e6 AS amount']
     )
   );

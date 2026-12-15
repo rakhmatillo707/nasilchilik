@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, can, useApi, fmtDate, session } from '../api.js';
 import { PHONE } from './Farmers.jsx';
-import { FarmerPicker, toast, Table, PageHeader, FormModal, RowActions, confirmDelete, Badge, Phone } from '../components/ui.jsx';
+import { FarmerPicker, FormGrid, toast, Table, PageHeader, FormModal, RowActions, confirmDelete, Badge, Phone } from '../components/ui.jsx';
 
 /** Танлаш учун фаол роллар; ҳозиргиси фаол бўлмаса ҳам рўйхатда туради */
 export const roleOpts = (roles, current) => roles.filter((r) => (r.is_active && r.allowed) || r.code === current).map((r) => ({ value: r.code, label: r.name }));
@@ -16,9 +16,22 @@ const LINKS = {
   farmer: { col: 'farmer_id', label: 'қайси чорвадор', endpoint: '/farmers' },
   inseminator: { col: 'inseminator_id', label: 'қайси осеменатор', endpoint: '/inseminators', placeholder: 'Осеменаторни қидириш: ФИШ, тел, паспорт…' },
 };
-/** Осеменатор ёки чорвадор роли танланса: логин қайси картага тегишли (фойдаланувчи формаси ва ариза тасдиқлашда) */
+/** Осеменатор ёки чорвадор роли танланса: логин қайси картага тегишли; ҳудуд менежерида — қайси вилоят ёки туман (фойдаланувчи формаси ва ариза тасдиқлашда) */
 export function LinkField({ roles, state, set }) {
-  const link = LINKS[roles.find((r) => r.code === state.role)?.scope];
+  const type = roles.find((r) => r.code === state.role)?.scope;
+  if (type === 'region' || type === 'district')
+    return (
+      <>
+        <FormGrid
+          cols={type === 'region' ? 1 : 2}
+          value={state}
+          onChange={set}
+          fields={[{ name: 'region_id', label: 'қайси вилоят', type: 'region', required: true }, type === 'district' && { name: 'district_id', label: 'қайси туман', type: 'district', required: true }]}
+        />
+        <small className="muted">Менежер фақат шу {type === 'region' ? 'вилоят' : 'туман'} маълумотларини кўради ва ўзгартиради.</small>
+      </>
+    );
+  const link = LINKS[type];
   if (!link) return null;
   const picked = state[link.col];
   return (

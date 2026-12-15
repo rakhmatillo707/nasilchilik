@@ -69,9 +69,10 @@ export function buildWhere(query, filters = {}, search = []) {
  * validate(data, body) — сақлашдан олдинги текширув; data'ни тўғрилаши ҳам мумкин
  * guard(id, method) — ўзгартириш/ўчириш мумкин бўлмаса HttpError ташлайди
  * remove(id) — ўчириш билан бирга бошқа жадваллар ҳам янгиланса
- * scope — «фақат ўзиники» роллари учун: { farmer: { see: (id) => sql, own, hide, check }, inseminator: … }
- *   see — қайси қаторлар кўринади; own — эгаси ёзиладиган устун (бўлмаса фақат кўради);
- *   hide — кўрсатилмайдиган устунлар; check(data, id) — сақлашдан олдинги қўшимча текширув
+ * scope — «фақат ўзиники» роллари ва ҳудуд менежерлари учун: { farmer: { see: (id) => sql, own, edit, hide, check }, region: … }
+ *   see — қайси қаторлар кўринади; own — эгаси ёзиладиган устун; edit: (id) => sql — own ўрнига, қайси қаторлар ўзгаради (фақат t жадвали);
+ *   own ҳам, edit ҳам бўлмаса фақат кўради; hide — кўрсатилмайдиган устунлар;
+ *   check(data, id, { row, body }) — сақлашдан олдинги қўшимча текширув; row — ўзгартирилаётган ёзув id'си
  */
 export function crud(table, fields, opts = {}) {
   const { select = `SELECT t.* FROM ${table} t`, filters = {}, search = [], order = 't.id DESC', required = [] } = opts;
@@ -85,14 +86,15 @@ export function crud(table, fields, opts = {}) {
   const mine = async (req, id) => {
     const rule = ruleOf(req);
     if (!rule) return;
-    if (!rule.own) throw new HttpError(403, 'Сизда бу амал учун рухсат йўқ');
-    if (id !== undefined && !(await one(`SELECT 1 FROM ${table} t WHERE t.id=$1 AND t.${rule.own}=$2`, [id, req.user.scope.id]))) throw new HttpError(404, 'Топилмади');
+    if (!rule.own && !rule.edit) throw new HttpError(403, 'Сизда бу амал учун рухсат йўқ');
+    const cond = rule.edit || ((v) => `t.${rule.own}=${v}`);
+    if (id !== undefined && !(await one(`SELECT 1 FROM ${table} t WHERE t.id=$1 AND ${scopeSql(req.user.scope, { [req.user.scope.type]: cond })}`, [id]))) throw new HttpError(404, 'Топилмади');
   };
   const stamp = async (req, data) => {
     const rule = ruleOf(req);
     if (!rule) return;
-    data[rule.own] = req.user.scope.id;
-    await rule.check?.(data, req.user.scope.id);
+    if (rule.own) data[rule.own] = req.user.scope.id;
+    await rule.check?.(data, req.user.scope.id, { row: req.params.id, body: req.body });
   };
 
   r.get('/', async (req, res) => {
@@ -110,7 +112,7 @@ export function crud(table, fields, opts = {}) {
 
   r.post('/', async (req, res) => {
     await mine(req);
-    if (ruleOf(req)) req.body = { ...req.body, [ruleOf(req).own]: req.user.scope.id };
+    if (ruleOf(req)?.own) req.body = { ...req.body, [ruleOf(req).own]: req.user.scope.id };
     for (const f of required) if (req.body[f] === undefined || req.body[f] === '' || req.body[f] === null) throw new HttpError(400, `Мажбурий майдон: ${f}`);
     const data = pick(req.body, fields);
     opts.validate?.(data, req.body);

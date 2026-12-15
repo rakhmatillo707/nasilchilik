@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { api, useApi, qs, scope, session, fmtNum, fmtDate, SPECIES } from '../api.js';
-import { Select, StatusBadge, PageLoading, Empty, PageHeader, FormModal, SearchBox, RegionSelect, DistrictSelect, BreedSelect, confirmDelete, RowActions, useRowFx } from '../components/ui.jsx';
+import { api, area, useApi, qs, scope, session, fmtNum, fmtDate, SPECIES } from '../api.js';
+import { Select, StatusBadge, PageLoading, Empty, PageHeader, FormModal, SearchBox, RegionSelect, DistrictSelect, placeFields, BreedSelect, confirmDelete, RowActions, useRowFx } from '../components/ui.jsx';
 import { PHONE } from './Farmers.jsx';
 import { isMobile } from '../components/popover.jsx';
 
@@ -20,13 +20,15 @@ export default function MarketPage() {
   const [edit, setEdit] = useState(null);
   const fx = useRowFx(data, !loading);
   const me = scope();
+  // бозор ҳаммага кўринади, ҳудуд менежери эса фақат ўз ҳудудидаги эълонни ўзгартиради
+  const inMyArea = (m) => Object.entries(area() || {}).every(([k, v]) => m[k] === v);
   // чорвадор эълонни ўз номидан беради
   const owner = me ? { full_name: session.user?.full_name, phone: session.user?.phone } : {};
 
   return (
     <div>
       <PageHeader title="Маркетплейс — чорва савдоси">
-        <button className="btn btn-primary" onClick={() => setEdit({ species: 'қорамол', status: 'актив', ...owner, region_id: f.region_id, district_id: f.district_id })}>
+        <button className="btn btn-primary" onClick={() => setEdit({ species: 'қорамол', status: 'актив', ...owner, region_id: f.region_id, district_id: f.district_id, ...area() })}>
           + Эълон қўшиш
         </button>
       </PageHeader>
@@ -72,7 +74,7 @@ export default function MarketPage() {
                 </div>
                 <div className="card-foot">
                   <span className="muted small">{fmtDate(m.created_at)}</span>
-                  {(!me || m.farmer_id === me.id) && <RowActions onEdit={() => setEdit(m)} onDelete={() => confirmDelete(`/market/${m.id}`, reload)} />}
+                  {(me ? m.farmer_id === me.id : inMyArea(m)) && <RowActions onEdit={() => setEdit(m)} onDelete={() => confirmDelete(`/market/${m.id}`, reload)} />}
                 </div>
               </div>
             </div>
@@ -86,8 +88,7 @@ export default function MarketPage() {
           fields={[
             { name: 'species', label: 'тури', type: 'select', options: SPECIES, required: true },
             { name: 'breed_id', label: 'зоти', type: 'breed' },
-            { name: 'region_id', label: 'вилояти', type: 'region' },
-            { name: 'district_id', label: 'тумани', type: 'district' },
+            ...placeFields({ label: 'вилояти' }, { label: 'тумани' }),
             { name: 'full_name', label: 'ФИШ', required: true },
             { name: 'phone', label: 'тел', required: true, ...PHONE },
             { name: 'price', label: 'баҳоси, сўм', type: 'number' },

@@ -29,8 +29,14 @@ export const session = {
 /* ---------- рухсатлар (рўйхати: backend/src/roles.js; сервер ҳам текширади) ---------- */
 export const ADMIN = 'system.admin';
 export const can = (perm, user = session.user) => !!user?.permissions?.includes(perm);
+const isArea = (s) => ['region', 'district'].includes(s?.type);
 /** «Фақат ўзиники» роли: { type: 'farmer' | 'inseminator', id } ёки null (backend/src/scope.js) */
-export const scope = (user = session.user) => user?.scope || null;
+export const scope = (user = session.user) => (isArea(user?.scope) ? null : user?.scope || null);
+/** Ҳудуд менежери: { region_id, district_id } (вилоят менежерида district_id йўқ) ёки null */
+export const area = (user = session.user) => {
+  const s = user?.scope;
+  return !isArea(s) ? null : s.type === 'region' ? { region_id: s.id } : { region_id: s.region_id, district_id: s.id };
+};
 /** Бу рольда рўйхат ўрнига тўғри ўз саҳифаси очиладиган бўлимлар ва уларнинг номи */
 const OWN_PAGES = {
   farmer: {

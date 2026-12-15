@@ -131,6 +131,7 @@ export function RolesPage() {
   const open = (r) =>
     r.code === 'admin' ? toast('Администратор роли ўзгартирилмайди') : r.allowed ? setEdit({ ...r, is_active: String(r.is_active) }) : toast('Бу ролда ўзингизда йўқ рухсатлар бор', 'err');
   const closed = (saved) => (setEdit(null), saved && list.reload());
+  const remove = (r) => (r.users_count ? toast(`«${r.name}» роли ${r.users_count} та фойдаланувчига берилган. Аввал уларга бошқа роль беринг`, 'err') : confirmDelete(`/roles/${r.id}`, list.reload));
   return (
     <ListPage
       title="Роллар"
@@ -142,6 +143,20 @@ export function RolesPage() {
       columns={[
         { key: 'name', label: 'номи' },
         { key: 'permissions', label: 'рухсатлари', render: (r) => <PermissionLines perms={perms.filter((p) => r.permissions.includes(p.code))} /> },
+        { key: 'users_count', label: 'фойдаланувчилар', width: 130 },
+        {
+          key: 'del',
+          label: '',
+          width: 110,
+          render: (r) =>
+            r.is_system ? (
+              <span className="muted small" title="Тизим шу ролга таянади, уни ўчириб бўлмайди">асосий</span>
+            ) : r.allowed ? (
+              <button type="button" className="link-del" onClick={(e) => (e.stopPropagation(), remove(r))}>
+                ўчириш
+              </button>
+            ) : null,
+        },
       ]}
     >
       {edit && (

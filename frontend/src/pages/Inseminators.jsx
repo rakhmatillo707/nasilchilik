@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, useApi, qs, scope, fmtDate, fmtNum, SPECIES, EDUCATION } from '../api.js';
 import {
-  DrillReport, PageLoading, Phone, Trash, InfoCard, Table, FormModal, RowActions, confirmDelete, SearchBox, Tabs, PageHeader, Crumbs, StatusBadge, RegionSelect, DistrictSelect, useDrill,
+  DrillReport, PageLoading, Phone, Trash, InfoCard, Table, FormModal, RowActions, confirmDelete, SearchBox, Tabs, PageHeader, Crumbs, StatusBadge, RegionSelect, DistrictSelect, placeFields, useDrill,
 } from '../components/ui.jsx';
 import { PASSPORT, PINFL, PHONE, LOCATION } from './Farmers.jsx';
 
@@ -89,8 +89,7 @@ export function InseminatorForm({ initial, onClose }) {
         { name: 'phone', label: 'телефон рақами', ...PHONE },
         { name: 'education', label: 'маълумоти', type: 'select', options: EDUCATION },
         { type: 'spacer', name: '_sp' },
-        { name: 'region_id', label: 'савдо нуқтаси вилояти', type: 'region', required: true },
-        { name: 'district_id', label: 'тумани', type: 'district', required: true },
+        ...placeFields({ label: 'савдо нуқтаси вилояти', required: true }, { label: 'тумани', required: true }),
         { name: 'address', label: 'савдо нуқтаси манзили' },
         { name: 'location', label: 'локацияси', ...LOCATION },
         { name: 'certificate', label: 'сертификат санаси ва рақами' },
@@ -118,7 +117,7 @@ function AreasEditor({ areas, onChange }) {
           </button>
         </div>
       ))}
-      <button type="button" className="btn btn-sm" onClick={() => onChange([...areas, { region_id: '', district_id: '' }])}>
+      <button type="button" className="btn btn-sm" onClick={() => onChange([...areas, { region_id: '', district_id: '', ...area() }])}>
         + қўшиш
       </button>
     </fieldset>

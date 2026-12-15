@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { api, can, canDo, ownPage, scope, session, useApi } from './api.js';
+import { api, area, can, canDo, ownPage, session, useApi } from './api.js';
 import { PageLoading, Toaster } from './components/ui.jsx';
 import { ConfirmHost } from './components/dialog.jsx';
 import { InstallButton } from './components/install.jsx';
@@ -82,8 +82,8 @@ export default function App() {
     );
 
   const menu = MENU.filter((m) => can(m.perm, user)).map((m) => ({ ...m, label: ownPage(m.to, user)?.label || m.label }));
-  const unlinked = scope(user) && !scope(user).id; // логин ҳали чорвадор ёки осеменатор картасига боғланмаган
-  const page = (perm, el) => (unlinked ? <div className="empty-page">Логинингиз ҳали картангизга боғланмаган. Администраторга мурожаат қилинг.</div> : can(perm, user) ? el : <div className="empty-page">Бу бўлимга рухсатингиз йўқ. Керак бўлса, администраторга мурожаат қилинг.</div>);
+  const unlinked = user.scope && !user.scope.id; // логин ҳали картага ёки ҳудудга боғланмаган
+  const page = (perm, el) => (unlinked ? <div className="empty-page">Логинингиз ҳали {area(user) ? 'ҳудудга' : 'картангизга'} боғланмаган. Администраторга мурожаат қилинг.</div> : can(perm, user) ? el : <div className="empty-page">Бу бўлимга рухсатингиз йўқ. Керак бўлса, администраторга мурожаат қилинг.</div>);
   /** Бўлим бош саҳифаси; «фақат ўзиники» ролида — тўғри ўз саҳифаси */
   const section = (path, perm, el) => page(perm, ownPage(path, user) ? <Navigate to={ownPage(path, user).to + location.search} replace /> : el);
   const today = can('status.view', user) || can('inseminations.view', user);
