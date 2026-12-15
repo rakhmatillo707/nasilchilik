@@ -30,6 +30,20 @@ const nameOf = (v) => {
   if (name.length < 3 || name.length > 100) throw new HttpError(400, 'Исм ва фамилиянгизни киритинг');
   return name;
 };
+// Паспорт ва манзил: илованинг эски версияси (1.0.2) уларни юбормайди — унда бўш қолади, юборилса текширилади
+const CYR = 'АВЕКМНОРСТУХ', LAT = 'ABEKMHOPCTYX'; // кўриниши бир хил ҳарфлар
+const passportOf = (v) => {
+  if (v === undefined) return null;
+  const p = String(v ?? '').toUpperCase().replace(/[\s-]/g, '').replace(/[А-Я]/g, (c) => LAT[CYR.indexOf(c)] || c);
+  if (!/^[A-Z]{2}\d{7}$/.test(p)) throw new HttpError(400, 'Паспорт серияси ва рақамини тўлиқ киритинг, масалан: AB1234567');
+  return p;
+};
+const addressOf = (v) => {
+  if (v === undefined) return null;
+  const a = String(v ?? '').trim().replace(/\s+/g, ' ');
+  if (a.length < 5 || a.length > 200) throw new HttpError(400, 'Манзилингизни тўлиқ киритинг');
+  return a;
+};
 const codeHash = (phone, code) => hmac(`apply:${phone}:${code}`);
 const hasUser = async (phone) => !!(await one(`SELECT id FROM users WHERE username=$1 OR right(regexp_replace(coalesce(phone,''), '\\D', '', 'g'), 9)=right($1, 9) LIMIT 1`, [phone]));
 
@@ -76,11 +90,13 @@ applyPublic.post('/code', limiter(10), async (req, res) => {
 applyPublic.post('/', limiter(30), async (req, res) => {
   const phone = phoneOf(req.body?.phone);
   const name = nameOf(req.body?.full_name);
+  const passport = passportOf(req.body?.passport);
+  const address = addressOf(req.body?.address);
   if (!SMS_ON) {
     const { n } = await one(`SELECT count(*)::int AS n FROM applications WHERE status='new'`);
     if (n >= MAX_OPEN) throw new HttpError(503, 'Ҳозир аризалар жуда кўп. Кейинроқ уриниб кўринг');
     // рақам тасдиқланмаган: борини ўзгартирмаймиз ва рақам рўйхатда бор-йўқлигини айтмаймиз
-    await q(`INSERT INTO applications(full_name, phone) VALUES ($1,$2) ON CONFLICT (phone) WHERE status='new' DO NOTHING`, [name, phone]);
+    await q(`INSERT INTO applications(full_name, phone, passport, address) VALUES ($1,$2,$3,$4) ON CONFLICT (phone) WHERE status='new' DO NOTHING`, [name, phone, passport, address]);
     return res.status(201).json({ ok: true });
   }
   const hash = codeHash(phone, String(req.body?.code ?? '').trim());
@@ -91,7 +107,11 @@ applyPublic.post('/', limiter(30), async (req, res) => {
   if (!(await one('UPDATE sms_codes SET code_hash=NULL WHERE phone=$1 AND code_hash=$2 RETURNING phone', [phone, hash]))) throw new HttpError(400, 'Код ишлатилган. Янги код сўранг');
   // рақам эгаси тасдиқлангандан кейингина айтилади — бегона одам ким рўйхатда борлигини билиб олмасин
   if (await hasUser(phone)) throw new HttpError(409, 'Бу рақам рўйхатдан ўтган. Логин ва паролингиз билан киринг ёки администраторга мурожаат қилинг');
-  await q(`INSERT INTO applications(full_name, phone, verified) VALUES ($1,$2,true) ON CONFLICT (phone) WHERE status='new' DO UPDATE SET full_name=excluded.full_name, verified=true`, [name, phone]);
+  await q(
+    `INSERT INTO applications AS a (full_name, phone, passport, address, verified) VALUES ($1,$2,$3,$4,true)
+     ON CONFLICT (phone) WHERE status='new' DO UPDATE SET full_name=excluded.full_name, passport=coalesce(excluded.passport, a.passport), address=coalesce(excluded.address, a.address), verified=true`,
+    [name, phone, passport, address]
+  );
   res.status(201).json({ ok: true });
 });
 
@@ -106,7 +126,7 @@ applicationsRouter.get('/', async (req, res) => {
   const status = STATUS.includes(req.query.status) ? req.query.status : 'new';
   res.json(
     await q(
-      `SELECT a.id, a.full_name, a.phone, a.status, a.verified, a.created_at, a.decided_at, a.user_id, u.username, u.must_pay, u.paid_until, coalesce(d.full_name, d.username) AS decided_by
+      `SELECT a.id, a.full_name, a.phone, a.passport, a.address, a.status, a.verified, a.created_at, a.decided_at, a.user_id, u.username, u.must_pay, u.paid_until, coalesce(d.full_name, d.username) AS decided_by
        FROM applications a LEFT JOIN users u ON u.id=a.user_id LEFT JOIN users d ON d.id=a.decided_by
        WHERE a.status=$1 ORDER BY coalesce(a.decided_at, a.created_at) DESC, a.id DESC LIMIT 500`,
       [status]

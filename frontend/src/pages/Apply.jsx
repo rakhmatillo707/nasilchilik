@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 
 /*
- * Ариза ташлаш: исм ва телефон → SMS код → юборилди (сервери: backend/src/applications.js).
+ * Ариза ташлаш: исм, паспорт, телефон ва манзил → SMS код → юборилди (сервери: backend/src/applications.js).
  * SMS хизмати уланмаган бўлса (sms=false), код сўралмайди: администратор рақамга ўзи қўнғироқ қилади.
  */
 const CODE = 6;
@@ -16,13 +16,21 @@ const cleanPhone = (v) => {
   return (d.length >= 12 && d.startsWith('998') ? d.slice(3) : d).slice(0, 9);
 };
 
-export const NEW_APPLY = { step: 'form', name: '', phone: '', code: '', sentAt: 0, sentTo: '', test: '' };
+/** Аввал 2 та ҳарф, кейин 7 та рақам. Кириллда ёзилган ўхшаш ҳарф лотинга ўгирилади: АВ → AB */
+const cleanPassport = (v) => {
+  const s = v.toUpperCase().replace(/[АВЕКМНОРСТУХ]/g, (c) => 'ABEKMHOPCTYX'['АВЕКМНОРСТУХ'.indexOf(c)]).replace(/[^A-Z\d]/g, '');
+  const [, letters, rest] = s.match(/^\d*([A-Z]{0,2})(.*)$/);
+  return letters + (letters.length === 2 ? rest.replace(/\D/g, '').slice(0, 7) : '');
+};
+
+export const NEW_APPLY = { step: 'form', name: '', passport: '', address: '', phone: '', code: '', sentAt: 0, sentTo: '', test: '' };
 
 /** Ҳолат Login'да туради: «Кириш»га ўтиб қайтганда ёзилгани йўқолмайди */
 export function Apply({ sms, state: s, setState, onLogin }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const set = (patch) => setState((old) => ({ ...old, ...patch }));
+  const person = { phone: s.phone, full_name: s.name, passport: s.passport, address: s.address };
   const number = `+998 ${fmtPhone(s.phone)}`;
 
   const run = async (action, patch) => {
@@ -40,10 +48,12 @@ export function Apply({ sms, state: s, setState, onLogin }) {
   const send = () => run(() => post('/apply/code', { phone: s.phone }), (r) => ({ step: 'code', code: '', sentAt: Date.now(), sentTo: s.phone, test: r.test_code || '' }));
   const submit = (e) => {
     e.preventDefault();
-    if (s.step === 'code') return s.code.length === CODE ? run(() => post('/apply', { phone: s.phone, code: s.code, full_name: s.name }), () => ({ step: 'done' })) : setError(`SMS'даги ${CODE} та рақамни киритинг`);
+    if (s.step === 'code') return s.code.length === CODE ? run(() => post('/apply', { ...person, code: s.code }), () => ({ step: 'done' })) : setError(`SMS'даги ${CODE} та рақамни киритинг`);
     if (s.name.trim().length < 3) return setError('Исм ва фамилиянгизни киритинг');
+    if (s.passport.length !== 9) return setError('Паспорт серияси ва рақамини тўлиқ киритинг, масалан: AB1234567');
     if (s.phone.length !== 9) return setError('Телефон рақамини тўлиқ киритинг, масалан: 90 123 45 67');
-    if (!sms) return run(() => post('/apply', { phone: s.phone, full_name: s.name }), () => ({ step: 'done' }));
+    if (s.address.trim().length < 5) return setError('Манзилингизни тўлиқ киритинг');
+    if (!sms) return run(() => post('/apply', person), () => ({ step: 'done' }));
     // рақам ўзгармаган ва код яқинда кетган — янгисини сўрамаймиз
     if (s.sentTo === s.phone && Date.now() - s.sentAt < RESEND * 1000) return setError(null), set({ step: 'code' });
     send();
@@ -80,11 +90,19 @@ export function Apply({ sms, state: s, setState, onLogin }) {
             <input key="name" id="apply-name" autoFocus autoComplete="name" autoCapitalize="words" maxLength={100} value={s.name} onChange={(e) => set({ name: e.target.value })} />
           </div>
           <div className="field">
+            <label htmlFor="apply-passport">Паспорт серияси ва рақами</label>
+            <input id="apply-passport" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="AB1234567" value={s.passport} onChange={(e) => set({ passport: cleanPassport(e.target.value) })} />
+          </div>
+          <div className="field">
             <label htmlFor="apply-phone">Телефон рақами</label>
             <div className="phone-box">
               <span aria-hidden="true">+998</span>
               <input id="apply-phone" type="tel" inputMode="numeric" autoComplete="tel" placeholder="90 123 45 67" value={fmtPhone(s.phone)} onChange={(e) => set({ phone: cleanPhone(e.target.value) })} />
             </div>
+          </div>
+          <div className="field">
+            <label htmlFor="apply-address">Манзил</label>
+            <input id="apply-address" autoComplete="street-address" maxLength={200} placeholder="Вилоят, туман, маҳалла, кўча" value={s.address} onChange={(e) => set({ address: e.target.value })} />
           </div>
         </>
       ) : (

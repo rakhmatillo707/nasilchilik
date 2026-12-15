@@ -287,6 +287,8 @@ CREATE TABLE IF NOT EXISTS applications (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 ALTER TABLE applications ADD COLUMN IF NOT EXISTS verified BOOLEAN NOT NULL DEFAULT false; -- рақам SMS код билан тасдиқланганми
+ALTER TABLE applications ADD COLUMN IF NOT EXISTS passport TEXT; -- AB1234567
+ALTER TABLE applications ADD COLUMN IF NOT EXISTS address TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_app_open ON applications(phone) WHERE status='new';
 -- Рақамга охирги юборилган код ва SMS чекловлари
 CREATE TABLE IF NOT EXISTS sms_codes (

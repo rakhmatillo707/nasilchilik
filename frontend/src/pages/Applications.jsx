@@ -58,7 +58,9 @@ export default function ApplicationsPage() {
         empty={EMPTY[tab]}
         columns={[
           { key: 'full_name', label: 'Ф.И.Ш' },
+          { key: 'passport', label: 'паспорти' },
           { key: 'phone', label: 'телефон рақами', render: (r) => <Phone value={'+' + r.phone} /> },
+          { key: 'address', label: 'манзили' },
           ...(tab === 'new' ? [{ key: 'verified', label: 'рақами', render: (r) => <Badge tone={r.verified ? 'green' : 'amber'}>{r.verified ? 'тасдиқланган' : 'текширилмаган'}</Badge> }] : []),
           { key: 'created_at', label: 'келган санаси', render: (r) => fmtDate(r.created_at) },
           ...(tab === 'new'
@@ -68,7 +70,7 @@ export default function ApplicationsPage() {
                   label: '',
                   render: (r) => (
                     <RowActions>
-                      <button type="button" className="act act-check" onClick={() => setEdit({ id: r.id, full_name: r.full_name, position: '', role: 'operator', must_pay: 'true' })}>
+                      <button type="button" className="act act-check" onClick={() => setEdit({ id: r.id, full_name: r.full_name, passport: r.passport, address: r.address, position: '', role: 'operator', must_pay: 'true' })}>
                         тасдиқлаш
                       </button>
                       <button type="button" className="act act-del" onClick={() => reject(r)}>
@@ -100,7 +102,17 @@ export default function ApplicationsPage() {
           onSave={approve}
           onClose={() => (setEdit(null), refresh())}
         >
-          {() => <p className="muted small">{sms ? 'Сақлангач, фойдаланувчи яратилади. Логини ва пароли SMS орқали юборилади.' : 'Аввал қўнғироқ қилиб, рақам ҳақиқатан шу одамники эканини текширинг. Сақлангач, логин ва пароли экранда чиқади.'}</p>}
+          {() => (
+            <>
+              {(edit.passport || edit.address) && (
+                <p className="apply-made">
+                  <span>Паспорт</span> <b>{edit.passport}</b>
+                  <span>Манзил</span> <b>{edit.address}</b>
+                </p>
+              )}
+              <p className="muted small">{sms ? 'Сақлангач, фойдаланувчи яратилади. Логини ва пароли SMS орқали юборилади.' : 'Аввал қўнғироқ қилиб, рақам ҳақиқатан шу одамники эканини текширинг. Сақлангач, логин ва пароли экранда чиқади.'}</p>
+            </>
+          )}
         </FormModal>
       )}
       {made && (

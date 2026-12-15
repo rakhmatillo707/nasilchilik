@@ -101,12 +101,16 @@ void main() {
     await press(t, 'Аризани юбориш');
     expect(find.text('Исм ва фамилиянгизни киритинг'), findsOneWidget);
     await t.enterText(find.byType(TextField).at(0), 'Али Валиев');
-    await t.enterText(find.byType(TextField).at(1), '+998 93 111-22-55');
+    await t.enterText(find.byType(TextField).at(1), 'ав 12-34567'); // кириллда ёзилса ҳам лотинга ўгирилади
+    await t.enterText(find.byType(TextField).at(2), '+998 93 111-22-55');
     expect(find.text('93 111 22 55'), findsOneWidget);
+    await press(t, 'Аризани юбориш');
+    expect(find.text('Манзилингизни тўлиқ киритинг'), findsOneWidget);
+    await t.enterText(find.byType(TextField).at(3), 'Андижон, Асака, Ибрат маҳалласи');
     await press(t, 'Аризани юбориш');
     expect(find.text('Аризангиз юборилди'), findsOneWidget);
     expect(sent.last.url.path, '/api/apply');
-    expect(jsonDecode(sent.last.body), {'phone': '931112255', 'full_name': 'Али Валиев'});
+    expect(jsonDecode(sent.last.body), {'phone': '931112255', 'full_name': 'Али Валиев', 'passport': 'AB1234567', 'address': 'Андижон, Асака, Ибрат маҳалласи'});
     await press(t, 'Кириш ойнасига қайтиш');
     expect(find.text('Тизимга кириш'), findsOneWidget);
   });
@@ -115,7 +119,9 @@ void main() {
     smsOn = true;
     await openApply(t);
     await t.enterText(find.byType(TextField).at(0), 'Али Валиев');
-    await t.enterText(find.byType(TextField).at(1), '931112255');
+    await t.enterText(find.byType(TextField).at(1), 'AB1234567');
+    await t.enterText(find.byType(TextField).at(2), '931112255');
+    await t.enterText(find.byType(TextField).at(3), 'Андижон, Асака');
     await press(t, 'SMS код олиш');
     expect(sent.last.url.path, '/api/apply/code');
     await t.enterText(find.byType(TextField), '12');

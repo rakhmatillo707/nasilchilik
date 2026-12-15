@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../ui/theme.dart';
 
-/* Ариза ташлаш: исм ва телефон → SMS код → юборилди (сервери: backend/src/applications.js, сайтда: Apply.jsx).
+/* Ариза ташлаш: исм, паспорт, телефон ва манзил → SMS код → юборилди (сервери: backend/src/applications.js, сайтда: Apply.jsx).
    SMS хизмати уланмаган бўлса (sms=false), код сўралмайди: администратор рақамга ўзи қўнғироқ қилади */
 const _codeLen = 6, _resendSec = 60;
 
@@ -22,6 +22,23 @@ String cleanPhone(String s) {
   if (d.length >= 12 && d.startsWith('998')) d = d.substring(3);
   return d.length > 9 ? d.substring(0, 9) : d;
 }
+
+/// 'ав 1234567' → 'AB1234567': аввал 2 та ҳарф, кейин 7 та рақам; кириллдаги ўхшаш ҳарф лотинга ўгирилади
+String cleanApplyPassport(String v) {
+  const cyr = 'АВЕКМНОРСТУХ', lat = 'ABEKMHOPCTYX';
+  final s = v.toUpperCase().replaceAllMapped(RegExp('[$cyr]'), (m) => lat[cyr.indexOf(m[0]!)]).replaceAll(RegExp(r'[^A-Z\d]'), '');
+  final m = RegExp(r'^\d*([A-Z]{0,2})(.*)$').firstMatch(s)!;
+  final letters = m[1]!, d = m[2]!.replaceAll(RegExp(r'\D'), '');
+  return letters.length < 2 ? letters : letters + (d.length > 7 ? d.substring(0, 7) : d);
+}
+
+final _passportInput = TextInputFormatter.withFunction((old, v) {
+  final text = cleanApplyPassport(v.text);
+  if (text == v.text) return v;
+  final end = v.selection.end;
+  final at = end < 0 || end >= v.text.length ? text.length : cleanApplyPassport(v.text.substring(0, end)).length;
+  return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: at > text.length ? text.length : at));
+});
 
 final _phoneInput = TextInputFormatter.withFunction((old, v) {
   final text = fmtPhone(cleanPhone(v.text));
@@ -66,7 +83,7 @@ class ApplyForm extends StatefulWidget {
 }
 
 class _ApplyFormState extends State<ApplyForm> {
-  final name = TextEditingController(), phone = TextEditingController(), code = TextEditingController();
+  final name = TextEditingController(), passport = TextEditingController(), phone = TextEditingController(), address = TextEditingController(), code = TextEditingController();
   bool? sms; // null — сервердан ҳали билинмаган
   _Step step = _Step.form;
   bool busy = false;
@@ -88,6 +105,8 @@ class _ApplyFormState extends State<ApplyForm> {
   void dispose() {
     tick?.cancel();
     name.dispose();
+    passport.dispose();
+    address.dispose();
     phone.dispose();
     code.dispose();
     super.dispose();
@@ -133,7 +152,7 @@ class _ApplyFormState extends State<ApplyForm> {
   }
 
   Future<void> _apply() async {
-    await api('/apply', method: 'POST', body: {'phone': digits, 'full_name': name.text.trim(), if (step == _Step.code) 'code': code.text});
+    await api('/apply', method: 'POST', body: {'phone': digits, 'full_name': name.text.trim(), 'passport': passport.text, 'address': address.text.trim(), if (step == _Step.code) 'code': code.text});
     step = _Step.done;
     tick?.cancel();
   }
@@ -144,7 +163,9 @@ class _ApplyFormState extends State<ApplyForm> {
           return _apply();
         }
         if (name.text.trim().length < 3) throw const ApiError('Исм ва фамилиянгизни киритинг');
+        if (passport.text.length != 9) throw const ApiError('Паспорт серияси ва рақамини тўлиқ киритинг, масалан: AB1234567');
         if (digits.length != 9) throw const ApiError('Телефон рақамини тўлиқ киритинг, масалан: 90 123 45 67');
+        if (address.text.trim().length < 5) throw const ApiError('Манзилингизни тўлиқ киритинг');
         if (!await _info()) return _apply();
         // рақам ўзгармаган ва код яқинда кетган — янгисини сўрамаймиз
         if (sentTo == digits && wait > 0) {
@@ -156,6 +177,8 @@ class _ApplyFormState extends State<ApplyForm> {
 
   void _again() {
     name.clear();
+    passport.clear();
+    address.clear();
     phone.clear();
     code.clear();
     setState(() {
@@ -207,14 +230,35 @@ class _ApplyFormState extends State<ApplyForm> {
         ),
         const SizedBox(height: 14),
         TextField(
+          key: const ValueKey('passport'),
+          controller: passport,
+          textCapitalization: TextCapitalization.characters,
+          autocorrect: false,
+          enableSuggestions: false,
+          textInputAction: TextInputAction.next,
+          inputFormatters: [_passportInput],
+          decoration: const InputDecoration(labelText: 'Паспорт серияси ва рақами', hintText: 'AB1234567', prefixIcon: Icon(Icons.badge_outlined)),
+        ),
+        const SizedBox(height: 14),
+        TextField(
           key: const ValueKey('phone'),
           controller: phone,
           keyboardType: TextInputType.phone,
           autofillHints: const [AutofillHints.telephoneNumber],
-          textInputAction: TextInputAction.done,
+          textInputAction: TextInputAction.next,
           inputFormatters: [_phoneInput],
-          onSubmitted: (_) => _submit(),
           decoration: const InputDecoration(labelText: 'Телефон рақами', floatingLabelBehavior: FloatingLabelBehavior.always, hintText: '90 123 45 67', prefixText: '+998 ', prefixIcon: Icon(Icons.call_outlined)),
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          key: const ValueKey('address'),
+          controller: address,
+          textCapitalization: TextCapitalization.sentences,
+          autofillHints: const [AutofillHints.fullStreetAddress],
+          textInputAction: TextInputAction.done,
+          inputFormatters: [LengthLimitingTextInputFormatter(200)],
+          onSubmitted: (_) => _submit(),
+          decoration: const InputDecoration(labelText: 'Манзил', hintText: 'Вилоят, туман, маҳалла, кўча', prefixIcon: Icon(Icons.place_outlined)),
         ),
       ] else ...[
         Text.rich(TextSpan(children: [number, const TextSpan(text: ' рақамига SMS код юборилди.')]), style: _muted),
