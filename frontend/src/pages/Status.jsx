@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useApi, qs, fmtDate, today } from '../api.js';
+import { can, useApi, qs, scope, fmtDate, today } from '../api.js';
 import { DrillReport, PageLoading, Table, PageHeader, Crumbs, StatusBadge, Tabs, Badge, RowActions, CheckAction, FarmerPicker } from '../components/ui.jsx';
 import { ResultForm, InseminationForm } from './Inseminations.jsx';
 
@@ -120,7 +120,11 @@ export function StatusFarmer() {
   return (
     <div>
       <PageHeader title={`${f.region_name || ''} ${f.district_name || ''}даги чорвадор ${f.full_name}нинг чорва ҳайвонларининг жорий ҳолати`} short={f.full_name} />
-      <Crumbs items={[{ label: 'Жорий ҳолат', to: `/status?region=${f.region_id || ''}&district=${f.district_id || ''}${female ? '' : '&sex=male'}` }, { label: f.full_name }]} />
+      {scope()?.type === 'farmer' ? (
+        <SexTabs />
+      ) : (
+        <Crumbs items={[{ label: 'Жорий ҳолат', to: `/status?region=${f.region_id || ''}&district=${f.district_id || ''}${female ? '' : '&sex=male'}` }, { label: f.full_name }]} />
+      )}
       <Table
         loading={loading}
         rows={data}
@@ -162,7 +166,7 @@ export function StatusAnimal() {
   return (
     <div>
       <PageHeader title={`${a.breed_name || ''} зот ${a.nickname || ''} лақабли ${a.tag_number || ''} рақамли чорванинг жорий ҳолати`} short={[a.species, a.tag_number, a.nickname].filter(Boolean).join(' · ')}>
-        {female && (
+        {female && can('inseminations.create') && (
           <button className="btn btn-primary" onClick={() => setAdd({ animal_id: a.id, insem_date: today() })}>
             + Уруғлантириш қўшиш
           </button>

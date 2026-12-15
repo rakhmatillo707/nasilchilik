@@ -5,16 +5,16 @@ import crypto from 'node:crypto';
 import { rateLimit } from 'express-rate-limit';
 import { pool, q, one } from './db.js';
 import { HttpError, updateRow } from './crud.js';
-import { checkRole, checkTarget, loadUser, need } from './roles.js';
+import { checkRole, checkTarget, linkFor, loadUser, need } from './roles.js';
 
 const PROD = process.env.NODE_ENV === 'production';
 const SECRET = process.env.JWT_SECRET || (PROD ? null : 'dev-secret-change-me');
 if (!SECRET) throw new Error('JWT_SECRET муҳит ўзгарувчиси берилмаган');
 const TTL = process.env.JWT_TTL || '12h';
 
-const publicUser = (u) => ({ id: u.id, username: u.username, full_name: u.full_name, phone: u.phone, position: u.position, role: u.role, role_name: u.role_name, is_active: u.is_active, last_login: u.last_login, created_at: u.created_at, must_pay: u.must_pay, paid_until: u.paid_until });
+const publicUser = (u) => ({ id: u.id, username: u.username, full_name: u.full_name, phone: u.phone, position: u.position, role: u.role, role_name: u.role_name, is_active: u.is_active, last_login: u.last_login, created_at: u.created_at, must_pay: u.must_pay, paid_until: u.paid_until, farmer_id: u.farmer_id, inseminator_id: u.inseminator_id, link_name: u.link_name });
 /** Фойдаланувчининг ўзига — расми билан (рўйхатда расм юборилмайди, оғирлашиб кетмасин) */
-const ownUser = (u) => ({ ...publicUser(u), permissions: u.permissions, photo: u.photo, needs_payment: u.needs_payment });
+const ownUser = (u) => ({ ...publicUser(u), permissions: u.permissions, scope: u.scope, photo: u.photo, needs_payment: u.needs_payment });
 
 function cleanPhone(v) {
   const s = String(v ?? '').trim();
@@ -141,7 +141,7 @@ authPrivate.put('/profile', async (req, res) => {
     await checkRole(req.user, b.role);
     if (!(await one(`SELECT id FROM users WHERE role='admin' AND is_active AND id<>$1 LIMIT 1`, [req.user.id])))
       throw new HttpError(400, 'Сиз ягона администраторсиз. Аввал бошқа фойдаланувчини администратор қилинг');
-    data.role = b.role;
+    Object.assign(data, { role: b.role }, await linkFor(b.role, b));
   }
   if (b.photo !== undefined) data.photo = cleanPhoto(b.photo);
   await updateRow(pool, 'users', req.user.id, data);
@@ -157,22 +157,22 @@ authPrivate.post('/password', async (req, res) => {
 });
 
 /** Роль олдиндан checkRole билан текширилган бўлиши керак */
-export async function createUser(db, { username: login, password, full_name, phone, position, role }) {
+export async function createUser(db, { username: login, password, full_name, phone, position, role, link = {} }) {
   const username = String(login ?? '').trim();
   if (!username) throw new HttpError(400, 'Логин киритинг');
   checkPassword(password);
   if ((await db.query('SELECT id FROM users WHERE lower(username)=lower($1)', [username])).rows.length) throw new HttpError(409, 'Бу логин банд');
   return (
     await db.query(
-      `INSERT INTO users(username, password_hash, full_name, position, role, phone, password_enc) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-      [username, await bcrypt.hash(String(password), 10), full_name || null, position || null, role, cleanPhone(phone) || null, encryptPassword(password)]
+      `INSERT INTO users(username, password_hash, full_name, position, role, phone, password_enc, farmer_id, inseminator_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      [username, await bcrypt.hash(String(password), 10), full_name || null, position || null, role, cleanPhone(phone) || null, encryptPassword(password), link.farmer_id ?? null, link.inseminator_id ?? null]
     )
   ).rows[0];
 }
 
 /* ---------- фойдаланувчиларни бошқариш (ҳар амалга алоҳида рухсат) ---------- */
 export const usersRouter = Router();
-usersRouter.get('/', need('users.view'), async (_req, res) => res.json((await q('SELECT u.*, r.name AS role_name FROM users u LEFT JOIN roles r ON r.code=u.role ORDER BY u.id')).map(publicUser)));
+usersRouter.get('/', need('users.view'), async (_req, res) => res.json((await q('SELECT u.*, r.name AS role_name, coalesce(f.full_name, i.full_name) AS link_name FROM users u LEFT JOIN roles r ON r.code=u.role LEFT JOIN farmers f ON f.id=u.farmer_id LEFT JOIN inseminators i ON i.id=u.inseminator_id ORDER BY u.id')).map(publicUser)));
 usersRouter.get('/:id/password', need('users.password'), async (req, res) => {
   await checkTarget(req.user, req.params.id);
   const u = await one('SELECT password_enc FROM users WHERE id=$1', [req.params.id]);
@@ -182,24 +182,25 @@ usersRouter.get('/:id/password', need('users.password'), async (req, res) => {
 usersRouter.post('/', need('users.create'), async (req, res) => {
   const role = req.body?.role ?? 'operator';
   await checkRole(req.user, role);
-  const u = await createUser(pool, { ...req.body, role });
+  const u = await createUser(pool, { ...req.body, role, link: await linkFor(role, req.body) });
   res.status(201).json(publicUser(await loadUser(u.id)));
 });
 usersRouter.put('/:id', need('users.update', 'users.password'), async (req, res) => {
-  const { full_name, phone, position, role, is_active, must_pay, password } = req.body || {};
+  const { full_name, phone, position, role, is_active, must_pay, password, farmer_id, inseminator_id } = req.body || {};
   // роли ўзгармаса текширилмайди: фаолсизлантирилган ролдаги одамни ҳам таҳрирлаш мумкин
   const old = await checkTarget(req.user, req.params.id);
   const can = (p) => req.user.permissions.includes(p);
   if (password && !can('users.password')) throw new HttpError(403, 'Паролни алмаштириш рухсати йўқ');
-  if ([full_name, phone, position, role, is_active, must_pay].some((v) => v !== undefined) && !can('users.update')) throw new HttpError(403, 'Фойдаланувчини таҳрирлаш рухсати йўқ');
+  if ([full_name, phone, position, role, is_active, must_pay, farmer_id, inseminator_id].some((v) => v !== undefined) && !can('users.update')) throw new HttpError(403, 'Фойдаланувчини таҳрирлаш рухсати йўқ');
   if (password) checkPassword(password); // ҳеч нарса сақланмасдан олдин
   const newRole = role && role !== old.role;
   if (old.id === req.user.id && (newRole || is_active === false)) throw new HttpError(400, 'Ўз ролингизни ўзгартира ёки ўзингизни блоклай олмайсиз');
   if (old.id === req.user.id && must_pay === false && req.user.must_pay && req.user.role !== 'admin') throw new HttpError(400, 'Ўзингизни тўловдан озод қила олмайсиз');
   if (newRole) await checkRole(req.user, role);
+  const link = await linkFor(role || old.role, req.body, old);
   const u = await one(
-    `UPDATE users SET full_name=coalesce($2,full_name), position=coalesce($3,position), role=coalesce($4,role), is_active=coalesce($5,is_active), phone=coalesce($6,phone), must_pay=coalesce($7,must_pay) WHERE id=$1 RETURNING *`,
-    [req.params.id, full_name ?? null, position ?? null, role ?? null, is_active ?? null, phone == null ? null : cleanPhone(phone), must_pay ?? null]
+    `UPDATE users SET full_name=coalesce($2,full_name), position=coalesce($3,position), role=coalesce($4,role), is_active=coalesce($5,is_active), phone=coalesce($6,phone), must_pay=coalesce($7,must_pay), farmer_id=$8, inseminator_id=$9 WHERE id=$1 RETURNING *`,
+    [req.params.id, full_name ?? null, position ?? null, role ?? null, is_active ?? null, phone == null ? null : cleanPhone(phone), must_pay ?? null, link.farmer_id, link.inseminator_id]
   );
   if (!u) throw new HttpError(404, 'Топилмади');
   const changed = password && (await setPassword(u.id, password));

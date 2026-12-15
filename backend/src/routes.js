@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { pool, q, one, tx } from './db.js';
 import { crud, insertRow, updateRow, HttpError } from './crud.js';
+import { column, scopeSql, servedFarmer } from './scope.js';
 
 const api = Router();
 
@@ -39,6 +40,7 @@ api.get('/geo/:level/:id', async (req, res) => {
 api.use(
   '/breeds',
   crud('breeds', ['species', 'name_cyr', 'name_lat', 'name_ru', 'status'], {
+    scope: { farmer: { see: () => 'true' }, inseminator: { see: () => 'true' } },
     filters: { species: 't.species', status: 't.status' },
     search: ['t.name_cyr', 't.name_lat', 't.name_ru'],
     order: 't.species, t.name_cyr',
@@ -73,6 +75,7 @@ async function saveAreas(db, id, areas) {
 api.use(
   '/inseminators',
   crud('inseminators', INS_FIELDS, {
+    scope: { inseminator: { see: column('t.id') } }, // ўз картасини кўради; ҳудудини ўзи кенгайтириб ололмайди
     // year берилса — шу йилги хизматлар (жамланма ҳисобот билан бир хил чиқиши учун)
     select: (query) => `SELECT t.*, r.name AS region_name, d.name AS district_name,
       (SELECT count(*)::int FROM inseminations i WHERE i.inseminator_id=t.id${Number.isInteger(Number(query.year || NaN)) ? ` AND extract(year from i.insem_date)=${Number(query.year)}` : ''}) AS service_count,
@@ -107,6 +110,7 @@ api.use(
 api.use(
   '/services',
   crud('inseminator_services', ['inseminator_id', 'species', 'breed_id', 'price', 'info', 'photo', 'status', 'service_date'], {
+    scope: { inseminator: { see: column('t.inseminator_id'), own: 'inseminator_id' } },
     select: `SELECT t.*, b.name_cyr AS breed_name, s.cnt AS used_count, s.total AS used_sum
       FROM inseminator_services t LEFT JOIN breeds b ON b.id=t.breed_id
       -- ёзувда нарх кўрсатилган бўлса ўша, бўлмаса хизмат нархи
@@ -122,6 +126,7 @@ api.use(
 api.use(
   '/farmers',
   crud('farmers', ['passport', 'birth_date', 'full_name', 'pinfl', 'region_id', 'district_id', 'mahalla', 'address', 'phone', 'location'], {
+    scope: { farmer: { see: column('t.id') }, inseminator: { see: servedFarmer('t'), hide: ['passport', 'pinfl', 'birth_date'] } },
     select: `SELECT t.*, r.name AS region_name, d.name AS district_name,
       (SELECT count(*)::int FROM animals a WHERE a.farmer_id=t.id AND a.status='боқувда' AND a.species='қорамол') AS cattle_count,
       (SELECT count(*)::int FROM animals a WHERE a.farmer_id=t.id AND a.status='боқувда' AND a.species='қўй') AS sheep_count,
@@ -161,6 +166,7 @@ async function saveCalves(db, animalId, calves) {
 api.use(
   '/animals',
   crud('animals', ['farmer_id', 'species', 'breed_id', 'nickname', 'sex', 'tag_number', 'birth_year', 'color', 'notes', 'photo', 'status', 'last_calving_date', 'mother', 'father'], {
+    scope: { farmer: { see: column('t.farmer_id'), own: 'farmer_id' }, inseminator: { see: servedFarmer('f') } },
     select: `SELECT t.*, b.name_cyr AS breed_name, f.full_name AS farmer_name,
       mb.name_cyr AS mother_breed, fb.name_cyr AS father_breed,
       (SELECT count(*)::int FROM calves c WHERE c.mother_id=t.id) AS calves_count,
@@ -289,6 +295,17 @@ api.use(
   '/inseminations',
   crud('inseminations', INSEM_FIELDS, {
     select: INSEM_SELECT,
+    scope: {
+      farmer: { see: column('a.farmer_id') },
+      inseminator: {
+        see: column('t.inseminator_id'),
+        own: 'inseminator_id',
+        check: async (d, id) => {
+          if (d.animal_id !== undefined && !(await one(`SELECT 1 FROM animals a JOIN farmers f ON f.id=a.farmer_id WHERE a.id=$1 AND ${scopeSql({ type: 'inseminator', id }, { inseminator: servedFarmer('f') })}`, [d.animal_id])))
+            throw new HttpError(403, 'Бу чорва сизнинг хизмат ҳудудингизда эмас');
+        },
+      },
+    },
     filters: {
       farmer_id: 'a.farmer_id',
       animal_id: 't.animal_id',
@@ -341,6 +358,7 @@ async function syncBatchTx(db, b) {
 api.use(
   '/semen-batches',
   crud('semen_batches', BATCH_FIELDS, {
+    scope: { inseminator: { see: column('t.inseminator_id'), own: 'inseminator_id' } },
     select: `SELECT t.*, b.name_cyr AS breed_name FROM semen_batches t LEFT JOIN breeds b ON b.id=t.breed_id`,
     filters: { inseminator_id: 't.inseminator_id' },
     order: 't.batch_date DESC, t.id DESC',
@@ -364,6 +382,7 @@ api.use(
 api.use(
   '/semen-transactions',
   crud('semen_transactions', ['inseminator_id', 'tx_date', 'tx_type', 'description', 'qty', 'price'], {
+    scope: { inseminator: { see: column('t.inseminator_id'), own: 'inseminator_id' } },
     select: `SELECT t.*, t.qty * t.price AS amount FROM semen_transactions t`,
     filters: { inseminator_id: 't.inseminator_id', year: 'extract(year from t.tx_date)::int', tx_type: 't.tx_type' },
     order: 't.tx_date, t.id',
@@ -395,6 +414,7 @@ async function saveOrderItems(db, orderId, items) {
 api.use(
   '/orders',
   crud('semen_orders', ['inseminator_id', 'order_date', 'status', 'delivered_date', 'delivered_qty', 'delivered_sum'], {
+    scope: { inseminator: { see: column('t.inseminator_id'), own: 'inseminator_id' } },
     select: `SELECT t.*, ins.full_name AS inseminator_name, ins.phone AS inseminator_phone,
       ins.region_id, ins.district_id, r.name AS region_name, d.name AS district_name,
       coalesce(it.qty,0) AS qty, coalesce(it.total,0) AS total, coalesce(it.items,'[]'::json) AS items
@@ -431,6 +451,8 @@ api.use(
 api.use(
   '/market',
   crud('market_listings', ['farmer_id', 'species', 'breed_id', 'region_id', 'district_id', 'full_name', 'phone', 'price', 'info', 'photo', 'status'], {
+    // бозор ҳаммага очиқ, лекин ёпилган эълонлар фақат эгасига кўринади
+    scope: { farmer: { see: (id) => `(t.status='актив' OR t.farmer_id=${id})`, own: 'farmer_id' }, inseminator: { see: () => `t.status='актив'` } },
     select: `SELECT t.*, b.name_cyr AS breed_name, r.name AS region_name, d.name AS district_name
       FROM market_listings t LEFT JOIN breeds b ON b.id=t.breed_id
       LEFT JOIN regions r ON r.id=t.region_id LEFT JOIN districts d ON d.id=t.district_id`,
@@ -445,6 +467,7 @@ api.use(
 api.use(
   '/payments',
   crud('payments', ['farmer_id', 'pay_date', 'amount'], {
+    scope: { farmer: { see: column('t.farmer_id') } },
     select: `SELECT t.*, f.full_name AS farmer_name, f.phone AS farmer_phone, f.region_id, f.district_id,
       s.start_date, s.end_date
       FROM payments t JOIN farmers f ON f.id=t.farmer_id
@@ -484,6 +507,7 @@ api.use(
 api.use(
   '/subscriptions',
   crud('subscriptions', ['farmer_id', 'sub_date', 'amount', 'start_date', 'end_date'], {
+    scope: { farmer: { see: column('t.farmer_id') } },
     select: `SELECT t.*, f.full_name AS farmer_name FROM subscriptions t JOIN farmers f ON f.id=t.farmer_id`,
     filters: { farmer_id: 't.farmer_id', year: 'extract(year from t.sub_date)::int' },
     order: 't.sub_date DESC, t.id DESC',

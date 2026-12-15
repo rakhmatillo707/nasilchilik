@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api, fmtDate, today, useApi } from '../api.js';
 import { ask, Badge, FormModal, Modal, PageHeader, Phone, RowActions, Table, Tabs, toast } from '../components/ui.jsx';
-import { PAY_FIELD, roleOpts } from './Users.jsx';
+import { LinkField, PAY_FIELD, roleOpts } from './Users.jsx';
 
 /* Сайтдан келган аризалар: тасдиқланса фойдаланувчи яратилади, логин ва пароли SMS орқали кетади (SMS уланмаган бўлса — шу ерда кўрсатилади) */
 const TABS = [
@@ -29,8 +29,8 @@ export default function ApplicationsPage() {
   const rows = data.filter((r) => r.status === tab); // бўлим алмашганда эскилари кўриниб турмасин
   const refresh = () => (reload(), changed());
 
-  const approve = async ({ id, full_name, position, role, must_pay }) => {
-    const r = await api(`/applications/${id}/approve`, { method: 'POST', body: { full_name, position, role, must_pay: must_pay === 'true' } });
+  const approve = async ({ id, full_name, position, role, must_pay, farmer_id, inseminator_id }) => {
+    const r = await api(`/applications/${id}/approve`, { method: 'POST', body: { full_name, position, role, farmer_id, inseminator_id, must_pay: must_pay === 'true' } });
     if (r.sms_test) toast(`Синов режими: SMS ҳақиқатда кетмади. Логин: ${r.username}`);
     else if (r.sms) toast('Логин ва парол SMS орқали юборилди');
     else setMade({ full_name, phone: r.username, username: r.username, password: r.password });
@@ -102,8 +102,9 @@ export default function ApplicationsPage() {
           onSave={approve}
           onClose={() => (setEdit(null), refresh())}
         >
-          {() => (
+          {(s, set) => (
             <>
+              <LinkField roles={roles} state={s} set={set} />
               {(edit.passport || edit.address) && (
                 <p className="apply-made">
                   <span>Паспорт</span> <b>{edit.passport}</b>

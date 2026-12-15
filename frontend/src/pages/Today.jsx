@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api, can, useApi, today, fmtDate } from '../api.js';
+import { api, can, scope, useApi, today, fmtDate } from '../api.js';
 import { Empty, FarmerPicker, toast, telHref } from '../components/ui.jsx';
 import { Glyph, Sheet } from '../components/mobile.jsx';
 import { InseminationForm, ResultForm } from './Inseminations.jsx';
@@ -25,7 +25,7 @@ const animal = (t) => [t.species, t.tag_number, t.nickname].filter(Boolean).join
 
 export default function TodayPage() {
   const canEdit = can('inseminations.update');
-  const canAdd = ['inseminations', 'farmers', 'market'].filter((k) => can(`${k}.create`));
+  const canAdd = ['inseminations', 'farmers', 'market'].filter((k) => can(`${k}.create`) && !(k === 'farmers' && scope()));
   const nav = useNavigate();
   const { data, loading, error, reload } = useApi('/reports/tasks', []);
   const [tab, setTab] = useState(null);
@@ -50,7 +50,7 @@ export default function TodayPage() {
 
   return (
     <div className="today">
-      {can('farmers.view') && (
+      {can('farmers.view') && scope()?.type !== 'farmer' && (
         <div className="toolbar">
           <FarmerPicker onPick={(f) => nav(`/farmers/${f.id}`)} />
         </div>

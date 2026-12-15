@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { api, useApi, qs, fmtDate, fmtMln, today } from '../api.js';
+import { api, useApi, qs, scope, fmtDate, fmtMln, today } from '../api.js';
 import { DrillReport, PageLoading, Table, FormModal, RowActions, CheckAction, confirmDelete, PageHeader, Crumbs, StatusBadge, useBreeds, activeBreeds, opts, FarmerPicker, Modal, Select, Empty, useDrill } from '../components/ui.jsx';
 
 export function InseminationsPage() {
@@ -121,7 +121,7 @@ export function FarmerInseminations() {
           + Янги маълумот қўшиш
         </button>
       </PageHeader>
-      <Crumbs items={[{ label: 'Уруғлантириш', to: `/inseminations?region=${f.region_id || ''}&district=${f.district_id || ''}` }, { label: f.full_name }]} />
+      {scope()?.type !== 'farmer' && <Crumbs items={[{ label: 'Уруғлантириш', to: `/inseminations?region=${f.region_id || ''}&district=${f.district_id || ''}` }, { label: f.full_name }]} />}
       <Table
         loading={loading}
         rows={data}
@@ -164,11 +164,12 @@ export function InseminationForm({ farmer, initial, onClose }) {
   const all = useApi(`/inseminators`, []).data || [];
   const inseminators = local.length ? [...local, ...all.filter((a) => !local.some((l) => l.id === a.id))] : all;
   const breeds = useBreeds();
+  const me = scope()?.type === 'inseminator' ? scope().id : null; // осеменатор фақат ўз номидан ёзади
   return (
     <FormModal
       title="Янги маълумот қўшиш / таҳрирлаш — уруғлантириш"
       width={820}
-      initial={initial}
+      initial={me ? { ...initial, inseminator_id: me } : initial}
       fields={(s) => {
         const animal = animals.find((a) => String(a.id) === String(s.animal_id));
         return [
@@ -188,6 +189,7 @@ export function InseminationForm({ farmer, initial, onClose }) {
             name: 'inseminator_id',
             label: 'осеменатор',
             type: 'select',
+            disabled: !!me,
             options: opts(inseminators, (i) => `${i.full_name} (${i.district_name || ''})`),
           },
           { name: 'insem_date', label: 'уруғлантирилган сана', type: 'date', required: true },

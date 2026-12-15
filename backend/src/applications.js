@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { rateLimit } from 'express-rate-limit';
 import { q, one, tx } from './db.js';
 import { HttpError } from './crud.js';
-import { checkRole, need } from './roles.js';
+import { checkRole, linkFor, need } from './roles.js';
 import { createUser, hmac } from './auth.js';
 import { CLICK_ON } from './click.js';
 import { SMS_ON, SMS_TEST, codeText, loginText, sendSms } from './sms.js';
@@ -148,11 +148,12 @@ applicationsRouter.post('/:id/approve', async (req, res) => {
   const role = req.body?.role || 'operator';
   const full_name = nameOf(req.body?.full_name);
   await checkRole(req.user, role);
+  const link = await linkFor(role, req.body);
   const password = newPassword();
   const user = await tx(async (db) => {
     const a = await take(db, req.params.id);
     if (await hasUser(a.phone)) throw new HttpError(409, 'Бу рақамли фойдаланувчи бор. Аризани рад этинг ёки аввал ўша фойдаланувчини текширинг');
-    const u = await createUser(db, { username: a.phone, password, full_name, position: req.body?.position, role, phone: '+' + a.phone });
+    const u = await createUser(db, { username: a.phone, password, full_name, position: req.body?.position, role, phone: '+' + a.phone, link });
     // Click уланган бўлса — биринчи киришда тўлайди; администратор «текин» деб белгилаши мумкин
     if (CLICK_ON && req.body?.must_pay !== false) await db.query('UPDATE users SET must_pay=true WHERE id=$1', [u.id]);
     await decide(db, a.id, 'approved', req.user.id, u.id);

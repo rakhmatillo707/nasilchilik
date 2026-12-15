@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { api, useApi, qs, fmtDate, SPECIES, ANIMAL_STATUS, SEX } from '../api.js';
+import { api, useApi, qs, scope, fmtDate, SPECIES, ANIMAL_STATUS, SEX } from '../api.js';
 import {
   DrillReport, PageLoading, Phone, InfoCard, DateInput, Select, Trash, Table, FormModal, RowActions, confirmDelete, SearchBox, PageHeader, Crumbs, StatusBadge, Tabs, FormGrid, BreedSelect, useBreeds, opts,
   useDrill, FarmerPicker,
@@ -119,15 +119,15 @@ export function FarmerDetail() {
   return (
     <div>
       <PageHeader title={`Чорвадор ${f.full_name}нинг чорва маълумотлари`} short={f.full_name}>
-        <button className="btn" onClick={() => setEditFarmer(true)}>Маълумотни таҳрирлаш</button>
+        {!scope() && <button className="btn" onClick={() => setEditFarmer(true)}>Маълумотни таҳрирлаш</button>}
       </PageHeader>
-      <Crumbs items={[{ label: 'Чорвадорлар', to: `/farmers?region=${f.region_id || ''}&district=${f.district_id || ''}` }, { label: f.full_name }]} />
+      {scope()?.type !== 'farmer' && <Crumbs items={[{ label: 'Чорвадорлар', to: `/farmers?region=${f.region_id || ''}&district=${f.district_id || ''}` }, { label: f.full_name }]} />}
       <InfoCard data={f}>
         <dl>
           <dt>Ҳудуд</dt><dd>{[f.region_name, f.district_name, f.mahalla].filter(Boolean).join(', ')}</dd>
           <dt>Манзил</dt><dd>{f.address}</dd>
           <dt>Телефон</dt><dd><Phone value={f.phone} /></dd>
-          <dt>Паспорт / ЖШШИР</dt><dd>{[f.passport, f.pinfl].filter(Boolean).join(' / ')}</dd>
+          {scope()?.type !== 'inseminator' && <><dt>Паспорт / ЖШШИР</dt><dd>{[f.passport, f.pinfl].filter(Boolean).join(' / ')}</dd></>}
         </dl>
       </InfoCard>
       <div className="toolbar">

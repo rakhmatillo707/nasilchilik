@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, useApi, qs, fmtDate, fmtMln, today, nextPeriod } from '../api.js';
+import { api, useApi, qs, scope, fmtDate, fmtMln, today, nextPeriod } from '../api.js';
 import { DrillReport, PageLoading, Table, FormModal, RowActions, confirmDelete, PageHeader, Crumbs, Tabs, Badge, FarmerPicker } from '../components/ui.jsx';
 
 export function BillingPage() {
@@ -65,7 +65,7 @@ export function BillingFarmer() {
           + Янги тўлов қўшиш
         </button>
       </PageHeader>
-      <Crumbs items={[{ label: 'Биллинг', to: `/billing?region=${f.region_id || ''}&district=${f.district_id || ''}` }, { label: f.full_name }]} />
+      {!scope() && <Crumbs items={[{ label: 'Биллинг', to: `/billing?region=${f.region_id || ''}&district=${f.district_id || ''}` }, { label: f.full_name }]} />}
       <Tabs
         value={tab}
         onChange={(t) => setSp({ tab: t })}

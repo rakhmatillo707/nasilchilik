@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { api, can, canDo, session, useApi } from './api.js';
+import { api, can, canDo, ownPage, scope, session, useApi } from './api.js';
 import { PageLoading, Toaster } from './components/ui.jsx';
 import { ConfirmHost } from './components/dialog.jsx';
 import { InstallButton } from './components/install.jsx';
@@ -81,11 +81,14 @@ export default function App() {
       </>
     );
 
-  const menu = MENU.filter((m) => can(m.perm, user));
-  const page = (perm, el) => (can(perm, user) ? el : <div className="empty-page">Бу бўлимга рухсатингиз йўқ. Керак бўлса, администраторга мурожаат қилинг.</div>);
+  const menu = MENU.filter((m) => can(m.perm, user)).map((m) => ({ ...m, label: ownPage(m.to, user)?.label || m.label }));
+  const unlinked = scope(user) && !scope(user).id; // логин ҳали чорвадор ёки осеменатор картасига боғланмаган
+  const page = (perm, el) => (unlinked ? <div className="empty-page">Логинингиз ҳали картангизга боғланмаган. Администраторга мурожаат қилинг.</div> : can(perm, user) ? el : <div className="empty-page">Бу бўлимга рухсатингиз йўқ. Керак бўлса, администраторга мурожаат қилинг.</div>);
+  /** Бўлим бош саҳифаси; «фақат ўзиники» ролида — тўғри ўз саҳифаси */
+  const section = (path, perm, el) => page(perm, ownPage(path, user) ? <Navigate to={ownPage(path, user).to + location.search} replace /> : el);
   const today = can('status.view', user) || can('inseminations.view', user);
   const name = user.full_name || user.username;
-  const current = [...MENU, { to: '/today', label: 'Бугун' }, { to: '/users', label: 'Фойдаланувчилар' }, { to: '/applications', label: 'Аризалар' }, { to: '/profile', label: 'Профиль' }].find((m) => location.pathname.startsWith(m.to));
+  const current = [...menu, { to: '/today', label: 'Бугун' }, { to: '/users', label: 'Фойдаланувчилар' }, { to: '/applications', label: 'Аризалар' }, { to: '/profile', label: 'Профиль' }].find((m) => location.pathname.startsWith(m.to));
   return (
     <div className={'layout' + (canDo('create') ? '' : ' no-create') + (canDo('update') ? '' : ' no-update')}>
       <header className="topbar">
@@ -149,21 +152,21 @@ export default function App() {
         <div key={location.pathname} className="page-in">
           <Routes>
             <Route path="/" element={<Navigate to={mobile && today ? '/today' : menu[0]?.to || '/profile'} replace />} />
-            <Route path="/today" element={mobile && today ? <TodayPage /> : <Navigate to="/" replace />} />
+            <Route path="/today" element={mobile && today ? page(can('status.view', user) ? 'status.view' : 'inseminations.view', <TodayPage />) : <Navigate to="/" replace />} />
             <Route path="/data" element={page('data.view', <DataPage />)} />
-            <Route path="/inseminators" element={page('inseminators.view', <InseminatorsPage />)} />
+            <Route path="/inseminators" element={section('/inseminators', 'inseminators.view', <InseminatorsPage />)} />
             <Route path="/inseminators/:id" element={page('inseminators.view', <InseminatorDetail />)} />
-            <Route path="/farmers" element={page('farmers.view', <FarmersPage />)} />
+            <Route path="/farmers" element={section('/farmers', 'farmers.view', <FarmersPage />)} />
             <Route path="/farmers/:id" element={page('farmers.view', <FarmerDetail />)} />
-            <Route path="/inseminations" element={page('inseminations.view', <InseminationsPage />)} />
+            <Route path="/inseminations" element={section('/inseminations', 'inseminations.view', <InseminationsPage />)} />
             <Route path="/inseminations/farmer/:id" element={page('inseminations.view', <FarmerInseminations />)} />
-            <Route path="/semen" element={page('semen.view', <SemenPage />)} />
+            <Route path="/semen" element={section('/semen', 'semen.view', <SemenPage />)} />
             <Route path="/semen/inseminator/:id" element={page('semen.view', <SemenInseminator />)} />
-            <Route path="/status" element={page('status.view', <StatusPage />)} />
+            <Route path="/status" element={section('/status', 'status.view', <StatusPage />)} />
             <Route path="/status/farmer/:id" element={page('status.view', <StatusFarmer />)} />
             <Route path="/status/animal/:id" element={page('status.view', <StatusAnimal />)} />
             <Route path="/market" element={page('market.view', <MarketPage />)} />
-            <Route path="/billing" element={page('billing.view', <BillingPage />)} />
+            <Route path="/billing" element={section('/billing', 'billing.view', <BillingPage />)} />
             <Route path="/billing/farmer/:id" element={page('billing.view', <BillingFarmer />)} />
             <Route path="/profile" element={<ProfileLayout><ProfilePage user={user} /></ProfileLayout>} />
             <Route path="/profile/permissions" element={<ProfileLayout><PermissionsPage /></ProfileLayout>} />

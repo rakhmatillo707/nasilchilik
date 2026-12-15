@@ -1,8 +1,15 @@
 import { Router } from 'express';
 import { q } from './db.js';
 import { INSEM_SELECT } from './routes.js';
+import { column, scopeSql, servedFarmer } from './scope.js';
 
 const r = Router();
+
+/** «Фақат ўзиники» роллари учун қўшимча шарт; қоидаси йўқ рол ҳеч нарса кўрмайди */
+const only = (req, rules) => scopeSql(req.user.scope, rules);
+const FARMERS = { farmer: column('f.id'), inseminator: servedFarmer('f') };
+const INSEMS = { farmer: column('x.farmer_id'), inseminator: column('x.inseminator_id') };
+const ANIMALS = { farmer: column('a.farmer_id'), inseminator: column('li.inseminator_id') }; // осеменаторга — охирги марта ўзи уруғлантирганлари
 
 const yearOf = (req) => Number(req.query.year) || new Date().getFullYear();
 
@@ -49,6 +56,7 @@ r.get('/inseminators', async (req, res) => {
        FROM inseminators ins
        LEFT JOIN inseminations i ON i.inseminator_id=ins.id AND extract(year from i.insem_date)=${y}
        LEFT JOIN animals a ON a.id=i.animal_id
+       WHERE ${only(req, { inseminator: column('ins.id') })}
        GROUP BY ins.id`;
     },
     [
@@ -72,6 +80,7 @@ r.get('/farmers', async (req, res) => {
         count(a.id) FILTER (WHERE a.species='қўй') AS sheep,
         count(a.id) AS animals
        FROM farmers f LEFT JOIN animals a ON a.farmer_id=f.id AND a.status='боқувда'
+       WHERE ${only(req, FARMERS)}
        GROUP BY f.id`,
       [
         'count(b.id)::int AS count',
@@ -86,7 +95,7 @@ r.get('/farmers', async (req, res) => {
 /* ---------- 3. Уруғлантириш ---------- */
 const insemBase = (req) => (ph) => {
   const y = ph(yearOf(req));
-  return `SELECT x.* FROM (${INSEM_SELECT}) x WHERE extract(year from x.insem_date)=${y}`;
+  return `SELECT x.* FROM (${INSEM_SELECT}) x WHERE extract(year from x.insem_date)=${y} AND ${only(req, INSEMS)}`;
 };
 
 r.get('/inseminations', async (req, res) => {
@@ -116,8 +125,8 @@ r.get('/inseminations/farmers', async (req, res) => {
         count(x.id) FILTER (WHERE x.result_status='салбий')::int AS negative,
         count(x.id) FILTER (WHERE x.result_status='жараёнда')::int AS progress
        FROM farmers f
-       LEFT JOIN (${INSEM_SELECT}) x ON x.farmer_id=f.id AND extract(year from x.insem_date)=$2
-       WHERE f.district_id=$1
+       LEFT JOIN (${INSEM_SELECT}) x ON x.farmer_id=f.id AND extract(year from x.insem_date)=$2 AND ${only(req, INSEMS)}
+       WHERE f.district_id=$1 AND ${only(req, FARMERS)}
        GROUP BY f.id ORDER BY f.mahalla NULLS LAST, f.full_name`,
       [req.query.district_id, y]
     )
@@ -132,6 +141,7 @@ const semenBase = (req) => (ph) => {
       coalesce(sum(t.qty) FILTER (WHERE extract(year from t.tx_date)=${y} AND t.tx_type='кирим'),0) AS bought,
       coalesce(sum(t.qty) FILTER (WHERE extract(year from t.tx_date)=${y} AND t.tx_type='чиқим'),0) AS used
     FROM inseminators ins LEFT JOIN semen_transactions t ON t.inseminator_id=ins.id
+    WHERE ${only(req, { inseminator: column('ins.id') })}
     GROUP BY ins.id`;
 };
 
@@ -196,12 +206,13 @@ const STATUS_ANIMALS = `
            WHEN li.uzd_result='рад' THEN coalesce(li.uzd_date, li.insem_date + coalesce(p.uzd_days, 30))
            ELSE coalesce(li.rectal_date, li.insem_date + coalesce(p.rectal_days, 90)) END AS failed_on) o
   WHERE a.status='боқувда'`;
+const statusAnimals = (req) => `${STATUS_ANIMALS} AND ${only(req, ANIMALS)}`;
 
 const sexCond = (req) => (req.query.sex === 'male' ? `a.sex <> 'урғочи'` : `a.sex = 'урғочи'`);
 
 r.get('/status', async (req, res) => {
   res.json(
-    await aggregate(req, () => `${STATUS_ANIMALS} AND ${sexCond(req)}`, [
+    await aggregate(req, () => `${statusAnimals(req)} AND ${sexCond(req)}`, [
       'count(DISTINCT b.farmer_id)::int AS farmers',
       'count(b.id)::int AS animals',
       `count(b.id) FILTER (WHERE b.st='before')::int AS before`,
@@ -220,8 +231,8 @@ r.get('/status/farmers', async (req, res) => {
         count(s.id) FILTER (WHERE s.st='inseminated')::int AS inseminated,
         count(s.id) FILTER (WHERE s.st='overdue')::int AS overdue
        FROM farmers f
-       LEFT JOIN (${STATUS_ANIMALS} AND ${sexCond(req)}) s ON s.farmer_id=f.id
-       WHERE f.district_id=$1
+       LEFT JOIN (${statusAnimals(req)} AND ${sexCond(req)}) s ON s.farmer_id=f.id
+       WHERE f.district_id=$1 AND ${only(req, FARMERS)}
        GROUP BY f.id ORDER BY f.mahalla NULLS LAST, f.full_name`,
       [req.query.district_id]
     )
@@ -229,16 +240,16 @@ r.get('/status/farmers', async (req, res) => {
 });
 
 r.get('/status/animals', async (req, res) => {
-  res.json(await q(`SELECT * FROM (${STATUS_ANIMALS} AND ${sexCond(req)}) s WHERE s.farmer_id=$1 ORDER BY s.id`, [req.query.farmer_id]));
+  res.json(await q(`SELECT * FROM (${statusAnimals(req)} AND ${sexCond(req)}) s WHERE s.farmer_id=$1 ORDER BY s.id`, [req.query.farmer_id]));
 });
 
 /* ---------- Бугунги ишлар (телефондаги бош экран) ---------- */
 // Ҳар бир сигирнинг навбатдаги иши: текширув, УЗИ, ректал, туғиш ёки уруғлантириш.
 // bucket: now — муддати келган, late — муддати ўтган, soon — 14 кун ичида
-r.get('/tasks', async (_req, res) => {
+r.get('/tasks', async (req, res) => {
   res.json(
     await q(
-      `WITH s AS (${STATUS_ANIMALS} AND a.sex = 'урғочи'),
+      `WITH s AS (${statusAnimals(req)} AND a.sex = 'урғочи'),
        k AS (
          SELECT s.*, CASE
            WHEN s.st <> 'inseminated' THEN 'insem'
@@ -279,7 +290,7 @@ r.get('/billing', async (req, res) => {
     await aggregate(
       req,
       (ph) => `SELECT p.id, p.farmer_id, p.amount, f.region_id, f.district_id
-        FROM payments p JOIN farmers f ON f.id=p.farmer_id WHERE extract(year from p.pay_date)=${ph(yearOf(req))}`,
+        FROM payments p JOIN farmers f ON f.id=p.farmer_id WHERE extract(year from p.pay_date)=${ph(yearOf(req))} AND ${only(req, { farmer: column('f.id') })}`,
       ['count(DISTINCT b.farmer_id)::int AS users', 'coalesce(sum(b.amount),0)/1e6 AS amount']
     )
   );

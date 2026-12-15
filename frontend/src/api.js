@@ -29,6 +29,26 @@ export const session = {
 /* ---------- рухсатлар (рўйхати: backend/src/roles.js; сервер ҳам текширади) ---------- */
 export const ADMIN = 'system.admin';
 export const can = (perm, user = session.user) => !!user?.permissions?.includes(perm);
+/** «Фақат ўзиники» роли: { type: 'farmer' | 'inseminator', id } ёки null (backend/src/scope.js) */
+export const scope = (user = session.user) => user?.scope || null;
+/** Бу рольда рўйхат ўрнига тўғри ўз саҳифаси очиладиган бўлимлар ва уларнинг номи */
+const OWN_PAGES = {
+  farmer: {
+    '/farmers': ['Чорваларим', (id) => `/farmers/${id}`],
+    '/inseminations': ['Уруғлантириш', (id) => `/inseminations/farmer/${id}`],
+    '/status': ['Жорий ҳолат', (id) => `/status/farmer/${id}`],
+    '/billing': ['Тўловларим', (id) => `/billing/farmer/${id}`],
+  },
+  inseminator: {
+    '/inseminators': ['Хизматларим', (id) => `/inseminators/${id}`],
+    '/semen': ['Уруғ ҳисобим', (id) => `/semen/inseminator/${id}`],
+  },
+};
+export const ownPage = (path, user) => {
+  const s = scope(user);
+  const p = s && OWN_PAGES[s.type][path];
+  return p ? { label: p[0], to: p[1](s.id) } : null;
+};
 const SECTION = { status: 'inseminations', today: 'inseminations' }; // бу саҳифаларда уруғлантириш ёзувлари ўзгартирилади
 /** Очиқ турган бўлимда амал мумкинми: create, update, delete — мумкин бўлмаса тугмаси кўрсатилмайди */
 export const canDo = (action) => {

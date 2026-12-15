@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, useApi, qs, fmtNum, fmtDate, SPECIES } from '../api.js';
+import { api, useApi, qs, scope, session, fmtNum, fmtDate, SPECIES } from '../api.js';
 import { Select, StatusBadge, PageLoading, Empty, PageHeader, FormModal, SearchBox, RegionSelect, DistrictSelect, BreedSelect, confirmDelete, RowActions, useRowFx } from '../components/ui.jsx';
 import { PHONE } from './Farmers.jsx';
 import { isMobile } from '../components/popover.jsx';
@@ -19,11 +19,14 @@ export default function MarketPage() {
   const { data, loading, error, reload } = useApi(`/market${qs(f)}`, []);
   const [edit, setEdit] = useState(null);
   const fx = useRowFx(data, !loading);
+  const me = scope();
+  // чорвадор эълонни ўз номидан беради
+  const owner = me ? { full_name: session.user?.full_name, phone: session.user?.phone } : {};
 
   return (
     <div>
       <PageHeader title="Маркетплейс — чорва савдоси">
-        <button className="btn btn-primary" onClick={() => setEdit({ species: 'қорамол', status: 'актив', region_id: f.region_id, district_id: f.district_id })}>
+        <button className="btn btn-primary" onClick={() => setEdit({ species: 'қорамол', status: 'актив', ...owner, region_id: f.region_id, district_id: f.district_id })}>
           + Эълон қўшиш
         </button>
       </PageHeader>
@@ -69,7 +72,7 @@ export default function MarketPage() {
                 </div>
                 <div className="card-foot">
                   <span className="muted small">{fmtDate(m.created_at)}</span>
-                  <RowActions onEdit={() => setEdit(m)} onDelete={() => confirmDelete(`/market/${m.id}`, reload)} />
+                  {(!me || m.farmer_id === me.id) && <RowActions onEdit={() => setEdit(m)} onDelete={() => confirmDelete(`/market/${m.id}`, reload)} />}
                 </div>
               </div>
             </div>

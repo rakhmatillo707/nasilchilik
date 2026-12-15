@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, useApi, qs, fmtDate, fmtNum, today, CUR_YEAR, SPECIES } from '../api.js';
+import { api, useApi, qs, scope, fmtDate, fmtNum, today, CUR_YEAR, SPECIES } from '../api.js';
 import {
   NumInput,
   DrillReport, PageLoading, Select, Trash, ask, Table, FormModal, RowActions, confirmDelete, PageHeader, Crumbs, StatusBadge, Tabs, YearSelect, FormGrid, RegionSelect, BreedSelect, FarmerPicker,
@@ -122,7 +122,7 @@ export function SemenInseminator() {
       <PageHeader title={`${ins.region_name || ''} ${ins.district_name || ''}да фаолият кўрсатувчи осеменатор ${ins.full_name} бўйича ${tab === 'ledger' ? 'уруғ ҳисоби' : 'уруғ буюртмалари'}`} short={ins.full_name}>
         {tab === 'ledger' && <YearSelect value={year} onChange={(y) => setSp({ tab, year: y })} />}
       </PageHeader>
-      <Crumbs items={[{ label: 'Уруғ ҳисоби', to: `/semen?region=${ins.region_id || ''}&district=${ins.district_id || ''}&year=${year}` }, { label: ins.full_name }]} />
+      {!scope() && <Crumbs items={[{ label: 'Уруғ ҳисоби', to: `/semen?region=${ins.region_id || ''}&district=${ins.district_id || ''}&year=${year}` }, { label: ins.full_name }]} />}
       <Tabs
         value={tab}
         onChange={(t) => setSp({ tab: t, year })}

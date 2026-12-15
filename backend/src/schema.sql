@@ -254,6 +254,10 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS password_enc TEXT; -- админис�
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INT NOT NULL DEFAULT 0; -- парол алмашса ошади: эски кирганлар чиқиб кетади
 
+-- «Фақат ўзиники» роллари (scope.js): бу логин қайси чорвадор ёки осеменатор картасига тегишли
+ALTER TABLE users ADD COLUMN IF NOT EXISTS farmer_id INT REFERENCES farmers(id) ON DELETE SET NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS inseminator_id INT REFERENCES inseminators(id) ON DELETE SET NULL;
+
 -- Роллар: рухсатлар рўйхати ва асосий роллар roles.js да
 CREATE TABLE IF NOT EXISTS roles (
   id SERIAL PRIMARY KEY,

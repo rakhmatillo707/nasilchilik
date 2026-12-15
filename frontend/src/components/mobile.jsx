@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { can, session } from '../api.js';
+import { can, ownPage, session } from '../api.js';
 import { MOBILE, useSwipeClose } from './popover.jsx';
 import { Avatar } from './avatar.jsx';
 import { ask } from './dialog.jsx';
@@ -57,6 +57,7 @@ const MORE = [
 const USERS = { to: '/users', label: 'Фойдаланувчилар', sub: 'логин ва ҳуқуқлар', icon: 'users', perm: 'users.view' };
 const APPLIED = { to: '/applications', label: 'Аризалар', sub: 'рўйхатдан ўтиш сўровлари', icon: 'applications', perm: 'users.create' };
 const allowed = (user) => (m) => [m.perm].flat().some((p) => can(p, user));
+const labelOf = (m, user) => ownPage(m.to, user)?.label || m.label;
 
 /* ---------- Пастдан чиқадиган ойна ---------- */
 /** children: (close) => JSX. rowId — ойна қайси қаторники (ўчиришда ўша қатор топилади) */
@@ -125,7 +126,7 @@ export function TabBar({ user, name, applied }) {
             <span className="tabbar-ico">
               <Glyph name={t.icon} />
             </span>
-            {t.label}
+            {labelOf(t, user)}
           </NavLink>
         ))}
         <button type="button" className={'tabbar-item' + (open || pathname.startsWith('/profile') || more.some((m) => pathname.startsWith(m.to)) ? ' active' : '')} aria-expanded={open} onClick={() => setOpen(true)}>
@@ -146,7 +147,7 @@ export function TabBar({ user, name, applied }) {
                       <Glyph name={m.icon} size={22} />
                     </span>
                     <span className="peer-body">
-                      <b>{m.label}</b>
+                      <b>{labelOf(m, user)}</b>
                       <small>{m.sub}</small>
                     </span>
                     {m === APPLIED && applied > 0 && <span className="menu-count">{applied}</span>}

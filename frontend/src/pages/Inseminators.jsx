@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { api, useApi, qs, fmtDate, fmtNum, SPECIES, EDUCATION } from '../api.js';
+import { api, useApi, qs, scope, fmtDate, fmtNum, SPECIES, EDUCATION } from '../api.js';
 import {
   DrillReport, PageLoading, Phone, Trash, InfoCard, Table, FormModal, RowActions, confirmDelete, SearchBox, Tabs, PageHeader, Crumbs, StatusBadge, RegionSelect, DistrictSelect, useDrill,
 } from '../components/ui.jsx';
@@ -135,9 +135,9 @@ export function InseminatorDetail() {
   return (
     <div>
       <PageHeader title={`${ins.region_name || ''} ${ins.district_name || ''}да фаолият кўрсатувчи осеменатор ${ins.full_name}`} short={ins.full_name}>
-        <button className="btn" onClick={() => setEdit(true)}>Маълумотни таҳрирлаш</button>
+        {!scope() && <button className="btn" onClick={() => setEdit(true)}>Маълумотни таҳрирлаш</button>}
       </PageHeader>
-      <Crumbs items={[{ label: 'Осеменаторлар', to: back }, { label: ins.full_name }]} />
+      {!scope() && <Crumbs items={[{ label: 'Осеменаторлар', to: back }, { label: ins.full_name }]} />}
       <InfoCard data={ins}>
         {ins.photo && <img src={ins.photo} alt="" className="avatar-lg" />}
         <dl>

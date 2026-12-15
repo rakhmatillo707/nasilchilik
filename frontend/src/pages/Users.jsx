@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, can, useApi, fmtDate, session } from '../api.js';
 import { PHONE } from './Farmers.jsx';
-import { toast, Table, PageHeader, FormModal, RowActions, confirmDelete, Badge, Phone } from '../components/ui.jsx';
+import { FarmerPicker, toast, Table, PageHeader, FormModal, RowActions, confirmDelete, Badge, Phone } from '../components/ui.jsx';
 
 /** Танлаш учун фаол роллар; ҳозиргиси фаол бўлмаса ҳам рўйхатда туради */
 export const roleOpts = (roles, current) => roles.filter((r) => (r.is_active && r.allowed) || r.code === current).map((r) => ({ value: r.code, label: r.name }));
@@ -11,6 +11,33 @@ const NO_PASSWORD = 'эски парол номаълум: фойдаланув�
 
 /** Обуна тўлови: ариза тасдиқлашда ва фойдаланувчини таҳрирлашда (Click уланган бўлса) */
 export const PAY_FIELD = { name: 'must_pay', label: 'тўлов', type: 'select', required: true, options: [{ value: 'true', label: 'Click орқали тўлайди' }, { value: 'false', label: 'текин (тўлов сўралмайди)' }] };
+
+const LINKS = {
+  farmer: { col: 'farmer_id', label: 'қайси чорвадор', endpoint: '/farmers' },
+  inseminator: { col: 'inseminator_id', label: 'қайси осеменатор', endpoint: '/inseminators', placeholder: 'Осеменаторни қидириш: ФИШ, тел, паспорт…' },
+};
+/** Осеменатор ёки чорвадор роли танланса: логин қайси картага тегишли (фойдаланувчи формаси ва ариза тасдиқлашда) */
+export function LinkField({ roles, state, set }) {
+  const link = LINKS[roles.find((r) => r.code === state.role)?.scope];
+  if (!link) return null;
+  const picked = state[link.col];
+  return (
+    <div className="field">
+      <label>
+        {link.label} <span className="req">*</span>
+      </label>
+      {picked ? (
+        <p className="apply-made">
+          <b>{state.link_name || `№ ${picked}`}</b>{' '}
+          <a onClick={() => (set(link.col, null), set('link_name', ''))}>алмаштириш</a>
+        </p>
+      ) : (
+        <FarmerPicker endpoint={link.endpoint} placeholder={link.placeholder} onPick={(x) => (set(link.col, x.id), set('link_name', [x.full_name, x.district_name].filter(Boolean).join(' · ')))} />
+      )}
+      <small className="muted">Бу логин фақат шу картанинг маълумотларини кўради. Рўйхатда бўлмаса, аввал картасини «{link.col === 'farmer_id' ? 'Чорвадорлар' : 'Осеменатор'}» бўлимида қўшинг.</small>
+    </div>
+  );
+}
 
 export default function UsersPage() {
   const { data, loading, reload } = useApi('/users', []);
@@ -45,7 +72,7 @@ export default function UsersPage() {
           { key: 'full_name', label: 'Ф.И.Ш' },
           { key: 'phone', label: 'тел рақами', render: (r) => <Phone value={r.phone} /> },
           { key: 'position', label: 'лавозими' },
-          { key: 'role', label: 'роли', render: (r) => r.role_name },
+          { key: 'role', label: 'роли', render: (r) => (r.link_name ? `${r.role_name}: ${r.link_name}` : r.role_name) },
           { key: 'is_active', label: 'ҳолати', render: (r) => <Badge tone={r.is_active ? 'green' : 'gray'}>{r.is_active ? 'фаол' : 'блокланган'}</Badge> },
           { key: 'last_login', label: 'охирги кириш', render: (r) => fmtDate(r.last_login) },
           {
@@ -78,14 +105,16 @@ export default function UsersPage() {
             edit.id && canUpdate && { name: 'is_active', label: 'ҳолати', type: 'select', options: [{ value: 'true', label: 'фаол' }, { value: 'false', label: 'блокланган' }] },
             edit.id && canUpdate && click && PAY_FIELD,
           ]}
-          onSave={({ known, ...s }) => {
+          onSave={({ known, link_name, ...s }) => {
             const body = s.id && !canUpdate ? { password: s.password } : { ...s, is_active: s.is_active === undefined ? undefined : s.is_active === 'true', must_pay: s.must_pay === undefined || !click ? undefined : s.must_pay === 'true' };
             if (!body.password || body.password === known) delete body.password;
             if (!s.id) return api('/users', { method: 'POST', body });
             return api(`/users/${s.id}`, { method: 'PUT', body }).then(({ token, ...u }) => (token && session.set({ token }), u)); // ўз пароли алмашса — янги токен
           }}
           onClose={(saved) => (setEdit(null), saved && reload())}
-        />
+        >
+          {(s, set) => (edit.id && !canUpdate ? null : <LinkField roles={roles} state={s} set={set} />)}
+        </FormModal>
       )}
     </div>
   );

@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { pool, q, one, tx } from './db.js';
 import { HttpError } from './crud.js';
 import { CLICK_ON } from './click.js';
+import { LINK, OWN, SCOPE_ACCESS, scopeType } from './scope.js';
 
 /*
  * Амаллар (farmers.view, billing.create …) — серверда текшириладиган энг майда ҳуқуқлар (guard, need). Улар сайтда кўринмайди.
@@ -34,6 +35,9 @@ const PERMISSIONS = [
   ['roles.manage', 'Роль қўшиш', ['roles.manage']],
   ['user.guest', 'Кўрувчи', VIEW],
   ['org.admin', 'Ташкилот администратори', [...WORK, ...of(['users'])]],
+  // «фақат ўзиники» (scope.js): ролга ёлғиз ўзи берилади, ўчириш ҳуқуқи йўқ
+  ['inseminator.own', 'Осеменатор: фақат ўз иши', [...of(['inseminators', 'inseminations', 'semen'], ['view', 'create', 'update']), ...of(['farmers', 'status', 'market'], ['view'])]],
+  ['farmer.own', 'Чорвадор: фақат ўз чорваси', [...of(['farmers', 'market'], ['view', 'create', 'update']), ...of(['inseminations', 'status', 'billing'], ['view'])]],
 ];
 /** Асосий роллар (ўчирилмайди) ва биринчи марта қўшиладиган тайёр роллар: [коди, номи, рухсати] */
 const SYSTEM_ROLES = [
@@ -49,6 +53,12 @@ const READY_ROLES = [
   ['users_password', 'Паролни алмаштириш', ['users.password']],
   ['users_delete', 'Фойдаланувчини ўчириш', ['users.delete']],
   ['roles_add', 'Роль қўшиш', ['roles.manage']],
+];
+/** Excel'даги роллар. Менежер аризаларни ҳам кўради ва осеменатор, чорвадорга логин очади */
+const EXCEL_ROLES = [
+  ['manager', 'Менежер', ['user.work', 'users.view', 'users.create']],
+  ['inseminator', 'Осеменатор', ['inseminator.own']],
+  ['farmer', 'Чорвадор', ['farmer.own']],
 ];
 
 const catalog = async (db = pool) => new Map((await db.query('SELECT * FROM permissions ORDER BY is_system DESC, id')).rows.map((p) => [p.code, p]));
@@ -74,6 +84,8 @@ export async function loadUser(id) {
   ]);
   if (u) {
     u.permissions = effective(u.role, u.role_perms, u.role_active, cat);
+    const type = scopeType(u.role_perms);
+    u.scope = u.role !== 'admin' && type ? { type, id: u[LINK[type]] } : null;
     u.needs_payment = CLICK_ON && u.unpaid && u.role !== 'admin'; // администратор ўзини тўсиб қўймасин
   }
   return u;
@@ -81,6 +93,25 @@ export async function loadUser(id) {
 
 /** Роль рухсатлари me'никидан ошмайдими: ҳеч ким ўзидан кучлироқ ролни бера олмайди ва бошқара олмайди */
 const within = (me, role, codes, cat) => me.permissions.includes(ADMIN_PERM) || (role !== 'admin' && [...expand(codes, cat)].every((c) => me.permissions.includes(c)));
+
+/**
+ * Логинни картага боғлаш: «фақат ўзиники» ролида қайси чорвадор ёки осеменатор экани кўрсатилиши шарт, бошқа ролда боғланиш олиб ташланади.
+ * old — аввалги ҳолати; body'да юборилмаса ўшаниси қолади
+ */
+export async function linkFor(role, body = {}, old = {}) {
+  const type = role === 'admin' ? null : scopeType((await one('SELECT permissions FROM roles WHERE code=$1', [role]))?.permissions);
+  const link = { farmer_id: null, inseminator_id: null };
+  if (!type) return link;
+  const col = LINK[type];
+  const id = Number(body[col] === undefined ? old[col] : body[col]);
+  if (!Number.isInteger(id) || id <= 0) {
+    // картаси ўчирилган одамни ҳам таҳрирлаш (масалан блоклаш) мумкин бўлсин
+    if (body[col] === undefined && old.role === role) return link;
+    throw new HttpError(400, type === 'farmer' ? 'Бу логин қайси чорвадорники эканини танланг' : 'Бу логин қайси осеменаторники эканини танланг');
+  }
+  if (!(await one(`SELECT id FROM ${type}s WHERE id=$1`, [id]))) throw new HttpError(400, type === 'farmer' ? 'Бундай чорвадор топилмади' : 'Бундай осеменатор топилмади');
+  return { ...link, [col]: id };
+}
 
 /** Фойдаланувчига фақат мавжуд, фаол ва ўзиникидан кучли бўлмаган роль берилади */
 export async function checkRole(me, code) {
@@ -90,7 +121,7 @@ export async function checkRole(me, code) {
 }
 /** Рухсатлари ўзиникидан кўп фойдаланувчига тегиб бўлмайди (масалан администратор пароли) */
 export async function checkTarget(me, id) {
-  const u = await one('SELECT u.id, u.role, r.permissions FROM users u LEFT JOIN roles r ON r.code=u.role WHERE u.id=$1', [id]);
+  const u = await one('SELECT u.id, u.role, u.farmer_id, u.inseminator_id, r.permissions FROM users u LEFT JOIN roles r ON r.code=u.role WHERE u.id=$1', [id]);
   if (!u) throw new HttpError(404, 'Топилмади');
   if (u.id !== me.id && !within(me, u.role, u.permissions, await catalog())) throw new HttpError(403, 'Бу фойдаланувчининг рухсатлари сизникидан кўп');
   return u;
@@ -101,6 +132,12 @@ export async function ensureRoles() {
   await tx(async (db) => {
     const cat = await catalog(db);
     if (!cat.has('user.work')) await firstSetup(db, cat);
+    else if (!cat.has('farmer.own')) {
+      // аввал ўрнатилган базага Excel роллари бир марта қўшилади: кейин ўчирилса, қайтиб чиқмайди
+      for (const [code, name, grants] of PERMISSIONS.filter(([c]) => OWN[c]))
+        await db.query('INSERT INTO permissions(code, name, grants, is_system) VALUES ($1,$2,$3,true) ON CONFLICT DO NOTHING', [code, name, grants]);
+      for (const [code, name, perms] of EXCEL_ROLES) await db.query('INSERT INTO roles(code, name, permissions) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [code, name, perms]);
+    }
     // очадиган амаллари кодда белгиланади — янги бўлим қўшилса, ўзи янгиланади
     for (const [code, name, grants] of PERMISSIONS)
       await db.query('UPDATE permissions SET grants=$2 WHERE code=$1 AND is_system AND grants IS DISTINCT FROM $2', [code, grants]);
@@ -116,7 +153,7 @@ async function firstSetup(db, old) {
   const cat = await catalog(db);
 
   const roles = (await db.query('SELECT * FROM roles')).rows;
-  for (const [code, name, perms] of [...SYSTEM_ROLES, ...READY_ROLES]) {
+  for (const [code, name, perms] of [...SYSTEM_ROLES, ...READY_ROLES, ...EXCEL_ROLES]) {
     const system = SYSTEM_ROLES.some((r) => r[0] === code);
     if (!roles.some((r) => r.code === code)) await db.query('INSERT INTO roles(code, name, permissions, is_system) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING', [code, name, perms, system]);
     else if (system) await db.query('UPDATE roles SET name=$2 WHERE code=$1 AND lower(name)=lower($2)', [code, name]); // номи бош ҳарфдан
@@ -175,8 +212,14 @@ export function guard(req, _res, next) {
   const perms = req.user.permissions;
   if (perms.includes(ADMIN_PERM)) return next();
   const [a, b] = req.path.toLowerCase().split('/').slice(1);
-  const rule = RULES[a === 'reports' ? `reports/${b}` : a];
+  const key = a === 'reports' ? `reports/${b}` : a;
+  const rule = RULES[key];
   const read = ['GET', 'HEAD'].includes(req.method);
+  const { scope } = req.user;
+  if (scope && !(read && rule && !rule.read)) {
+    if (!scope.id) return next(new HttpError(403, 'Логинингиз ҳали картангизга боғланмаган. Администраторга мурожаат қилинг'));
+    if (!SCOPE_ACCESS[scope.type][read ? 'read' : 'write'].includes(key)) return next(new HttpError(403, 'Сизда бу амал учун рухсат йўқ'));
+  }
   if (rule && read) {
     if (!rule.read || rule.read.some((p) => perms.includes(p))) return next();
   } else if (rule?.write && perms.includes(`${rule.write}.${METHOD[req.method]}`)) return next();
@@ -235,6 +278,7 @@ permissionsRouter.delete('/:id', async (req, res) => {
 /* ---------- Роллар ---------- */
 const publicRole = (r, me, cat) => ({
   id: r.id, code: r.code, name: r.name, is_active: r.is_active, is_system: r.is_system, users_count: r.users_count,
+  scope: r.code === 'admin' ? null : scopeType(r.permissions), // логин картага боғланадими
   permissions: r.code === 'admin' ? [ADMIN_PERM] : r.permissions.filter((c) => cat.has(c)),
   allowed: within(me, r.code, r.permissions, cat), // бу ролни бериш ва ўзгартириш мумкинми
 });
@@ -243,6 +287,7 @@ async function cleanRole(req, cat, id = 0) {
   if (!Array.isArray(req.body.permissions)) throw new HttpError(400, 'Рухсатлар нотўғри юборилди');
   const list = [...new Set(req.body.permissions)];
   for (const c of list) if (c === ADMIN_PERM || !cat.has(c)) throw new HttpError(400, `Бу рухсатни бериб бўлмайди: ${c}`);
+  if (list.length > 1 && scopeType(list)) throw new HttpError(400, 'Фақат ўзиникини кўрсатадиган рухсат ролга ёлғиз ўзи берилади');
   if (!within(req.user, '', list, cat)) throw new HttpError(403, 'Ўзингизда йўқ рухсатни бера олмайсиз');
   if (await one('SELECT id FROM roles WHERE lower(name)=lower($1) AND id<>$2', [name, id])) throw new HttpError(409, 'Бундай номли роль бор');
   return { name, permissions: [...cat.keys()].filter((c) => list.includes(c)), is_active: req.body.is_active !== false };
