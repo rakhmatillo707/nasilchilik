@@ -1,13 +1,24 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, useApi, qs, fmtDate, fmtMln, today } from '../api.js';
-import { DrillReport, PageLoading, Table, FormModal, RowActions, CheckAction, confirmDelete, PageHeader, Crumbs, StatusBadge, useBreeds, activeBreeds, opts, FarmerPicker } from '../components/ui.jsx';
+import { DrillReport, PageLoading, Table, FormModal, RowActions, CheckAction, confirmDelete, PageHeader, Crumbs, StatusBadge, useBreeds, activeBreeds, opts, FarmerPicker, Modal, Select, Empty, useDrill } from '../components/ui.jsx';
 
 export function InseminationsPage() {
   const nav = useNavigate();
+  const drill = useDrill();
+  const [add, setAdd] = useState(false);
   return (
+    <>
     <DrillReport
       endpoint="inseminations"
+      actions={
+        // чорвадор туман рўйхатидан танланади — тугма ҳам фақат туман ичида
+        drill.district && (
+          <button className="btn btn-primary" onClick={() => setAdd(true)}>
+            + Янги маълумот қўшиш
+          </button>
+        )
+      }
       toolbar={<FarmerPicker placeholder="Уруғлантириш қўшиш учун чорвадорни қидиринг: ФИШ, тел…" onPick={(f) => nav(`/inseminations/farmer/${f.id}`)} />}
       title={({ level, regionName, districtName }) =>
         level === 'resp'
@@ -29,6 +40,47 @@ export function InseminationsPage() {
     >
       {(drill) => <DistrictFarmers drill={drill} />}
     </DrillReport>
+    {add && <AddInsemination drill={drill} onClose={() => setAdd(false)} />}
+    </>
+  );
+}
+
+/** Туман саҳифасидан қўшиш: аввал чорвадор танланади, кейин уруғлантириш формаси очилади */
+function AddInsemination({ drill, onClose }) {
+  const nav = useNavigate();
+  const { data, loading, error } = useApi(`/farmers${qs({ district_id: drill.district })}`, []);
+  const [farmer, setFarmer] = useState(null);
+  if (farmer)
+    return <InseminationForm farmer={farmer} initial={{ insem_date: today() }} onClose={(saved) => (onClose(), saved && nav(`/inseminations/farmer/${farmer.id}`))} />;
+  return (
+    <Modal title="Янги маълумот қўшиш — чорвадорни танланг" width={520} onClose={onClose}>
+      {error ? (
+        <div className="alert">{error}</div>
+      ) : !loading && !data.length ? (
+        <>
+          <Empty>Бу туманда чорвадор йўқ. Аввал чорвадорни қўшинг.</Empty>
+          <div className="form-actions">
+            <button type="button" className="btn btn-primary" onClick={() => nav(`/farmers${qs({ region: drill.region, district: drill.district })}`)}>
+              Чорвадорларга ўтиш
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="field">
+          <label htmlFor="pick_farmer">чорвадор</label>
+          <Select
+            id="pick_farmer"
+            title="чорвадор"
+            required
+            disabled={loading}
+            placeholder={loading ? 'Юкланмоқда…' : 'танланг…'}
+            options={opts(data, (f) => [f.full_name, f.mahalla, f.phone].filter(Boolean).join(' · '))}
+            value=""
+            onChange={(id) => setFarmer(data.find((f) => String(f.id) === id))}
+          />
+        </div>
+      )}
+    </Modal>
   );
 }
 
@@ -106,7 +158,8 @@ export function FarmerInseminations() {
 
 export function InseminationForm({ farmer, initial, onClose }) {
   // боқувдагилар; эски ёзув таҳрирланса — унинг чорваси сотилган бўлса ҳам рўйхатда туради
-  const animals = (useApi(`/animals?farmer_id=${farmer.id}&sex=урғочи`, []).data || []).filter((a) => a.status === 'боқувда' || a.id === initial.animal_id);
+  const herd = useApi(`/animals?farmer_id=${farmer.id}&sex=урғочи`, []);
+  const animals = (herd.data || []).filter((a) => a.status === 'боқувда' || a.id === initial.animal_id);
   const local = useApi(`/inseminators?district_id=${farmer.district_id || ''}`, []).data || [];
   const all = useApi(`/inseminators`, []).data || [];
   const inseminators = local.length ? [...local, ...all.filter((a) => !local.some((l) => l.id === a.id))] : all;
@@ -128,6 +181,7 @@ export function InseminationForm({ farmer, initial, onClose }) {
             label: 'чорваси',
             type: 'select',
             required: true,
+            hint: !herd.loading && !herd.error && !animals.length ? 'Бу чорвадорда урғочи чорва йўқ — аввал «Чорвадорлар» бўлимида чорва қўшинг' : '',
             options: opts(animals, (a) => `${a.species} — ${a.breed_name || ''} ${a.tag_number || ''} ${a.nickname || ''}`),
           },
           {
