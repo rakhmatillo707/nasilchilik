@@ -12,13 +12,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Серверсиз: сўровларга тайёр жавоб қайтаради
 void main() {
   final sent = <http.Request>[];
-  var expired = false;
+  var expired = false, smsOn = false;
 
   http.Response reply(Object body, [int status = 200]) => http.Response.bytes(utf8.encode(jsonEncode(body)), status);
 
   setUp(() async {
     sent.clear();
     expired = false;
+    smsOn = false;
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
     await Session.I.signOut();
@@ -26,6 +27,9 @@ void main() {
     client = MockClient((r) async {
       sent.add(r);
       final p = r.url.path;
+      if (p == '/api/apply' && r.method == 'GET') return reply({'enabled': true, 'sms': smsOn});
+      if (p == '/api/apply/code') return reply({'ok': true});
+      if (p == '/api/apply') return reply({'ok': true}, 201);
       if (p == '/api/health') return reply({'ok': true});
       if (p == '/api/auth/login') {
         return jsonDecode(r.body)['password'] == 'to-gri-parol'
@@ -68,8 +72,68 @@ void main() {
     await t.enterText(find.byType(TextField).at(0), '192.168.1.5');
     await t.enterText(find.byType(TextField).at(1), 'admin');
     await t.enterText(find.byType(TextField).at(2), password);
-    await t.tap(find.text('Кириш'));
+    await t.ensureVisible(find.widgetWithText(FilledButton, 'Кириш'));
+    await t.tap(find.widgetWithText(FilledButton, 'Кириш'));
     await t.pumpAndSettle();
+  }
+
+  Future<void> openApply(WidgetTester t) async {
+    await Session.I.setServer('https://nasilchilik.uz');
+    await t.pumpWidget(const App());
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Ариза ташлаш'));
+    await t.tap(find.text('Ариза ташлаш'));
+    await t.pumpAndSettle();
+  }
+
+  Future<void> press(WidgetTester t, String label) async {
+    final b = find.widgetWithText(FilledButton, label);
+    await t.ensureVisible(b);
+    await t.tap(b);
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('ариза: SMS уланмаган бўлса кодсиз юборилади', (t) async {
+    await openApply(t);
+    await press(t, 'Аризани юбориш');
+    expect(find.text('Исм ва фамилиянгизни киритинг'), findsOneWidget);
+    await t.enterText(find.byType(TextField).at(0), 'Али Валиев');
+    await t.enterText(find.byType(TextField).at(1), '+998 93 111-22-55');
+    expect(find.text('93 111 22 55'), findsOneWidget);
+    await press(t, 'Аризани юбориш');
+    expect(find.text('Аризангиз юборилди'), findsOneWidget);
+    expect(sent.last.url.path, '/api/apply');
+    expect(jsonDecode(sent.last.body), {'phone': '931112255', 'full_name': 'Али Валиев'});
+    await press(t, 'Кириш ойнасига қайтиш');
+    expect(find.text('Тизимга кириш'), findsOneWidget);
+  });
+
+  testWidgets('ариза: SMS уланган бўлса код сўралади', (t) async {
+    smsOn = true;
+    await openApply(t);
+    await t.enterText(find.byType(TextField).at(0), 'Али Валиев');
+    await t.enterText(find.byType(TextField).at(1), '931112255');
+    await press(t, 'SMS код олиш');
+    expect(sent.last.url.path, '/api/apply/code');
+    await t.enterText(find.byType(TextField), '12');
+    await press(t, 'Аризани юбориш');
+    expect(find.textContaining('та рақамни киритинг'), findsOneWidget);
+    await t.enterText(find.byType(TextField), '123456');
+    await press(t, 'Аризани юбориш');
+    expect(find.text('Аризангиз юборилди'), findsOneWidget);
+    expect(jsonDecode(sent.last.body)['code'], '123456');
+  });
+
+  for (final (name, size, scale) in const [('кичик телефон, катта ёзув', Size(320, 568), 1.6), ('планшет', Size(1180, 820), 1.0), ('ётиқ телефон', Size(844, 390), 1.0)]) {
+    testWidgets('кириш саҳифаси сиғади: $name', (t) async {
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      t.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(t.view.reset);
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await openApply(t);
+      expect(t.takeException(), isNull);
+    });
   }
 
   testWidgets('нотўғри парол хабари', (t) async {
@@ -188,7 +252,7 @@ void main() {
     await t.tap(find.text('Чиқиш').last);
     await t.pumpAndSettle();
     expect(Session.I.signedIn, isFalse);
-    expect(find.text('Кириш'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Кириш'), findsOneWidget);
   });
 
   testWidgets('рухсатлар: кассирда фақат биллинг, ўчириш тугмаси йўқ; рухсат ўзгарса меню янгиланади', (t) async {
@@ -226,7 +290,7 @@ void main() {
     await t.tap(find.text('Уруғлантириш'));
     await t.pumpAndSettle();
     expect(find.text('Сессия муддати тугади, қайта киринг'), findsOneWidget);
-    expect(find.text('Кириш'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Кириш'), findsOneWidget);
   });
 
   test('узилган уланишда ўқиш такрорланади, ёзиш эса йўқ', () async {
