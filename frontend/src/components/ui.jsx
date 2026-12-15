@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { api, useApi, qs, canEdit, CUR_YEAR, fmtNum } from '../api.js';
+import { api, useApi, qs, canDo, CUR_YEAR, fmtNum } from '../api.js';
 import { DateInput, YearInput, YearSelect } from './date.jsx';
 import { Select, Combo } from './select.jsx';
 import { PhotoInput, Trash } from './photo.jsx';
@@ -548,7 +548,7 @@ function PeerList({ drill, cols, rows, onOpen, totals, empty, loading, refreshin
     drill — ҳудудлар рўйхати: ҳаммаси доим кўринади, ичига кирилиши «›» билан билинади; 'lead' — биринчи сон қатор охирида */
 export function Table({ columns, rows, onOpen, totals, empty = 'Маълумот йўқ', loading, numbered = true, skeleton = 0, activeId, drill }) {
   // қайта юкланаётганда эски қаторлар жойида туради — жадвал «милтилламайди»
-  if (!canEdit()) columns = columns.filter((c) => c.key !== 'act');
+  if (!canDo('update') && !canDo('delete')) columns = columns.filter((c) => c.key !== 'act');
   const mobile = useMobile();
   const refreshing = loading && rows?.length > 0;
   if (refreshing) loading = false;
@@ -776,7 +776,9 @@ export const CheckAction = ({ onClick }) => (
 
 /** Қатор/карточка амаллари — ҳамма жойда бир хил кўринишда */
 export function RowActions({ onEdit, onDelete, children }) {
-  if (!canEdit()) return null;
+  if (!canDo('update')) children = onEdit = null;
+  if (!canDo('delete')) onDelete = null;
+  if (!children && !onEdit && !onDelete) return null;
   return (
     <span className="row-actions">
       {children}

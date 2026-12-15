@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { api, can, canEdit, ADMIN, session } from './api.js';
+import { api, can, canDo, session } from './api.js';
 import { PageLoading, Toaster } from './components/ui.jsx';
 import { ConfirmHost } from './components/dialog.jsx';
 import { InstallButton } from './components/install.jsx';
@@ -68,7 +68,7 @@ export default function App() {
   const name = user.full_name || user.username;
   const current = [...MENU, { to: '/today', label: 'Бугун' }, { to: '/users', label: 'Фойдаланувчилар' }, { to: '/profile', label: 'Профиль' }].find((m) => location.pathname.startsWith(m.to));
   return (
-    <div className={'layout' + (canEdit() ? '' : ' readonly')}>
+    <div className={'layout' + (canDo('create') ? '' : ' no-create') + (canDo('update') ? '' : ' no-update')}>
       <header className="topbar">
         <b>{current?.label || 'Насилчилик'}</b>
         {current?.to === '/today' && <span>{TODAY}</span>}
@@ -93,7 +93,7 @@ export default function App() {
               {m.label}
             </NavLink>
           ))}
-          {can(ADMIN, user) && (
+          {can('users.view', user) && (
             <NavLink to="/users" className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '')}>
               <span className="nav-ico">
                 <Glyph name="users" size={19} />
@@ -138,9 +138,9 @@ export default function App() {
             <Route path="/billing" element={page('billing.view', <BillingPage />)} />
             <Route path="/billing/farmer/:id" element={page('billing.view', <BillingFarmer />)} />
             <Route path="/profile" element={<ProfileLayout><ProfilePage user={user} /></ProfileLayout>} />
-            <Route path="/profile/permissions" element={<ProfileLayout><PermissionsPage user={user} /></ProfileLayout>} />
-            <Route path="/profile/roles" element={page(ADMIN, <ProfileLayout><RolesPage /></ProfileLayout>)} />
-            <Route path="/users" element={page(ADMIN, <UsersPage />)} />
+            <Route path="/profile/permissions" element={<ProfileLayout><PermissionsPage /></ProfileLayout>} />
+            <Route path="/profile/roles" element={page('roles.manage', <ProfileLayout><RolesPage /></ProfileLayout>)} />
+            <Route path="/users" element={page('users.view', <UsersPage />)} />
             <Route path="*" element={<div className="empty-page">Саҳифа топилмади</div>} />
           </Routes>
         </div>

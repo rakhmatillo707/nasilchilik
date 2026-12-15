@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { can, ADMIN, session } from '../api.js';
+import { can, session } from '../api.js';
 import { MOBILE, useSwipeClose } from './popover.jsx';
 import { Avatar } from './avatar.jsx';
 import { ask } from './dialog.jsx';
@@ -53,7 +53,7 @@ const MORE = [
   { to: '/billing', label: 'Биллинг', sub: 'тўлов ва обуна', icon: 'billing', perm: 'billing.view' },
   { to: '/data', label: 'Маълумотлар', sub: 'зотлар ва биологик даврлар', icon: 'data', perm: 'data.view' },
 ];
-const USERS = { to: '/users', label: 'Фойдаланувчилар', sub: 'логин ва ҳуқуқлар', icon: 'users', perm: ADMIN };
+const USERS = { to: '/users', label: 'Фойдаланувчилар', sub: 'логин ва ҳуқуқлар', icon: 'users', perm: 'users.view' };
 const allowed = (user) => (m) => [m.perm].flat().some((p) => can(p, user));
 
 /* ---------- Пастдан чиқадиган ойна ---------- */

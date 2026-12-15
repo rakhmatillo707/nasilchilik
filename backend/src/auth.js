@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import { rateLimit } from 'express-rate-limit';
 import { pool, q, one } from './db.js';
 import { HttpError, updateRow } from './crud.js';
-import { checkRole, loadUser, requireAdmin } from './roles.js';
+import { checkRole, checkTarget, loadUser, need } from './roles.js';
 
 const PROD = process.env.NODE_ENV === 'production';
 const SECRET = process.env.JWT_SECRET || (PROD ? null : 'dev-secret-change-me');
@@ -134,7 +134,7 @@ authPrivate.put('/profile', async (req, res) => {
   if (b.role !== undefined && b.role !== req.user.role) {
     // акс ҳолда оператор ёки кўрувчи ўзини администратор қилиб олади
     if (req.user.role !== 'admin') throw new HttpError(403, 'Ролни фақат администратор ўзгартира олади');
-    await checkRole(b.role);
+    await checkRole(req.user, b.role);
     if (!(await one(`SELECT id FROM users WHERE role='admin' AND is_active AND id<>$1 LIMIT 1`, [req.user.id])))
       throw new HttpError(400, 'Сиз ягона администраторсиз. Аввал бошқа фойдаланувчини администратор қилинг');
     data.role = b.role;
@@ -152,20 +152,20 @@ authPrivate.post('/password', async (req, res) => {
   res.json({ ok: true });
 });
 
-/* ---------- фойдаланувчиларни бошқариш (admin) ---------- */
+/* ---------- фойдаланувчиларни бошқариш (ҳар амалга алоҳида рухсат) ---------- */
 export const usersRouter = Router();
-usersRouter.use(requireAdmin);
-usersRouter.get('/', async (_req, res) => res.json((await q('SELECT u.*, r.name AS role_name FROM users u LEFT JOIN roles r ON r.code=u.role ORDER BY u.id')).map(publicUser)));
-usersRouter.get('/:id/password', async (req, res) => {
+usersRouter.get('/', need('users.view'), async (_req, res) => res.json((await q('SELECT u.*, r.name AS role_name FROM users u LEFT JOIN roles r ON r.code=u.role ORDER BY u.id')).map(publicUser)));
+usersRouter.get('/:id/password', need('users.password'), async (req, res) => {
+  await checkTarget(req.user, req.params.id);
   const u = await one('SELECT password_enc FROM users WHERE id=$1', [req.params.id]);
   if (!u) throw new HttpError(404, 'Топилмади');
   sendPassword(res, u);
 });
-usersRouter.post('/', async (req, res) => {
+usersRouter.post('/', need('users.create'), async (req, res) => {
   const { password, full_name, phone, position, role = 'operator' } = req.body || {};
   const username = String(req.body?.username ?? '').trim();
   if (!username) throw new HttpError(400, 'Логин киритинг');
-  await checkRole(role);
+  await checkRole(req.user, role);
   checkPassword(password);
   const ex = await one('SELECT id FROM users WHERE lower(username)=lower($1)', [username]);
   if (ex) throw new HttpError(409, 'Бу логин банд');
@@ -175,12 +175,16 @@ usersRouter.post('/', async (req, res) => {
   );
   res.status(201).json(publicUser(await loadUser(u.id)));
 });
-usersRouter.put('/:id', async (req, res) => {
+usersRouter.put('/:id', need('users.update', 'users.password'), async (req, res) => {
   const { full_name, phone, position, role, is_active, password } = req.body || {};
   // роли ўзгармаса текширилмайди: фаолсизлантирилган ролдаги одамни ҳам таҳрирлаш мумкин
-  if (role && !(await one('SELECT id FROM users WHERE id=$1 AND role=$2', [req.params.id, role]))) await checkRole(role);
-  if (String(req.params.id) === String(req.user.id) && (role && role !== 'admin' || is_active === false))
-    throw new HttpError(400, 'Ўзингизнинг администратор ҳуқуқингизни ўчира олмайсиз');
+  const old = await checkTarget(req.user, req.params.id);
+  const can = (p) => req.user.permissions.includes(p);
+  if (password && !can('users.password')) throw new HttpError(403, 'Паролни алмаштириш рухсати йўқ');
+  if ([full_name, phone, position, role, is_active].some((v) => v !== undefined) && !can('users.update')) throw new HttpError(403, 'Фойдаланувчини таҳрирлаш рухсати йўқ');
+  const newRole = role && role !== old.role;
+  if (old.id === req.user.id && (newRole || is_active === false)) throw new HttpError(400, 'Ўз ролингизни ўзгартира ёки ўзингизни блоклай олмайсиз');
+  if (newRole) await checkRole(req.user, role);
   const u = await one(
     `UPDATE users SET full_name=coalesce($2,full_name), position=coalesce($3,position), role=coalesce($4,role), is_active=coalesce($5,is_active), phone=coalesce($6,phone) WHERE id=$1 RETURNING *`,
     [req.params.id, full_name ?? null, position ?? null, role ?? null, is_active ?? null, phone == null ? null : cleanPhone(phone)]
@@ -192,7 +196,8 @@ usersRouter.put('/:id', async (req, res) => {
   }
   res.json(publicUser(await loadUser(u.id)));
 });
-usersRouter.delete('/:id', async (req, res) => {
+usersRouter.delete('/:id', need('users.delete'), async (req, res) => {
+  await checkTarget(req.user, req.params.id);
   if (String(req.params.id) === String(req.user.id)) throw new HttpError(400, 'Ўзингизни ўчира олмайсиз');
   await q('DELETE FROM users WHERE id=$1', [req.params.id]);
   res.json({ ok: true });

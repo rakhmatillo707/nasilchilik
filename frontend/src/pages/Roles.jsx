@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { api, can, ADMIN, useApi } from '../api.js';
 import { norm } from '../components/select.jsx';
-import { Badge, confirmDelete, FormModal, PageHeader, RowActions, Select, Table, toast } from '../components/ui.jsx';
-import { Glyph } from '../components/mobile.jsx';
+import { confirmDelete, FormModal, PageHeader, Select, Table, toast } from '../components/ui.jsx';
+import { Glyph, useMobile } from '../components/mobile.jsx';
 
 /* Профиль ичидаги бўлимлар: профиль, рухсатлар, роллар */
 const MENU = [
   { to: '/profile', label: 'Фойдаланувчи профили', icon: 'user' },
   { to: '/profile/permissions', label: 'Рухсатлар', icon: 'key' },
-  { to: '/profile/roles', label: 'Роллар', icon: 'farmers', perm: ADMIN },
+  { to: '/profile/roles', label: 'Роллар', icon: 'farmers', perm: 'roles.manage' },
 ];
 export function ProfileLayout({ children }) {
   return (
@@ -27,142 +27,193 @@ export function ProfileLayout({ children }) {
   );
 }
 
-/** Қайси рухсат нима учун берилади ва у сизда борми */
-export function PermissionsPage({ user }) {
-  const { data, loading, error } = useApi('/permissions', []);
+const STATUS = [{ value: 'true', label: 'фаол' }, { value: 'false', label: 'фаол эмас' }];
+const statusField = { name: 'is_active', label: 'ҳолати', type: 'select', required: true, options: STATUS };
+const statusCol = { key: 'is_active', label: 'ҳолати', width: 190, render: (r) => <span className={'state' + (r.is_active ? '' : ' off')}>{r.is_active ? 'Фаол' : 'Фаол эмас'}</span> };
+
+/** Иккала рўйхат учун бир хил кўриниш: қидирув, ҳолат, жадвал ва тагида «Қўшиш» */
+function ListPage({ title, hint, list, match, columns, onOpen, onAdd, children }) {
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const text = norm(search.trim());
+  const rows = list.data.filter((r) => match(r).some((v) => norm(v).includes(text)) && (!status || String(r.is_active) === status));
   return (
     <div className="prof-body">
-      <PageHeader title="Рухсатлар" />
-      <p className="muted">
-        Сизнинг ролингиз: <b>{user.role_name}</b>. Қуйида ҳар бир рухсат нима учун берилиши ва у сизда бор-йўқлиги кўрсатилган.
-      </p>
-      {error && <div className="alert">{error}</div>}
-      <Table
-        loading={loading}
-        skeleton={10}
-        rows={data.map((p) => ({ ...p, id: p.code, name: `${p.section}: ${p.action}` }))}
-        columns={[
-          { key: 'name', label: 'рухсат' },
-          { key: 'code', label: 'коди', minor: true, render: (p) => <code>{p.code}</code> },
-          { key: 'description', label: 'нима учун берилади' },
-          { key: 'mine', label: 'сизда', render: (p) => (can(p.code) ? <Badge tone="green">бор</Badge> : <Badge tone="gray">йўқ</Badge>) },
-        ]}
-      />
+      <PageHeader title={title} />
+      <div className="toolbar">
+        <input className="search" value={search} placeholder={hint} aria-label="Қидириш" onChange={(e) => setSearch(e.target.value)} />
+        <div className="role-status">
+          <Select value={status} onChange={setStatus} title="ҳолати" empty="Ҳолати: барчаси" options={STATUS} />
+        </div>
+      </div>
+      {list.error && <div className="alert">{list.error}</div>}
+      <div className="sys-table">
+        <Table loading={list.loading} skeleton={8} rows={rows} onOpen={onOpen} columns={[...columns, statusCol]} />
+      </div>
+      {onAdd && (
+        <button type="button" className="btn btn-primary role-add" onClick={onAdd}>
+          Қўшиш
+        </button>
+      )}
+      {children}
     </div>
   );
 }
 
-/** [{section, perms}] — рухсатлар бўлимлар бўйича */
-const bySection = (perms) => {
-  const out = [];
-  for (const p of perms) {
-    const last = out[out.length - 1];
-    if (last?.section === p.section) last.perms.push(p);
-    else out.push({ section: p.section, perms: [p] });
-  }
-  return out;
-};
+const DeleteRow = ({ show, path, done, children }) =>
+  show ? (
+    <button type="button" className="link-del" onClick={() => confirmDelete(path, done)}>
+      {children}
+    </button>
+  ) : null;
+
+export function PermissionsPage() {
+  const list = useApi('/permissions', []);
+  const [edit, setEdit] = useState(null);
+  const admin = can(ADMIN);
+  const open = (p) => (p.code === ADMIN ? toast('Администратор рухсати ўзгартирилмайди') : setEdit({ ...p, is_active: String(p.is_active) }));
+  const closed = (saved) => (setEdit(null), saved && list.reload());
+  return (
+    <ListPage
+      title="Рухсатлар"
+      hint="Қидириш: номи ёки коди"
+      list={list}
+      match={(p) => [p.name, p.code]}
+      onOpen={admin ? open : undefined}
+      onAdd={admin ? () => setEdit({ is_active: 'true', grants: [] }) : undefined}
+      columns={[
+        { key: 'name', label: 'номи' },
+        { key: 'code', label: 'коди' },
+      ]}
+    >
+      {edit && (
+        <FormModal
+          title={edit.id ? 'Рухсатни таҳрирлаш' : 'Янги рухсат'}
+          width={edit.is_system ? 460 : 780}
+          cols={edit.is_system ? 1 : 3}
+          initial={edit}
+          fields={[
+            { name: 'name', label: 'номи', required: true, placeholder: 'масалан: Кассир' },
+            { name: 'code', label: 'коди', required: true, disabled: !!edit.id, placeholder: 'billing.kassir', clean: (s) => s.toLowerCase().replace(/[^a-z0-9._-]/g, '') },
+            statusField,
+          ]}
+          onSave={({ id, name, code, is_active, grants }) => api(id ? `/permissions/${id}` : '/permissions', { method: id ? 'PUT' : 'POST', body: { name, code, grants, is_active: is_active === 'true' } })}
+          onClose={closed}
+        >
+          {(s, set) => (
+            <>
+              {!edit.is_system && <Picker title="қайси амалларни очади" perms={list.data.filter((p) => p.is_system && p.code !== ADMIN)} value={s.grants} onChange={(v) => set('grants', v)} />}
+              <DeleteRow show={edit.id && !edit.is_system} path={`/permissions/${edit.id}`} done={() => closed(true)}>
+                Рухсатни ўчириш
+              </DeleteRow>
+            </>
+          )}
+        </FormModal>
+      )}
+    </ListPage>
+  );
+}
+
+const SHORT = 3; // узун рўйхат жадвални чўзиб юбормасин
+function PermissionLines({ perms }) {
+  const mobile = useMobile();
+  const [all, setAll] = useState(false);
+  const more = perms.length - SHORT;
+  return (
+    <span className="perm-lines">
+      {(all ? perms : perms.slice(0, SHORT)).map((p) => (
+        <span key={p.code} className={p.is_active ? '' : 'muted'}>
+          {p.name} ({p.code})
+        </span>
+      ))}
+      {more > 0 &&
+        (mobile ? (
+          <span className="muted">яна {more} та</span>
+        ) : (
+          <button type="button" className="link" onClick={() => setAll(!all)}>
+            {all ? 'йиғиш' : `яна ${more} та`}
+          </button>
+        ))}
+    </span>
+  );
+}
 
 export function RolesPage() {
-  const { data, loading, error, reload } = useApi('/roles', []);
+  const list = useApi('/roles', []);
   const perms = useApi('/permissions', []).data;
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('');
   const [edit, setEdit] = useState(null);
-  const rows = data.filter((r) => norm(r.name).includes(norm(search.trim())) && (!status || String(r.is_active) === status));
-  const open = (r) => (r.code === 'admin' ? toast('Администратор роли ўзгартирилмайди: унда ҳамма рухсат бор') : setEdit({ ...r, is_active: String(r.is_active) }));
+  const open = (r) =>
+    r.code === 'admin' ? toast('Администратор роли ўзгартирилмайди') : r.allowed ? setEdit({ ...r, is_active: String(r.is_active) }) : toast('Бу ролда ўзингизда йўқ рухсатлар бор', 'err');
+  const closed = (saved) => (setEdit(null), saved && list.reload());
   return (
-    <div className="prof-body">
-      <PageHeader title="Роллар" />
-      <div className="toolbar">
-        <input className="search" value={search} placeholder="Қидириш: роль номи" aria-label="Қидириш" onChange={(e) => setSearch(e.target.value)} />
-        <div className="role-status">
-          <Select value={status} onChange={setStatus} title="ҳолати" empty="Ҳолати: барчаси" options={[{ value: 'true', label: 'фаол' }, { value: 'false', label: 'фаол эмас' }]} />
-        </div>
-      </div>
-      {error && <div className="alert">{error}</div>}
-      <Table
-        loading={loading}
-        rows={rows}
-        onOpen={open}
-        columns={[
-          { key: 'name', label: 'номи' },
-          {
-            key: 'permissions',
-            label: 'рухсатлари',
-            render: (r) => (
-              <span className="chips">
-                {bySection(perms.filter((p) => r.permissions.includes(p.code)))
-                  .filter((g) => r.code !== 'admin' || g.section === 'Тизим') // администраторда ҳаммаси бор
-                  .map((g) => (
-                    <span key={g.section} title={g.perms.map((p) => p.code).join(', ')}>
-                      {g.section}: {g.perms.map((p) => p.action).join(', ')}
-                    </span>
-                  ))}
-              </span>
-            ),
-          },
-          { key: 'users_count', label: 'фойдаланувчилар', minor: true, align: 'center' },
-          { key: 'is_active', label: 'ҳолати', render: (r) => <Badge tone={r.is_active ? 'green' : 'gray'}>{r.is_active ? 'фаол' : 'фаол эмас'}</Badge> },
-          {
-            key: 'act',
-            label: '',
-            render: (r) => r.code !== 'admin' && <RowActions onEdit={() => open(r)} onDelete={r.is_system ? null : () => confirmDelete(`/roles/${r.id}`, reload)} />,
-          },
-        ]}
-      />
-      <button type="button" className="btn btn-primary role-add" onClick={() => setEdit({ is_active: 'true', permissions: [] })}>
-        + Роль қўшиш
-      </button>
+    <ListPage
+      title="Роллар"
+      hint="Қидириш: роль номи"
+      list={list}
+      match={(r) => [r.name]}
+      onOpen={open}
+      onAdd={() => setEdit({ is_active: 'true', permissions: [] })}
+      columns={[
+        { key: 'name', label: 'номи' },
+        { key: 'permissions', label: 'рухсатлари', render: (r) => <PermissionLines perms={perms.filter((p) => r.permissions.includes(p.code))} /> },
+      ]}
+    >
       {edit && (
         <FormModal
           title={edit.id ? 'Ролни таҳрирлаш' : 'Янги роль'}
-          width={640}
+          width={780}
           initial={edit}
-          fields={[
-            { name: 'name', label: 'роль номи', required: true, placeholder: 'масалан: ҳисобчи' },
-            { name: 'is_active', label: 'ҳолати', type: 'select', required: true, options: [{ value: 'true', label: 'фаол' }, { value: 'false', label: 'фаол эмас' }], hint: 'фаол бўлмаган ролдагилар ҳеч бир бўлимни кўрмайди' },
-          ]}
-          onSave={({ id, name, permissions, is_active }) =>
-            api(id ? `/roles/${id}` : '/roles', { method: id ? 'PUT' : 'POST', body: { id, name, permissions, is_active: is_active === 'true' } })
-          }
-          onClose={(saved) => (setEdit(null), saved && reload())}
+          fields={[{ name: 'name', label: 'роль номи', required: true, placeholder: 'масалан: ҳисобчи' }, statusField]}
+          onSave={({ id, name, permissions, is_active }) => api(id ? `/roles/${id}` : '/roles', { method: id ? 'PUT' : 'POST', body: { name, permissions, is_active: is_active === 'true' } })}
+          onClose={closed}
         >
-          {(s, set) => <PermissionPicker perms={perms.filter((p) => p.code !== ADMIN)} value={s.permissions} onChange={(v) => set('permissions', v)} />}
+          {(s, set) => (
+            <>
+              <Picker title="рухсатлари" perms={perms.filter((p) => p.code !== ADMIN)} value={s.permissions} onChange={(v) => set('permissions', v)} />
+              <DeleteRow show={edit.id && !edit.is_system} path={`/roles/${edit.id}`} done={() => closed(true)}>
+                Ролни ўчириш
+              </DeleteRow>
+            </>
+          )}
         </FormModal>
       )}
-    </div>
+    </ListPage>
   );
 }
 
-function PermissionPicker({ perms, value, onChange }) {
-  const all = perms.every((p) => value.includes(p.code));
+/** Рухсатларни бўлимлар бўйича белгилаш */
+function Picker({ title, perms, value, onChange }) {
+  const sections = [...new Set(perms.map((p) => p.section))];
+  const all = perms.length > 0 && perms.every((p) => value.includes(p.code));
   const toggle = (code, on) => {
-    const key = code.split('.')[0];
+    const view = code.replace(/\.[^.]+$/, '.view');
     const next = new Set(value);
-    if (on) next.add(code).add(`${key}.view`); // таҳрирлаш учун кўриш ҳам керак
-    else {
-      next.delete(code);
-      if (code.endsWith('.view')) next.delete(`${key}.edit`);
-    }
+    if (on) {
+      next.add(code);
+      if (perms.some((p) => p.code === view && p.is_system)) next.add(view); // бўлимни кўрмасдан унда ишлаб бўлмайди
+    } else next.delete(code);
     onChange([...next]);
   };
   return (
     <fieldset className="sub-block perm-pick">
-      <legend>рухсатлари</legend>
+      <legend>{title}</legend>
       <label>
         <input type="checkbox" checked={all} onChange={() => onChange(all ? [] : perms.map((p) => p.code))} />
         <b>Ҳаммаси</b>
       </label>
-      {bySection(perms).map((g) => (
-        <div key={g.section} className="perm-row">
-          <b>{g.section}</b>
-          {g.perms.map((p) => (
-            <label key={p.code} title={p.description}>
-              <input type="checkbox" checked={value.includes(p.code)} onChange={(e) => toggle(p.code, e.target.checked)} />
-              {p.action}
-            </label>
-          ))}
+      {sections.map((section) => (
+        <div key={section} className="perm-row">
+          <b>{section}</b>
+          <div>
+            {perms
+              .filter((p) => p.section === section)
+              .map((p) => (
+                <label key={p.code} title={`${p.name} (${p.code})`} className={p.is_active ? '' : 'muted'}>
+                  <input type="checkbox" checked={value.includes(p.code)} onChange={(e) => toggle(p.code, e.target.checked)} />
+                  {p.action}
+                </label>
+              ))}
+          </div>
         </div>
       ))}
     </fieldset>

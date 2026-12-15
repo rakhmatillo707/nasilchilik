@@ -24,8 +24,8 @@ const when = (t) =>
 const animal = (t) => [t.species, t.tag_number, t.nickname].filter(Boolean).join(' · ');
 
 export default function TodayPage() {
-  const canEdit = can('inseminations.edit');
-  const canAdd = ['inseminations', 'farmers', 'market'].filter((k) => can(`${k}.edit`));
+  const canEdit = can('inseminations.update');
+  const canAdd = ['inseminations', 'farmers', 'market'].filter((k) => can(`${k}.create`));
   const nav = useNavigate();
   const { data, loading, error, reload } = useApi('/reports/tasks', []);
   const [tab, setTab] = useState(null);
@@ -36,6 +36,7 @@ export default function TodayPage() {
   const current = tab || TABS.map(([k]) => k).find((k) => rows(k).length) || 'now';
   const list = rows(current);
 
+  const canStart = (t) => (t.kind === 'insem' ? canAdd.includes('inseminations') : canEdit);
   const start = async (t) => {
     try {
       if (t.kind === 'insem')
@@ -144,7 +145,7 @@ export default function TodayPage() {
                     Тарихи
                   </button>
                 )}
-                {canEdit && (
+                {canStart(task) && (
                   <button type="button" className="act act-check wide" onClick={() => start(task)}>
                     {task.kind === 'insem' ? 'Уруғлантиришни киритиш' : 'Натижани киритиш'}
                   </button>

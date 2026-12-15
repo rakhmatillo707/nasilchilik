@@ -29,13 +29,12 @@ export const session = {
 /* ---------- рухсатлар (рўйхати: backend/src/roles.js; сервер ҳам текширади) ---------- */
 export const ADMIN = 'system.admin';
 export const can = (perm, user = session.user) => !!user?.permissions?.includes(perm);
-// бўлимдаги ўзгартириш тугмалари қайси рухсатга боғлиқ
-const EDIT = {
-  data: 'data.edit', inseminators: 'inseminators.edit', farmers: 'farmers.edit', inseminations: 'inseminations.edit', semen: 'semen.edit',
-  status: 'inseminations.edit', today: 'inseminations.edit', market: 'market.edit', billing: 'billing.edit', users: ADMIN, profile: ADMIN,
+const SECTION = { status: 'inseminations', today: 'inseminations' }; // бу саҳифаларда уруғлантириш ёзувлари ўзгартирилади
+/** Очиқ турган бўлимда амал мумкинми: create, update, delete — мумкин бўлмаса тугмаси кўрсатилмайди */
+export const canDo = (action) => {
+  const page = window.location.pathname.split('/')[1];
+  return can(`${SECTION[page] || page}.${action}`) || (page === 'users' && action === 'update' && can('users.password'));
 };
-/** Очиқ турган бўлимда ўзгартириш мумкинми — мумкин бўлмаса тугмалар кўрсатилмайди */
-export const canEdit = () => can(EDIT[window.location.pathname.split('/')[1]]);
 
 export async function api(path, { method = 'GET', body } = {}) {
   const headers = {};

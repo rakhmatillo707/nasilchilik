@@ -65,8 +65,8 @@ nav { padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; }
 
 .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
 .toolbar .grow { flex: 1; }
-/* кўрувчи роли: ўзгартириш тугмалари яширилади (сервер ҳам рухсат бермайди) */
-.layout.readonly :is(.page-actions, .toolbar) > .btn { display: none; }
+/* рухсат йўқ бўлса тугмаси яширилади (сервер ҳам бажармайди): асосий ва .add — қўшиш, қолганлари — таҳрирлаш */
+.layout.no-create :is(.page-actions, .toolbar) > :is(.btn-primary, .btn.add), .layout.no-update :is(.page-actions, .toolbar) > .btn:not(.btn-primary):not(.add) { display: none; }
 .pill { background: var(--panel); border: 1px solid var(--line); padding: 6px 10px; border-radius: 20px; font-size: 13px; }
 
 input, select, textarea {
@@ -765,14 +765,26 @@ button.menu-item { width: 100%; border: 0; background: none; font: inherit; text
 .prof-link:hover { background: var(--brand-2); text-decoration: none; }
 .prof-link.active, .prof-link.active svg { background: var(--brand); color: #fff; }
 .prof-body { flex: 1; min-width: 0; padding: var(--pt) var(--px) var(--pb); }
-.prof-body code { font-size: 12.5px; color: var(--muted); }
 .role-status { width: 190px; }
-.role-add { margin-top: 14px; }
-.chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.chips > span { padding: 3px 9px; border-radius: 7px; background: var(--brand-2); font-size: 12.5px; }
+.role-add { margin-top: 14px; min-width: 96px; justify-content: center; }
+.sys-table .table td { padding: 10px 12px; }
+.sys-table .table th { padding: 11px 12px; text-align: left; background: #eaf0fb; }
+.sys-table .table :is(th:first-child, .c-n) { width: 52px; text-align: center; }
+.sys-table .table tbody tr:nth-child(even) td { background: #f5f8fe; }
+.sys-table .table tbody tr:hover td { background: #edf3ff; }
+.sys-table .row-link { color: var(--text); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #9fb0c8; }
+.sys-table .row-link:hover { color: var(--brand); text-decoration-color: currentColor; background: none; }
+.sys-table .row-link .chev { display: none; }
+.state { display: inline-block; min-width: 62px; padding: 4px 12px; border-radius: 5px; background: #2c7a4b; color: #fff; font-size: 12.5px; font-weight: 600; text-align: center; white-space: nowrap; }
+.state.off { background: #66727f; }
+.perm-lines { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.perm-lines .link { padding: 0; border: 0; background: none; font: inherit; color: var(--brand); cursor: pointer; }
+.link-del { padding: 6px 0; border: 0; background: none; font: inherit; color: var(--red); cursor: pointer; }
+.link-del:hover { text-decoration: underline; }
 .perm-pick label { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; cursor: pointer; }
 .perm-pick input { width: 17px; height: 17px; margin: 0; padding: 0; accent-color: var(--brand); }
-.perm-row { display: grid; grid-template-columns: 1fr 110px 130px; align-items: center; gap: 8px; border-top: 1px solid var(--line); }
+.perm-row { display: grid; grid-template-columns: 136px 1fr; align-items: center; gap: 8px; border-top: 1px solid var(--line); }
+.perm-row > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 0 8px; }
 .perm-row b { font-weight: 500; }
 .profile { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 40px 40px; background: var(--panel); }
 .profile-cover { height: 180px; flex-shrink: 0; margin: 0 -40px; background: linear-gradient(120deg, #14233f, var(--brand)); }
@@ -807,7 +819,8 @@ button.menu-item { width: 100%; border: 0; background: none; font: inherit; text
   .prof-link { flex: 1 0 auto; justify-content: center; padding: 10px 9px; font-size: 13.5px; }
   .prof-link svg { display: none; } /* учаласи экранга сиғсин */
   .profile { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
-  .role-add { width: 100%; justify-content: center; }
+  .role-add { width: 100%; }
+  .perm-row { grid-template-columns: 1fr; gap: 0; padding: 6px 0; }
 }
 @media (max-width: 1390px) {
   .profile-top { flex-wrap: wrap; }

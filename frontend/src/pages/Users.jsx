@@ -1,21 +1,23 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, useApi, fmtDate, session } from '../api.js';
+import { api, can, useApi, fmtDate, session } from '../api.js';
 import { PHONE } from './Farmers.jsx';
 import { toast, Table, PageHeader, FormModal, RowActions, confirmDelete, Badge, Phone } from '../components/ui.jsx';
 
 /** Танлаш учун фаол роллар; ҳозиргиси фаол бўлмаса ҳам рўйхатда туради */
-export const roleOpts = (roles, current) => roles.filter((r) => r.is_active || r.code === current).map((r) => ({ value: r.code, label: r.name }));
+export const roleOpts = (roles, current) => roles.filter((r) => (r.is_active && r.allowed) || r.code === current).map((r) => ({ value: r.code, label: r.name }));
 
 const NO_PASSWORD = 'эски парол номаълум: фойдаланувчи бир марта тизимга кирса кўринади. Ёки янгисини ёзинг';
 
 export default function UsersPage() {
   const { data, loading, reload } = useApi('/users', []);
-  const roles = useApi('/roles', []).data;
+  const canUpdate = can('users.update');
+  const canPassword = can('users.password');
+  const roles = useApi(canUpdate || can('users.create') ? '/roles' : null, []).data;
   const [edit, setEdit] = useState(null);
   const openEdit = async (r) => {
     try {
-      const { password } = await api(`/users/${r.id}/password`);
+      const { password } = !canPassword ? {} : await api(`/users/${r.id}/password`);
       setEdit({ ...r, is_active: r.is_active ? 'true' : 'false', password: password || '', known: password });
     } catch (e) {
       toast(e.message, 'err');
@@ -29,7 +31,7 @@ export default function UsersPage() {
         </button>
       </PageHeader>
       <p className="muted small">
-        Фойдаланувчи нимани кўриши ва ўзгартириши унинг ролига боғлиқ. Ролларни <Link to="/profile/roles">Профиль → Роллар</Link> бўлимида қўшиш ва ўзгартириш мумкин.
+        Фойдаланувчи нимани кўриши ва ўзгартириши унинг ролига боғлиқ.{can('roles.manage') && <> Ролларни <Link to="/profile/roles">Профиль → Роллар</Link> бўлимида қўшиш ва ўзгартириш мумкин.</>}
       </p>
       <Table
         loading={loading}
@@ -60,15 +62,19 @@ export default function UsersPage() {
           initial={edit}
           fields={[
             { name: 'username', label: 'логин', required: !edit.id, disabled: !!edit.id },
-            { name: 'password', type: 'password', label: 'парол (камида 8 белги)', required: !edit.id, hint: edit.id && !edit.known ? NO_PASSWORD : undefined },
-            { name: 'full_name', label: 'Ф.И.Ш' },
-            { name: 'phone', label: 'телефон рақами', ...PHONE },
-            { name: 'position', label: 'лавозими' },
-            { name: 'role', label: 'роли', type: 'select', options: roleOpts(roles, edit.role), required: true },
-            edit.id && { name: 'is_active', label: 'ҳолати', type: 'select', options: [{ value: 'true', label: 'фаол' }, { value: 'false', label: 'блокланган' }] },
+            (!edit.id || canPassword) && { name: 'password', type: 'password', label: 'парол (камида 8 белги)', required: !edit.id, hint: edit.id && !edit.known ? NO_PASSWORD : undefined },
+            ...(edit.id && !canUpdate
+              ? []
+              : [
+                  { name: 'full_name', label: 'Ф.И.Ш' },
+                  { name: 'phone', label: 'телефон рақами', ...PHONE },
+                  { name: 'position', label: 'лавозими' },
+                  { name: 'role', label: 'роли', type: 'select', options: roleOpts(roles, edit.role), required: true },
+                ]),
+            edit.id && canUpdate && { name: 'is_active', label: 'ҳолати', type: 'select', options: [{ value: 'true', label: 'фаол' }, { value: 'false', label: 'блокланган' }] },
           ]}
           onSave={({ known, ...s }) => {
-            const body = { ...s, is_active: s.is_active === undefined ? undefined : s.is_active === 'true' };
+            const body = s.id && !canUpdate ? { password: s.password } : { ...s, is_active: s.is_active === undefined ? undefined : s.is_active === 'true' };
             if (!body.password || body.password === known) delete body.password;
             return s.id ? api(`/users/${s.id}`, { method: 'PUT', body }) : api('/users', { method: 'POST', body });
           }}

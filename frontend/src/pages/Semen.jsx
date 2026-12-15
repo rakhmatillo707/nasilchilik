@@ -159,7 +159,7 @@ function Ledger({ insId, year }) {
         <button className="btn btn-primary" onClick={() => setBatch({ inseminator_id: Number(insId), batch_date: today(), species: 'қорамол', pedigree: {} })}>
           + Уруғ кирими (сотиб олиш)
         </button>
-        <button className="btn" onClick={() => setManual({ inseminator_id: Number(insId), tx_date: today(), tx_type: 'чиқим', qty: 1 })}>
+        <button className="btn add" onClick={() => setManual({ inseminator_id: Number(insId), tx_date: today(), tx_type: 'чиқим', qty: 1 })}>
           + Чиқим
         </button>
       </div>

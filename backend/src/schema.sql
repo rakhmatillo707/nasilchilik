@@ -262,6 +262,15 @@ CREATE TABLE IF NOT EXISTS roles (
   is_system BOOLEAN NOT NULL DEFAULT false,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS permissions (
+  id SERIAL PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  grants TEXT[] NOT NULL DEFAULT '{}',     -- қўшимча рухсат қайси асосий рухсатларни очади
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  is_system BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_roles_name ON roles(lower(name));
 
 CREATE INDEX IF NOT EXISTS idx_animals_farmer ON animals(farmer_id);
