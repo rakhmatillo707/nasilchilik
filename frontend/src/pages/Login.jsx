@@ -9,7 +9,7 @@ export default function Login() {
   const [f, setF] = useState({ username: '', password: '' });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
-  const canApply = useApi('/apply').data?.enabled;
+  const info = useApi('/apply').data; // { enabled, sms }
   const [tab, setTab] = useState('login');
   const [apply, setApply] = useState(NEW_APPLY);
 
@@ -36,7 +36,7 @@ export default function Login() {
             <small>ахборот тизими</small>
           </div>
         </div>
-        {canApply ? (
+        {info?.enabled ? (
           <div className="login-tabs" role="group" aria-label="Кириш ёки ариза">
             {[['login', 'Кириш'], ['apply', 'Ариза ташлаш']].map(([k, label]) => (
               <button key={k} type="button" className={tab === k ? 'active' : ''} aria-pressed={tab === k} onClick={() => setTab(k)}>
@@ -48,7 +48,7 @@ export default function Login() {
           <h2>Тизимга кириш</h2>
         )}
         {tab === 'apply' ? (
-          <Apply state={apply} setState={setApply} onLogin={() => setTab('login')} />
+          <Apply sms={info?.sms} state={apply} setState={setApply} onLogin={() => setTab('login')} />
         ) : (
           <form className="login-form" onSubmit={submit}>
             <div className="field">

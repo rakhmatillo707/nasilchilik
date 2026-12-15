@@ -848,3 +848,6 @@ button.menu-item { width: 100%; border: 0; background: none; font: inherit; text
 .pwd-eye { position: absolute; top: 0; right: 0; bottom: 0; width: 44px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
 .pwd-eye:hover, .pwd-eye[aria-pressed='true'] { color: var(--brand); }
 .own-pwd { position: relative; display: inline-block; min-height: 32px; padding-right: 48px; line-height: 32px; }
+
+.apply-made { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; align-items: baseline; margin: 0; user-select: text; }
+.apply-made span { color: var(--muted); }

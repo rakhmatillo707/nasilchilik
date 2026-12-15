@@ -3,7 +3,7 @@ import { api } from '../api.js';
 
 /*
  * Ариза ташлаш: исм ва телефон → SMS код → юборилди (сервери: backend/src/applications.js).
- * SMS хизмати уланмаган бўлса, сервер { enabled: false } дейди ва бўлим кўринмайди.
+ * SMS хизмати уланмаган бўлса (sms=false), код сўралмайди: администратор рақамга ўзи қўнғироқ қилади.
  */
 const CODE = 6;
 const RESEND = 60;
@@ -19,7 +19,7 @@ const cleanPhone = (v) => {
 export const NEW_APPLY = { step: 'form', name: '', phone: '', code: '', sentAt: 0, sentTo: '', test: '' };
 
 /** Ҳолат Login'да туради: «Кириш»га ўтиб қайтганда ёзилгани йўқолмайди */
-export function Apply({ state: s, setState, onLogin }) {
+export function Apply({ sms, state: s, setState, onLogin }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const set = (patch) => setState((old) => ({ ...old, ...patch }));
@@ -43,6 +43,7 @@ export function Apply({ state: s, setState, onLogin }) {
     if (s.step === 'code') return s.code.length === CODE ? run(() => post('/apply', { phone: s.phone, code: s.code, full_name: s.name }), () => ({ step: 'done' })) : setError(`SMS'даги ${CODE} та рақамни киритинг`);
     if (s.name.trim().length < 3) return setError('Исм ва фамилиянгизни киритинг');
     if (s.phone.length !== 9) return setError('Телефон рақамини тўлиқ киритинг, масалан: 90 123 45 67');
+    if (!sms) return run(() => post('/apply', { phone: s.phone, full_name: s.name }), () => ({ step: 'done' }));
     // рақам ўзгармаган ва код яқинда кетган — янгисини сўрамаймиз
     if (s.sentTo === s.phone && Date.now() - s.sentAt < RESEND * 1000) return setError(null), set({ step: 'code' });
     send();
@@ -57,7 +58,11 @@ export function Apply({ state: s, setState, onLogin }) {
         </svg>
         <h2>Аризангиз юборилди</h2>
         <p>
-          Администратор кўриб чиққач, <b>{number}</b> рақамига логин ва парол SMS орқали келади.
+          {sms ? (
+            <>Администратор кўриб чиққач, <b>{number}</b> рақамига логин ва парол SMS орқали келади.</>
+          ) : (
+            <>Администратор <b>{number}</b> рақамига қўнғироқ қилиб, логин ва паролингизни айтади.</>
+          )}
         </p>
         <button type="button" className="btn btn-primary btn-block" onClick={() => (setState(NEW_APPLY), onLogin())}>
           Кириш ойнасига қайтиш
@@ -69,7 +74,7 @@ export function Apply({ state: s, setState, onLogin }) {
     <form className="login-form" onSubmit={submit} noValidate>
       {s.step === 'form' ? (
         <>
-          <p className="login-lead">Рақамингизга тасдиқлаш коди юборилади.</p>
+          <p className="login-lead">{sms ? 'Рақамингизга тасдиқлаш коди юборилади.' : 'Администратор сизга шу рақамга қўнғироқ қилади.'}</p>
           <div className="field">
             <label htmlFor="apply-name">Исм ва фамилия</label>
             <input key="name" id="apply-name" autoFocus autoComplete="name" autoCapitalize="words" maxLength={100} value={s.name} onChange={(e) => set({ name: e.target.value })} />
@@ -99,7 +104,7 @@ export function Apply({ state: s, setState, onLogin }) {
       )}
       {error && <div className="alert" role="alert">{error}</div>}
       <button className="btn btn-primary btn-block" disabled={busy}>
-        {s.step === 'form' ? (busy ? 'Юборилмоқда…' : 'SMS код олиш') : busy ? 'Текширилмоқда…' : 'Аризани юбориш'}
+        {s.step === 'form' ? (busy ? 'Юборилмоқда…' : sms ? 'SMS код олиш' : 'Аризани юбориш') : busy ? 'Текширилмоқда…' : 'Аризани юбориш'}
       </button>
       {s.step === 'code' && <Resend key={s.sentAt} since={s.sentAt} busy={busy} onClick={send} />}
     </form>

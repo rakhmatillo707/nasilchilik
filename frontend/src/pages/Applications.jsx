@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { api, fmtDate, useApi } from '../api.js';
-import { ask, FormModal, PageHeader, Phone, RowActions, Table, Tabs, toast } from '../components/ui.jsx';
+import { ask, Badge, FormModal, Modal, PageHeader, Phone, RowActions, Table, Tabs, toast } from '../components/ui.jsx';
 import { roleOpts } from './Users.jsx';
 
-/* Сайтдан келган аризалар: тасдиқланса фойдаланувчи яратилади, логин ва пароли SMS орқали кетади */
+/* Сайтдан келган аризалар: тасдиқланса фойдаланувчи яратилади, логин ва пароли SMS орқали кетади (SMS уланмаган бўлса — шу ерда кўрсатилади) */
 const TABS = [
   { key: 'new', label: 'Янги' },
   { key: 'approved', label: 'Тасдиқланган' },
@@ -17,7 +17,9 @@ export default function ApplicationsPage() {
   const [tab, setTab] = useState('new');
   const { data, loading, error, reload } = useApi(`/applications?status=${tab}`, []);
   const roles = useApi('/roles', []).data;
+  const sms = useApi('/apply').data?.sms;
   const [edit, setEdit] = useState(null);
+  const [made, setMade] = useState(null); // SMS кетмаса: логин ва парол
   const rows = data.filter((r) => r.status === tab); // бўлим алмашганда эскилари кўриниб турмасин
   const refresh = () => (reload(), changed());
 
@@ -25,8 +27,8 @@ export default function ApplicationsPage() {
     const r = await api(`/applications/${id}/approve`, { method: 'POST', body: { full_name, position, role } });
     if (r.sms_test) toast(`Синов режими: SMS ҳақиқатда кетмади. Логин: ${r.username}`);
     else if (r.sms) toast('Логин ва парол SMS орқали юборилди');
-    else toast(`SMS кетмади. Логин: ${r.username}, паролини «Фойдаланувчилар» бўлимидан кўриб, ўзингиз айтинг`, 'err');
-    return r;
+    else setMade({ full_name, phone: r.username, username: r.username, password: r.password });
+    return { id: r.id };
   };
   const reject = async (r) => {
     if (!(await ask({ tone: 'danger', title: 'Ариза рад этилсинми?', text: `«${r.full_name}» тизимга кира олмайди. Унга SMS юборилмайди.`, ok: 'Рад этиш' }))) return;
@@ -51,6 +53,7 @@ export default function ApplicationsPage() {
         columns={[
           { key: 'full_name', label: 'Ф.И.Ш' },
           { key: 'phone', label: 'телефон рақами', render: (r) => <Phone value={'+' + r.phone} /> },
+          ...(tab === 'new' ? [{ key: 'verified', label: 'рақами', render: (r) => <Badge tone={r.verified ? 'green' : 'amber'}>{r.verified ? 'тасдиқланган' : 'текширилмаган'}</Badge> }] : []),
           { key: 'created_at', label: 'келган санаси', render: (r) => fmtDate(r.created_at) },
           ...(tab === 'new'
             ? [
@@ -90,8 +93,19 @@ export default function ApplicationsPage() {
           onSave={approve}
           onClose={() => (setEdit(null), refresh())}
         >
-          {() => <p className="muted small">Сақлангач, фойдаланувчи яратилади. Логини ва пароли SMS орқали юборилади.</p>}
+          {() => <p className="muted small">{sms ? 'Сақлангач, фойдаланувчи яратилади. Логини ва пароли SMS орқали юборилади.' : 'Аввал қўнғироқ қилиб, рақам ҳақиқатан шу одамники эканини текширинг. Сақлангач, логин ва пароли экранда чиқади.'}</p>}
         </FormModal>
+      )}
+      {made && (
+        <Modal title="Фойдаланувчи яратилди" width={420} onClose={() => setMade(null)}>
+          <p className="muted small">SMS юборилмади. Логин ва паролни ўзингиз айтинг:</p>
+          <p className="apply-made">
+            <span>Ф.И.Ш</span> <b>{made.full_name}</b>
+            <span>Телефон</span> <Phone value={'+' + made.phone} />
+            <span>Логин</span> <b>{made.username}</b>
+            <span>Парол</span> <b>{made.password}</b>
+          </p>
+        </Modal>
       )}
     </div>
   );

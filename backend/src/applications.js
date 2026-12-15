@@ -9,11 +9,13 @@ import { SMS_ON, SMS_TEST, codeText, loginText, sendSms } from './sms.js';
 
 /*
  * Ариза: рақам SMS код билан тасдиқланади → администратор кўради → тасдиқласа фойдаланувчи яратилади, логин ва парол SMS'да кетади.
+ * SMS хизмати уланмаган бўлса (калитлар йўқ) ариза кодсиз қабул қилинади: рақамни администратор қўнғироқ қилиб текширади, паролни ҳам ўзи айтади.
  * SMS пуллик, шунинг учун чекловлар бор: битта рақамга дақиқада 1 та ва кунига 5 та, бутун тизимда кунига SMS_DAILY_LIMIT та.
  */
 const RESEND_SEC = 60;
 const PER_DAY = 5;
 const TRIES = 5;
+const MAX_OPEN = 300; // SMS'сиз: кўриб чиқилмаган аризалар шундан ошса, янгиси олинмайди
 const DAILY_LIMIT = Number(process.env.SMS_DAILY_LIMIT) || 200;
 
 const phoneOf = (v) => {
@@ -35,10 +37,10 @@ const limiter = (limit) =>
 
 /* ---------- Ариза берувчига (логинсиз) ---------- */
 export const applyPublic = Router();
-applyPublic.get('/', (_req, res) => res.json({ enabled: SMS_ON }));
-applyPublic.use((_req, _res, next) => next(SMS_ON ? undefined : new HttpError(503, 'Ариза қабул қилиш ҳали ёқилмаган')));
+applyPublic.get('/', (_req, res) => res.json({ enabled: true, sms: SMS_ON }));
 
 applyPublic.post('/code', limiter(10), async (req, res) => {
+  if (!SMS_ON) throw new HttpError(503, 'SMS хизмати ҳали уланмаган. Саҳифани янгилаб, аризани кодсиз юборинг');
   const phone = phoneOf(req.body?.phone);
   const { n } = await one(`SELECT coalesce(sum(sent_count),0)::int AS n FROM sms_codes WHERE sent_at > now() - interval '1 day'`);
   if (n >= DAILY_LIMIT) {
@@ -73,6 +75,13 @@ applyPublic.post('/code', limiter(10), async (req, res) => {
 applyPublic.post('/', limiter(30), async (req, res) => {
   const phone = phoneOf(req.body?.phone);
   const name = nameOf(req.body?.full_name);
+  if (!SMS_ON) {
+    const { n } = await one(`SELECT count(*)::int AS n FROM applications WHERE status='new'`);
+    if (n >= MAX_OPEN) throw new HttpError(503, 'Ҳозир аризалар жуда кўп. Кейинроқ уриниб кўринг');
+    // рақам тасдиқланмаган: борини ўзгартирмаймиз ва рақам рўйхатда бор-йўқлигини айтмаймиз
+    await q(`INSERT INTO applications(full_name, phone) VALUES ($1,$2) ON CONFLICT (phone) WHERE status='new' DO NOTHING`, [name, phone]);
+    return res.status(201).json({ ok: true });
+  }
   const hash = codeHash(phone, String(req.body?.code ?? '').trim());
   const row = await one('UPDATE sms_codes SET attempts=attempts+1 WHERE phone=$1 AND code_hash IS NOT NULL AND expires_at > now() AND attempts < $2 RETURNING code_hash', [phone, TRIES]);
   if (!row) throw new HttpError(400, 'Код эскирган ёки кўп марта хато киритилди. Янги код сўранг');
@@ -81,7 +90,7 @@ applyPublic.post('/', limiter(30), async (req, res) => {
   if (!(await one('UPDATE sms_codes SET code_hash=NULL WHERE phone=$1 AND code_hash=$2 RETURNING phone', [phone, hash]))) throw new HttpError(400, 'Код ишлатилган. Янги код сўранг');
   // рақам эгаси тасдиқлангандан кейингина айтилади — бегона одам ким рўйхатда борлигини билиб олмасин
   if (await hasUser(phone)) throw new HttpError(409, 'Бу рақам рўйхатдан ўтган. Логин ва паролингиз билан киринг ёки администраторга мурожаат қилинг');
-  await q(`INSERT INTO applications(full_name, phone) VALUES ($1,$2) ON CONFLICT (phone) WHERE status='new' DO UPDATE SET full_name=excluded.full_name`, [name, phone]);
+  await q(`INSERT INTO applications(full_name, phone, verified) VALUES ($1,$2,true) ON CONFLICT (phone) WHERE status='new' DO UPDATE SET full_name=excluded.full_name, verified=true`, [name, phone]);
   res.status(201).json({ ok: true });
 });
 
@@ -96,7 +105,7 @@ applicationsRouter.get('/', async (req, res) => {
   const status = STATUS.includes(req.query.status) ? req.query.status : 'new';
   res.json(
     await q(
-      `SELECT a.id, a.full_name, a.phone, a.status, a.created_at, a.decided_at, a.user_id, u.username, coalesce(d.full_name, d.username) AS decided_by
+      `SELECT a.id, a.full_name, a.phone, a.status, a.verified, a.created_at, a.decided_at, a.user_id, u.username, coalesce(d.full_name, d.username) AS decided_by
        FROM applications a LEFT JOIN users u ON u.id=a.user_id LEFT JOIN users d ON d.id=a.decided_by
        WHERE a.status=$1 ORDER BY coalesce(a.decided_at, a.created_at) DESC, a.id DESC LIMIT 500`,
       [status]
@@ -127,8 +136,8 @@ applicationsRouter.post('/:id/approve', async (req, res) => {
     return u;
   });
   // фойдаланувчи яратилди; SMS кетмаса ҳам қайтарилмайди — администратор паролни ўзи айтади
-  const sms = await sendSms(user.username, loginText(user.username, password)).then(() => true, () => false);
-  res.json({ id: Number(req.params.id), username: user.username, sms, sms_test: SMS_TEST });
+  const sms = SMS_ON && (await sendSms(user.username, loginText(user.username, password)).then(() => true, () => false));
+  res.json({ id: Number(req.params.id), username: user.username, sms, sms_test: SMS_TEST, ...(!sms && { password }) });
 });
 
 applicationsRouter.post('/:id/reject', async (req, res) => {

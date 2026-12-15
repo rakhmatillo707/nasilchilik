@@ -275,7 +275,7 @@ CREATE TABLE IF NOT EXISTS permissions (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_roles_name ON roles(lower(name));
 
--- Рўйхатдан ўтиш аризалари (applications.js); phone: 998901234567, SMS код билан тасдиқланган
+-- Рўйхатдан ўтиш аризалари (applications.js); phone: 998901234567
 CREATE TABLE IF NOT EXISTS applications (
   id SERIAL PRIMARY KEY,
   full_name TEXT NOT NULL,
@@ -286,6 +286,7 @@ CREATE TABLE IF NOT EXISTS applications (
   decided_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE applications ADD COLUMN IF NOT EXISTS verified BOOLEAN NOT NULL DEFAULT false; -- рақам SMS код билан тасдиқланганми
 CREATE UNIQUE INDEX IF NOT EXISTS idx_app_open ON applications(phone) WHERE status='new';
 -- Рақамга охирги юборилган код ва SMS чекловлари
 CREATE TABLE IF NOT EXISTS sms_codes (
