@@ -3,8 +3,8 @@
  * Бўлим алмашганда осмон ранги ва қуёш ҳам силжийди: тонг → эрталаб → кундуз → шом.
  * Телефонда: номи → форма → бўлимлар ва маълумот.
  */
-.login-page { --sky: #14233f; --sun: 0px, 0px; position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template: auto 1fr / minmax(0, 1fr) minmax(380px, 440px); column-gap: clamp(32px, 6vw, 110px); min-height: 100vh; min-height: 100dvh; padding: 0 clamp(45px, 16vw - 100px, 320px) 0 clamp(28px, 5vw, 88px); background: var(--sky); color: #dbe5f7; transition: background-color .7s var(--ease); }
-/* ўнг четдаги бўшлиқ каттароқ: форма экран четига тақалиб қолмасин */
+.login-page { --sky: #14233f; --sun: 0px, 0px; --edge: clamp(28px, 5vw, 88px); --shift: max(11vw - 100px, 75.6vw - 972px, 0px); position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template: auto 1fr / minmax(0, 1fr) minmax(380px, 440px); column-gap: clamp(32px, 6vw, 110px); min-height: 100vh; min-height: 100dvh; padding: 0 calc(var(--edge) + var(--shift)) 0 var(--edge); background: var(--sky); color: #dbe5f7; transition: background-color .7s var(--ease); }
+/* --shift: форма ўнг четдан ўртага қанча сурилади (кенг экранда кўпроқ). Бўлимлар қатори четда қолади */
 .login-page[data-tab=stages] { --sky: #1b3a74; --sun: 50px, -44px; }
 .login-page[data-tab=semen] { --sky: #24509c; --sun: 110px, -66px; }
 .login-page[data-tab=market] { --sky: #33274f; --sun: 100px, -16px; }
@@ -12,7 +12,7 @@
 .intro-brand { grid-area: 1 / 1; display: flex; align-items: center; gap: 12px; padding: 26px 0; }
 .intro-brand b { display: block; color: #fff; font-size: 17px; }
 .intro-brand small { color: #b9c8e4; font-size: 13px; }
-.intro-tabs { grid-area: 1 / 1 / 2 / 3; justify-self: end; align-self: center; display: flex; gap: clamp(4px, 1vw, 16px); }
+.intro-tabs { grid-area: 1 / 1 / 2 / 3; margin-right: calc(-1 * var(--shift)); justify-self: end; align-self: center; display: flex; gap: clamp(4px, 1vw, 16px); }
 .intro-tabs button { position: relative; min-height: 44px; padding: 0 14px; border: 0; background: none; color: #c6d3ea; font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: color .15s; }
 .intro-tabs button::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 4px; height: 3px; border-radius: 2px; background: #ffd27a; transform: scaleX(0); transition: transform .3s var(--ease); }
 .intro-tabs button:hover, .intro-tabs [aria-selected=true] { color: #fff; }
@@ -52,7 +52,7 @@
 .pasture { position: absolute; z-index: -1; left: 0; bottom: 0; width: 100%; height: clamp(170px, 30vh, 300px); overflow: visible; }
 .sun { transform: translate(var(--sun)); transition: transform .9s var(--ease); }
 
-.login-side { grid-area: 2 / 2; display: grid; place-items: center; padding: 12px 0 48px; color: var(--text); }
+.login-side { grid-area: 2 / 2; display: grid; place-items: center; padding: 12px 0 max(48px, 55vh - 370px); color: var(--text); }
 .login-card { display: flex; flex-direction: column; gap: 18px; width: 100%; padding: 32px; background: var(--panel); border-radius: 18px; box-shadow: 0 24px 60px #0a142b66; animation: rise-in .4s var(--ease) backwards; }
 .login-card h2 { margin: 0; font-size: 24px; line-height: 1.25; letter-spacing: -.01em; text-wrap: balance; }
 .login-ask { display: grid; gap: 10px; padding-top: 18px; border-top: 1px solid var(--line); text-align: center; color: var(--muted); }
