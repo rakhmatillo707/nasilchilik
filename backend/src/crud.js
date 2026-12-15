@@ -66,7 +66,7 @@ export function buildWhere(query, filters = {}, search = []) {
 /**
  * Стандарт CRUD роутер.
  * select — "SELECT ... FROM table t ..." (WHERE-сиз) ёки (query) => шундай сатр
- * validate(data, body) — сақлашдан олдинги текширув; data'ни тўғрилаши ҳам мумкин
+ * validate(data, body) — сақлашдан олдинги текширув (async бўлиши мумкин); data'ни тўғрилаши ҳам мумкин
  * guard(id, method) — ўзгартириш/ўчириш мумкин бўлмаса HttpError ташлайди
  * remove(id) — ўчириш билан бирга бошқа жадваллар ҳам янгиланса
  * scope — «фақат ўзиники» роллари ва ҳудуд менежерлари учун: { farmer: { see: (id) => sql, own, edit, hide, check }, region: … }
@@ -115,7 +115,7 @@ export function crud(table, fields, opts = {}) {
     if (ruleOf(req)?.own) req.body = { ...req.body, [ruleOf(req).own]: req.user.scope.id };
     for (const f of required) if (req.body[f] === undefined || req.body[f] === '' || req.body[f] === null) throw new HttpError(400, `Мажбурий майдон: ${f}`);
     const data = pick(req.body, fields);
-    opts.validate?.(data, req.body);
+    await opts.validate?.(data, req.body);
     await stamp(req, data);
     const row = opts.create ? await opts.create(req.body, data) : await insertRow(pool, table, data);
     res.status(201).json(row);
@@ -124,7 +124,7 @@ export function crud(table, fields, opts = {}) {
   r.put('/:id', async (req, res) => {
     await mine(req, req.params.id);
     const data = pick(req.body, fields);
-    opts.validate?.(data, req.body);
+    await opts.validate?.(data, req.body);
     await stamp(req, data);
     await opts.guard?.(req.params.id, 'PUT');
     const row = opts.update ? await opts.update(req.params.id, req.body, data) : await updateRow(pool, table, req.params.id, data);

@@ -25,11 +25,14 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin {
+  /// Чорвадорга рўйхат ўрнига тўғри ўз саҳифаси очилади
+  final int? farmer = Session.I.own == 'farmer' ? Session.I.ownId : null;
   late final List<(String, String, IconData, Widget)> sections = [
     if (can('status.view') || can('inseminations.view')) ('Бугун', 'Бугун', Icons.event_available_outlined, const TodayPage()),
-    if (can('farmers.view')) ('Чорвадорлар', 'Чорвадорлар', Icons.people_outline, DrillPage([farmersSpec()])),
-    if (can('inseminations.view')) ('Уруғлантириш', 'Уруғлантириш', Icons.vaccines_outlined, DrillPage([inseminationsSpec()])),
-    if (can('status.view')) ('Ҳолат', 'Жорий ҳолат', Icons.monitor_heart_outlined, DrillPage(statusSpecs())),
+    if (farmer != null && can('farmers.view')) ('Чорваларим', 'Чорваларим', Icons.pets_outlined, FarmerPage(farmer!))
+    else if (can('farmers.view')) ('Чорвадорлар', 'Чорвадорлар', Icons.people_outline, DrillPage([farmersSpec()])),
+    if (can('inseminations.view')) ('Уруғлантириш', 'Уруғлантириш', Icons.vaccines_outlined, farmer != null ? FarmerInseminationsPage(farmer!) : DrillPage([inseminationsSpec()])),
+    if (can('status.view')) ('Ҳолат', 'Жорий ҳолат', Icons.monitor_heart_outlined, farmer != null ? StatusFarmerPage(farmer!, female: true, choose: true) : DrillPage(statusSpecs())),
     ('Меню', 'Меню', Icons.menu, const _MenuPage()),
   ];
   late final tabs = TabController(length: sections.length, vsync: this)..addListener(_moved);
@@ -137,11 +140,16 @@ class _MenuPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     void open(Widget page) => go<void>(context, page);
+    final id = Session.I.ownId; // ўз картасига боғланган логин: рўйхат ўрнига ўз саҳифаси
+    final farmer = id != null && Session.I.own == 'farmer', inseminator = id != null && Session.I.own == 'inseminator';
     return ListView(children: [
       if (can('market.view')) MenuRow(Icons.storefront_outlined, 'Бозор', 'чорва сотув эълонлари', () => open(const MarketPage())),
-      if (can('inseminators.view')) MenuRow(Icons.badge_outlined, 'Осеменаторлар', 'ходимлар ва хизматлари', () => open(DrillPage([inseminatorsSpec()]))),
-      if (can('semen.view')) MenuRow(Icons.science_outlined, 'Уруғ ҳисоби', 'кирим, чиқим, буюртма', () => open(DrillPage([semenSpec()]))),
-      if (can('billing.view')) MenuRow(Icons.payments_outlined, 'Биллинг', 'тўлов ва обуна', () => open(DrillPage([billingSpec()]))),
+      if (inseminator && can('inseminators.view')) MenuRow(Icons.badge_outlined, 'Хизматларим', 'хизмат турлари ва нархлари', () => open(InseminatorPage(id)))
+      else if (can('inseminators.view')) MenuRow(Icons.badge_outlined, 'Осеменаторлар', 'ходимлар ва хизматлари', () => open(DrillPage([inseminatorsSpec()]))),
+      if (inseminator && can('semen.view')) MenuRow(Icons.science_outlined, 'Уруғ ҳисобим', 'кирим, чиқим, буюртма', () => open(SemenInseminatorPage(id, year: curYear)))
+      else if (can('semen.view')) MenuRow(Icons.science_outlined, 'Уруғ ҳисоби', 'кирим, чиқим, буюртма', () => open(DrillPage([semenSpec()]))),
+      if (farmer && can('billing.view')) MenuRow(Icons.payments_outlined, 'Тўловларим', 'тўлов ва обуна', () => open(BillingFarmerPage(id)))
+      else if (can('billing.view')) MenuRow(Icons.payments_outlined, 'Биллинг', 'тўлов ва обуна', () => open(DrillPage([billingSpec()]))),
       if (can('data.view')) MenuRow(Icons.menu_book_outlined, 'Маълумотлар', 'зотлар ва биологик даврлар', () => open(const DataPage())),
       if (can('users.view')) MenuRow(Icons.admin_panel_settings_outlined, 'Фойдаланувчилар', 'логин ва ҳуқуқлар', () => open(const UsersPage())),
       const SizedBox(height: 14),

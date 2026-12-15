@@ -133,9 +133,17 @@ Widget inseminationForm(Rec farmer, Rec initial) {
     return recs(activeBreeds(await Refs.breeds(sp), chosen), (b) => sp == null ? '${b['species']} — ${b['name_cyr']}' : '${b['name_cyr']}');
   }
 
+  /// Бошқа турдаги чорва танлангач, аввалги уруғ зоти рўйхатда кўринмайди — бирга юборилмасин
+  Future<Rec> fitBreed(Rec s) async {
+    final breed = (await Refs.breeds()).where((b) => b['id'] == s['semen_breed_id']).firstOrNull;
+    final animal = breed == null ? null : (await animals()).where((a) => a['id'] == s['animal_id']).firstOrNull;
+    return animal == null || animal['species'] == breed!['species'] ? s : {...s, 'semen_breed_id': null};
+  }
+
+  final me = Session.I.own == 'inseminator' ? Session.I.ownId : null; // осеменатор фақат ўз номидан ёзади
   return FormPage(
     title: initial['id'] == null ? 'Янги уруғлантириш' : 'Уруғлантиришни таҳрирлаш',
-    initial: initial,
+    initial: {...initial, 'inseminator_id': ?me},
     top: [
       Padding(
         padding: const EdgeInsets.only(bottom: 14),
@@ -144,7 +152,7 @@ Widget inseminationForm(Rec farmer, Rec initial) {
     ],
     fields: (s) => [
       F('animal_id', 'чорваси', type: T.select, required: true, load: () async => recs(await animals(), (a) => joinText([a['species'], a['breed_name'], a['tag_number'], a['nickname']], ' '))),
-      F('inseminator_id', 'осеменатор', type: T.select, load: inseminators),
+      F('inseminator_id', 'осеменатор', type: T.select, disabled: me != null, load: inseminators),
       const F('insem_date', 'уруғлантирилган сана', type: T.date, required: true),
       const F('semen_batch', 'уруғ партияси', placeholder: '01.11.2026 №55'),
       F('semen_breed_id', 'уруғ маълумоти (зоти)', type: T.select, load: () => breedsFor(s['animal_id'], s['semen_breed_id']), loadKey: s['animal_id']),
@@ -153,7 +161,7 @@ Widget inseminationForm(Rec farmer, Rec initial) {
       const F('note', 'изоҳ', type: T.area),
       const F('photo', 'расми', type: T.photo),
     ],
-    save: (s) => saveRec('/inseminations', s),
+    save: (s) async => saveRec('/inseminations', await fitBreed(s)),
   );
 }
 

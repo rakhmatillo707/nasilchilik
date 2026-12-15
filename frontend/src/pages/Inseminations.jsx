@@ -206,7 +206,13 @@ export function InseminationForm({ farmer, initial, onClose }) {
           { name: 'photo', label: 'расми', type: 'photo' },
         ];
       }}
-      onSave={(s) => (s.id ? api(`/inseminations/${s.id}`, { method: 'PUT', body: s }) : api('/inseminations', { method: 'POST', body: s }))}
+      onSave={(s) => {
+        // бошқа турдаги чорва танлангач, аввалги уруғ зоти рўйхатда кўринмайди — бирга юборилмасин
+        const animal = animals.find((a) => String(a.id) === String(s.animal_id));
+        const breed = breeds.find((b) => String(b.id) === String(s.semen_breed_id));
+        const body = animal && breed && breed.species !== animal.species ? { ...s, semen_breed_id: null } : s;
+        return s.id ? api(`/inseminations/${s.id}`, { method: 'PUT', body }) : api('/inseminations', { method: 'POST', body });
+      }}
       onClose={onClose}
     />
   );

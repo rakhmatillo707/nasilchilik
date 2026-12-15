@@ -258,7 +258,7 @@ r.get('/tasks', async (req, res) => {
        k AS (
          SELECT s.*, CASE
            WHEN s.st <> 'inseminated' THEN 'insem'
-           WHEN s.check1_result IS NULL THEN 'check'
+           WHEN s.check1_result IS NULL AND s.uzd_result IS NULL AND s.rectal_result IS NULL THEN 'check'
            WHEN s.rectal_result IS NOT NULL OR current_date >= s.birth_start THEN 'birth'
            WHEN s.uzd_result IS NOT NULL OR current_date >= s.rectal_plan THEN 'rectal'
            ELSE 'uzd' END AS kind

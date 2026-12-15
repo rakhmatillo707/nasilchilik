@@ -76,7 +76,7 @@ class _MarketPageState extends State<MarketPage> {
                 : TextButton.icon(onPressed: _filter, icon: const Icon(Icons.tune), label: Text('$_active', semanticsLabel: 'Фильтр: $_active')),
           ],
         search: SearchField(key: ValueKey(_searchKey), hint: 'ФИШ, телефон, зоти…', initial: search, onChanged: (v) => setState(() => search = v)),
-        add: !can('market.create') ? null : AddButton('Эълон қўшиш', () => _edit({'species': 'қорамол', 'status': 'актив', 'region_id': filter['region_id'], 'district_id': filter['district_id']})),
+        add: !can('market.create') ? null : AddButton('Эълон қўшиш', () => _edit({if (Session.I.own != null) ...{'full_name': Session.I.user?['full_name'], 'phone': Session.I.user?['phone']}, 'species': 'қорамол', 'status': 'актив', 'region_id': filter['region_id'], 'district_id': filter['district_id']})),
         body: DataList(
           key: list,
           path: path('/market', {...filter, 'search': search}),
@@ -100,6 +100,8 @@ class _Listing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final active = m['status'] == 'актив';
+    // чорвадор фақат ўз эълонини ўзгартиради
+    final mine = Session.I.own == null || m['farmer_id'] == Session.I.ownId;
     final info = '${m['info'] ?? ''}'.trim();
     return Panel(
       padding: EdgeInsets.zero,
@@ -122,7 +124,7 @@ class _Listing extends StatelessWidget {
             const SizedBox(height: 8),
             if ('${m['phone'] ?? ''}'.trim().isNotEmpty)
               SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: () => callPhone(m['phone']), icon: const Icon(Icons.call_outlined, size: 19), label: Text('${m['phone']}'))),
-            if (can('market.update') || can('market.delete'))
+            if (mine && (can('market.update') || can('market.delete')))
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Row(spacing: 8, children: [

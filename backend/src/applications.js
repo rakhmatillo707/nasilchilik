@@ -9,7 +9,7 @@ import { CLICK_ON } from './click.js';
 import { SMS_ON, SMS_TEST, codeText, loginText, sendSms } from './sms.js';
 
 /*
- * Ариза: рақам SMS код билан тасдиқланади → администратор кўради → тасдиқласа фойдаланувчи яратилади, логин ва парол SMS'да кетади.
+ * Ариза: рақам SMS код билан тасдиқланади → администратор кўради → логин ва паролни ўзи ёзиб тасдиқлайди → фойдаланувчи яратилади, логин ва парол SMS'да кетади.
  * SMS хизмати уланмаган бўлса (калитлар йўқ) ариза кодсиз қабул қилинади: рақамни администратор қўнғироқ қилиб текширади, паролни ҳам ўзи айтади.
  * SMS пуллик, шунинг учун чекловлар бор: битта рақамга дақиқада 1 та ва кунига 5 та, бутун тизимда кунига SMS_DAILY_LIMIT та.
  */
@@ -117,8 +117,6 @@ applyPublic.post('/', limiter(30), async (req, res) => {
 
 /* ---------- Администраторга: фойдаланувчи қўша оладиганлар ---------- */
 const STATUS = ['new', 'approved', 'rejected'];
-const ABC = 'abcdefghjkmnpqrstuvwxyz23456789'; // ўхшаш белгилар (l, 1, o, 0, i) йўқ — SMS'дан кўчириш осон
-const newPassword = () => Array.from({ length: 9 }, () => ABC[crypto.randomInt(ABC.length)]).join('');
 
 export const applicationsRouter = Router();
 applicationsRouter.use(need('users.create'));
@@ -149,19 +147,19 @@ applicationsRouter.post('/:id/approve', async (req, res) => {
   const full_name = nameOf(req.body?.full_name);
   await checkRole(req.user, role);
   const link = await linkFor(role, req.body);
-  const password = newPassword();
-  const user = await tx(async (db) => {
+  const { username, password } = req.body || {}; // администратор ёзади; createUser текширади
+  const { user, phone } = await tx(async (db) => {
     const a = await take(db, req.params.id);
     if (await hasUser(a.phone)) throw new HttpError(409, 'Бу рақамли фойдаланувчи бор. Аризани рад этинг ёки аввал ўша фойдаланувчини текширинг');
-    const u = await createUser(db, { username: a.phone, password, full_name, position: req.body?.position, role, phone: '+' + a.phone, link });
+    const u = await createUser(db, { username, password, full_name, position: req.body?.position, role, phone: '+' + a.phone, link });
     // Click уланган бўлса — биринчи киришда тўлайди; администратор «текин» деб белгилаши мумкин
     if (CLICK_ON && req.body?.must_pay !== false) await db.query('UPDATE users SET must_pay=true WHERE id=$1', [u.id]);
     await decide(db, a.id, 'approved', req.user.id, u.id);
-    return u;
+    return { user: u, phone: a.phone };
   });
-  // фойдаланувчи яратилди; SMS кетмаса ҳам қайтарилмайди — администратор паролни ўзи айтади
-  const sms = SMS_ON && (await sendSms(user.username, loginText(user.username, password)).then(() => true, () => false));
-  res.json({ id: Number(req.params.id), username: user.username, sms, sms_test: SMS_TEST, ...(!sms && { password }) });
+  // фойдаланувчи яратилди; SMS кетмаса ҳам қайтарилмайди — администратор логин ва паролни ўзи айтади
+  const sms = SMS_ON && (await sendSms(phone, loginText(user.username, password)).then(() => true, () => false));
+  res.json({ id: Number(req.params.id), username: user.username, phone, sms, sms_test: SMS_TEST });
 });
 
 applicationsRouter.post('/:id/reject', async (req, res) => {

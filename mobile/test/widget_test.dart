@@ -44,6 +44,7 @@ void main() {
       if (p == '/api/roles') {
         return reply([
           {'id': 1, 'code': 'admin', 'name': 'Администратор', 'is_active': true, 'allowed': true},
+          {'id': 2, 'code': 'farmer', 'name': 'Чорвадор', 'is_active': true, 'allowed': true, 'scope': 'farmer'},
         ]);
       }
       if (p == '/api/auth/me') return reply({...?Session.I.user, 'needs_payment': unpaid});
@@ -61,6 +62,8 @@ void main() {
         ]);
       }
       if (p == '/api/inseminations/9') return reply({'id': 9, 'animal_id': 3, 'species': 'қорамол', 'insem_date': '2026-11-13'});
+      if (p == '/api/users' && r.method == 'POST') return reply({'id': 5, 'username': 'vali'}, 201);
+      if (p == '/api/farmers/7') return reply({'id': 7, 'full_name': 'Алиев Вали', 'phone': '+998901234567'});
       if (p == '/api/farmers') {
         return reply([
           {'id': 7, 'full_name': 'Алиев Вали', 'phone': '+998901234567', 'cattle_count': 5, 'sheep_count': 0},
@@ -282,6 +285,65 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Фойдаланувчилар'), findsOneWidget);
     expect(find.text('Биллинг'), findsNothing);
+  });
+
+  testWidgets('чорвадор роли: ўз саҳифалари очилади, картасини ўзгартириш ва чорвадор қўшиш тугмаси йўқ', (t) async {
+    await enter(t, 'to-gri-parol');
+    await Session.I.setUser({
+      ...?Session.I.user,
+      'role': 'farmer',
+      'scope': {'type': 'farmer', 'id': 7},
+      'permissions': ['farmers.view', 'farmers.create', 'farmers.update', 'inseminations.view', 'status.view', 'billing.view', 'market.view', 'market.create', 'market.update'],
+    });
+    await t.pumpAndSettle();
+    expect(find.text('Чорвадорлар'), findsNothing);
+    expect(canCard('farmers.create'), isFalse);
+    await t.tap(find.text('Чорваларим'));
+    await t.pumpAndSettle();
+    expect(sent.any((r) => r.url.path == '/api/farmers/7'), isTrue);
+    expect(find.text('Чорва қўшиш'), findsOneWidget);
+    expect(find.text('Таҳрирлаш'), findsNothing);
+    await t.tap(find.text('Ҳолат'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Эркак'));
+    await t.pumpAndSettle();
+    expect(sent.last.url.queryParameters, {'farmer_id': '7', 'sex': 'male'});
+    await t.tap(find.text('Меню'));
+    await t.pumpAndSettle();
+    expect(find.text('Тўловларим'), findsOneWidget);
+  });
+
+  testWidgets('фойдаланувчи қўшиш: чорвадор роли картага боғланади', (t) async {
+    t.view.physicalSize = const Size(400, 1600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await enter(t, 'to-gri-parol');
+    await Session.I.setUser({...?Session.I.user, 'permissions': ['users.view', 'users.create']});
+    await t.pumpAndSettle();
+    await t.tap(find.text('Фойдаланувчилар'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Қўшиш'));
+    await t.pumpAndSettle();
+    expect(find.text('Рўйхатдан танлаш'), findsNothing);
+    await t.enterText(find.byType(TextField).at(0), 'vali');
+    await t.enterText(find.byType(TextField).at(1), 'parol-123');
+    await t.tap(find.text('танланг…'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Чорвадор'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Рўйхатдан танлаш'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'Алиев');
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Алиев Вали'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Сақлаш'));
+    await t.pumpAndSettle();
+    final post = sent.lastWhere((r) => r.method == 'POST' && r.url.path == '/api/users');
+    expect(jsonDecode(post.body), containsPair('farmer_id', 7));
+    expect(jsonDecode(post.body), containsPair('role', 'farmer'));
+    await t.pump(const Duration(seconds: 2)); // янги қаторни ажратиб кўрсатиш тугасин
   });
 
   testWidgets('парол алмашса янги токен ишлатилади', (t) async {

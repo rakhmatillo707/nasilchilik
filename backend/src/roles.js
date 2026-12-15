@@ -94,7 +94,7 @@ export async function linkFor(role, body = {}, old = {}) {
   const id = Number(body[col] === undefined ? old[col] : body[col]);
   if (!Number.isInteger(id) || id <= 0) {
     // картаси ўчирилган одамни ҳам таҳрирлаш (масалан блоклаш) мумкин бўлсин
-    if (body[col] === undefined && old.role === role) return link;
+    if (body[col] == null && !old[col] && old.role === role) return link;
     throw new HttpError(400, LINK_TEXT[type][0]);
   }
   const row = await one(`SELECT * FROM ${type}s WHERE id=$1`, [id]);

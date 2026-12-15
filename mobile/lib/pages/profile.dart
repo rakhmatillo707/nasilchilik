@@ -112,7 +112,8 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _edit(Rec u) async {
     var roles = const <Opt>[];
     try {
-      if (Session.I.isAdmin) roles = await roleOpts(u['role']);
+      // «фақат ўзиники» роли картага боғланади — уни бошқа администратор «Фойдаланувчилар»да беради
+      if (Session.I.isAdmin) roles = roleOpts((await givableRoles(u['role'])).where((r) => r['scope'] == null).toList());
     } on ApiError catch (e) {
       return toast(e.message, error: true);
     }

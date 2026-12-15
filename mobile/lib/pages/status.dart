@@ -90,13 +90,17 @@ List<Col> _stages() {
 class StatusFarmerPage extends StatefulWidget {
   final int id;
   final bool female;
-  const StatusFarmerPage(this.id, {super.key, required this.female});
+
+  /// Урғочи/эркак шу саҳифанинг ўзида алмаштирилади (чорвадорнинг ўзига)
+  final bool choose;
+  const StatusFarmerPage(this.id, {super.key, required this.female, this.choose = false});
   @override
   State<StatusFarmerPage> createState() => _StatusFarmerPageState();
 }
 
 class _StatusFarmerPageState extends State<StatusFarmerPage> {
   final list = GlobalKey<DataListState>();
+  late bool female = widget.female;
   @override
   Widget build(BuildContext context) => Loader<Rec>(
         title: 'Жорий ҳолат',
@@ -106,19 +110,20 @@ class _StatusFarmerPageState extends State<StatusFarmerPage> {
           sub: 'чорванинг жорий ҳолати',
           body: DataList(
             key: list,
-            path: path('/reports/status/animals', {'farmer_id': widget.id, 'sex': widget.female ? 'female' : 'male'}),
-            empty: widget.female ? 'Боқувда урғочи чорва йўқ' : 'Боқувда эркак чорва йўқ',
+            path: path('/reports/status/animals', {'farmer_id': widget.id, 'sex': female ? 'female' : 'male'}),
+            empty: female ? 'Боқувда урғочи чорва йўқ' : 'Боқувда эркак чорва йўқ',
             title: (r) => joinText([r['species'], r['tag_number'], r['nickname']], ' · '),
             header: [
               InfoPanel(phone: f['phone'], rows: [('Ҳудуд', joinText([f['region_name'], f['district_name'], f['mahalla']])), ('Телефон', f['phone'])]),
+              if (widget.choose) Tabs(const ['Урғочи', 'Эркак'], female ? 0 : 1, (i) => setState(() => female = i == 0)),
             ],
             onOpen: (r) => go<void>(context, StatusAnimalPage(r['id'] as int, farmer: f)).then((_) => list.currentState?.reload()),
             cols: [
-              if (widget.female) Col('st', 'ҳолати', badge: true, text: (r) => _states[r['st']] ?? ''),
+              if (female) Col('st', 'ҳолати', badge: true, text: (r) => _states[r['st']] ?? ''),
               const Col('breed_name', 'зоти'),
               const Col('sex', 'жинси'),
               const Col('birth_year', 'туғилган йили'),
-              if (widget.female) ...[
+              if (female) ...[
                 Col('last_calving_date', 'охирги туққан санаси', text: (r) => fmtDate(r['last_calving_date'])),
                 Col('next_insem_date', 'келгуси уруғлантириш', text: (r) => fmtDate(r['next_insem_date'])),
                 ..._stages(),

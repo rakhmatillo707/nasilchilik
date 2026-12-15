@@ -45,7 +45,7 @@ export function LinkField({ roles, state, set }) {
           <a onClick={() => (set(link.col, null), set('link_name', ''))}>алмаштириш</a>
         </p>
       ) : (
-        <FarmerPicker endpoint={link.endpoint} placeholder={link.placeholder} onPick={(x) => (set(link.col, x.id), set('link_name', [x.full_name, x.district_name].filter(Boolean).join(' · ')))} />
+        <FarmerPicker endpoint={link.endpoint} placeholder={link.placeholder} onPick={(x) => (Object.values(LINKS).forEach((l) => set(l.col, l === link ? x.id : null)), set('link_name', [x.full_name, x.district_name].filter(Boolean).join(' · ')))} />
       )}
       <small className="muted">Бу логин фақат шу картанинг маълумотларини кўради. Рўйхатда бўлмаса, аввал картасини «{link.col === 'farmer_id' ? 'Чорвадорлар' : 'Осеменатор'}» бўлимида қўшинг.</small>
     </div>

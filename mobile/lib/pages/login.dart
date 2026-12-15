@@ -16,7 +16,10 @@ class _LoginPageState extends State<LoginPage> {
   final server = TextEditingController(text: Session.I.server);
   final user = TextEditingController(), pass = TextEditingController();
   late bool editServer = Session.I.server.isEmpty;
+  final scroll = ScrollController();
   bool busy = false, hidden = true, applying = false;
+  Section? section; // null — форма очиқ; бўлим танланса, форма яширилади ва тепада «Кириш» чиқади
+  final _cardKey = GlobalKey(); // телефон ётқизилса ҳам ёзилгани йўқолмайди
   String? error = Session.I.notice;
 
   @override
@@ -24,6 +27,7 @@ class _LoginPageState extends State<LoginPage> {
     server.dispose();
     user.dispose();
     pass.dispose();
+    scroll.dispose();
     super.dispose();
   }
 
@@ -55,6 +59,15 @@ class _LoginPageState extends State<LoginPage> {
   void _tab(bool apply) {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => applying = apply);
+  }
+
+  void _open(Section? s) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      section = s;
+      if (s == null) applying = false;
+    });
+    if (scroll.hasClients) scroll.jumpTo(0);
   }
 
   Widget _login() => AutofillGroup(
@@ -104,8 +117,11 @@ class _LoginPageState extends State<LoginPage> {
 
   Widget _card() {
     final canApply = Session.I.server.isNotEmpty; // манзил билинмагунча ариза юборадиган жой йўқ
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 440),
+    return Container(
+      key: _cardKey,
+      constraints: const BoxConstraints(maxWidth: 488),
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), boxShadow: const [BoxShadow(color: Color(0x660A142B), blurRadius: 40, offset: Offset(0, 16))]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Text(applying ? 'Рўйхатдан ўтиш учун ариза' : 'Тизимга кириш', style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700)),
         const SizedBox(height: 16),
@@ -120,61 +136,86 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  /// Кенг экран (планшет): чапда тизим ҳақида, ўнгда форма
-  Widget _wide(double height) => Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(
-          flex: 6,
-          child: SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: height),
-              child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                SafeArea(
-                  bottom: false,
-                  right: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(44, 28, 44, 0),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const IntroHead(wide: true), const SizedBox(height: 24), IntroInfo(compact: height < 920)]),
-                  ),
-                ),
-                const Pasture(),
-              ]),
-            ),
-          ),
-        ),
-        Expanded(
-          flex: 5,
-          child: ColoredBox(
-            color: Colors.white,
-            child: SafeArea(left: false, child: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(36), child: _card()))),
-          ),
-        ),
-      ]);
+  Widget _loginButton() => FilledButton(
+        style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: C.dark, padding: const EdgeInsets.symmetric(horizontal: 22)),
+        onPressed: () => _open(null),
+        child: const Text('Кириш'),
+      );
 
-  /// Телефон: сарлавҳа → форма → тизим ҳақида
-  Widget _narrow() => SingleChildScrollView(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const SafeArea(
-            bottom: false,
-            child: Center(child: SizedBox(width: 488, child: Padding(padding: EdgeInsets.fromLTRB(22, 18, 22, 0), child: IntroHead()))),
-          ),
-          const Pasture(),
-          ColoredBox(
-            color: Colors.white,
-            child: Center(child: Padding(padding: const EdgeInsets.fromLTRB(22, 24, 22, 20), child: _card())),
-          ),
-          const SafeArea(
-            top: false,
-            child: Center(child: SizedBox(width: 488, child: Padding(padding: EdgeInsets.fromLTRB(22, 28, 22, 16), child: IntroInfo()))),
-          ),
+  /// Форма бўлим очилганда ҳам ўчирилмайди, фақат яширилади: ёзилгани йўқолмайди
+  Widget _form() => Visibility(visible: section == null, maintainState: true, child: _card());
+
+  /// Кенг экран (планшет): тепада ўртада бўлимлар; чапда маълумот, ўнгда форма, бўлим очилганда маълумот ўртада
+  Widget _wide(double width) => Padding(
+        padding: const EdgeInsets.fromLTRB(36, 20, 36, 48),
+        child: Column(children: [
+          Row(children: [
+            const Expanded(child: IntroBrand()),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: width * .56),
+              child: FittedBox(fit: BoxFit.scaleDown, child: IntroTabs(selected: section, onChanged: _open, wide: true)),
+            ),
+            Expanded(child: Align(alignment: Alignment.centerRight, child: section == null ? null : _loginButton())),
+          ]),
+          const SizedBox(height: 40),
+          Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Flexible(flex: 6, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: IntroInfo(section ?? Section.about, wide: true))),
+            if (section == null) const SizedBox(width: 44),
+            Flexible(flex: section == null ? 5 : 0, child: _form()),
+          ]),
         ]),
       );
 
+  /// Телефон: номи → форма → бўлимлар → танланган бўлим маълумоти
+  Widget _narrow() => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 524),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48), // тугма чиққанда қатор сакрамасин
+                child: Row(children: [const Expanded(child: IntroBrand()), if (section != null) ...[const SizedBox(width: 12), _loginButton()]]),
+              ),
+              const SizedBox(height: 16),
+              _form(),
+              if (section == null) const SizedBox(height: 20),
+              IntroTabs(selected: section, onChanged: _open),
+              const SizedBox(height: 22),
+              IntroInfo(section ?? Section.about),
+            ]),
+          ),
+        ),
+      );
+
   @override
-  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light, // тўқ фонда соат ва батарея оқ кўринсин
-        child: Scaffold(
-          backgroundColor: C.dark,
-          body: LayoutBuilder(builder: (_, box) => box.maxWidth >= 840 ? _wide(box.maxHeight) : _narrow()),
+  Widget build(BuildContext context) => PopScope(
+        canPop: section == null,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) _open(null); // телефоннинг «орқага» тугмаси ҳам формани қайтаради
+        },
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.light, // тўқ фонда соат ва батарея оқ кўринсин
+          child: TweenAnimationBuilder(
+            tween: ColorTween(end: (section ?? Section.about).sky),
+            duration: const Duration(milliseconds: 500),
+            builder: (_, sky, child) => Scaffold(backgroundColor: sky, body: child),
+            child: LayoutBuilder(builder: (_, box) {
+              final wide = box.maxWidth >= 840;
+              final pasture = Pasture(sun: (section ?? Section.about).sun);
+              final content = SafeArea(bottom: false, child: wide ? _wide(box.maxWidth) : _narrow());
+              return SingleChildScrollView(
+                controller: scroll,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: box.maxHeight),
+                  // планшетда адирлар форма ортида, телефонда энг пастда
+                  child: wide
+                      ? Stack(children: [Positioned(left: 0, right: 0, bottom: 0, child: pasture), content])
+                      : Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.stretch, children: [content, pasture]),
+                ),
+              );
+            }),
+          ),
         ),
       );
 }

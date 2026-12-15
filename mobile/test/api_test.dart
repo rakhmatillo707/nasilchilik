@@ -59,6 +59,7 @@ void main() {
 
   test('янги обуна амалдагиси тугагач бошланади', () {
     expect(nextPeriod([], '2026-12-15'), {'start_date': '2026-12-15', 'end_date': '2027-12-14'});
+    expect(nextPeriod([], '2027-12-15')['end_date'], '2028-12-14'); // кабиса йили
     final subs = <Rec>[
       {'start_date': '2027-03-02', 'end_date': '2028-03-01'},
       {'start_date': '2026-03-02', 'end_date': '2027-03-01'},

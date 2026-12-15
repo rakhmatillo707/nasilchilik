@@ -133,7 +133,8 @@ export default function ProfilePage({ user }) {
             { name: 'username', label: 'логин (тизимга шу ном билан кирасиз)', required: true },
             { name: 'phone', label: 'телефон рақами', ...PHONE },
             { name: 'position', label: 'лавозими' },
-            admin && { name: 'role', label: 'роли', type: 'select', options: roleOpts(roles, user.role), required: true },
+            // «фақат ўзиники» роли картага боғланади — уни бошқа администратор «Фойдаланувчилар»да беради
+            admin && { name: 'role', label: 'роли', type: 'select', options: roleOpts(roles.filter((r) => !r.scope), user.role), required: true },
           ]}
           onSave={saveForm}
           onClose={() => setEdit(false)}

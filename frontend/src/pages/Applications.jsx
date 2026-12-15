@@ -3,7 +3,7 @@ import { api, fmtDate, today, useApi } from '../api.js';
 import { ask, Badge, FormModal, Modal, PageHeader, Phone, RowActions, Table, Tabs, toast } from '../components/ui.jsx';
 import { LinkField, PAY_FIELD, roleOpts } from './Users.jsx';
 
-/* Сайтдан келган аризалар: тасдиқланса фойдаланувчи яратилади, логин ва пароли SMS орқали кетади (SMS уланмаган бўлса — шу ерда кўрсатилади) */
+/* Сайтдан келган аризалар: администратор логин ва парол ёзиб тасдиқлайди, фойдаланувчи яратилади. Логин ва парол SMS орқали кетади (SMS уланмаган бўлса — шу ерда кўрсатилади) */
 const TABS = [
   { key: 'new', label: 'Янги' },
   { key: 'approved', label: 'Тасдиқланган' },
@@ -29,11 +29,11 @@ export default function ApplicationsPage() {
   const rows = data.filter((r) => r.status === tab); // бўлим алмашганда эскилари кўриниб турмасин
   const refresh = () => (reload(), changed());
 
-  const approve = async ({ id, full_name, position, role, must_pay, farmer_id, inseminator_id, region_id, district_id }) => {
-    const r = await api(`/applications/${id}/approve`, { method: 'POST', body: { full_name, position, role, farmer_id, inseminator_id, region_id, district_id, must_pay: must_pay === 'true' } });
+  const approve = async ({ id, full_name, username, password, position, role, must_pay, farmer_id, inseminator_id, region_id, district_id }) => {
+    const r = await api(`/applications/${id}/approve`, { method: 'POST', body: { full_name, username, password, position, role, farmer_id, inseminator_id, region_id, district_id, must_pay: must_pay === 'true' } });
     if (r.sms_test) toast(`Синов режими: SMS ҳақиқатда кетмади. Логин: ${r.username}`);
     else if (r.sms) toast('Логин ва парол SMS орқали юборилди');
-    else setMade({ full_name, phone: r.username, username: r.username, password: r.password });
+    else setMade({ full_name, phone: r.phone, username: r.username, password });
     return { id: r.id };
   };
   const reject = async (r) => {
@@ -70,7 +70,7 @@ export default function ApplicationsPage() {
                   label: '',
                   render: (r) => (
                     <RowActions>
-                      <button type="button" className="act act-check" onClick={() => setEdit({ id: r.id, full_name: r.full_name, passport: r.passport, address: r.address, position: '', role: '', must_pay: 'true' })}>
+                      <button type="button" className="act act-check" onClick={() => setEdit({ id: r.id, full_name: r.full_name, passport: r.passport, address: r.address, username: '', password: '', position: '', role: '', must_pay: 'true' })}>
                         тасдиқлаш
                       </button>
                       <button type="button" className="act act-del" onClick={() => reject(r)}>
@@ -95,6 +95,8 @@ export default function ApplicationsPage() {
           initial={edit}
           fields={[
             { name: 'full_name', label: 'Ф.И.Ш', required: true },
+            { name: 'username', label: 'логин', required: true, pattern: '\\S{3,}', clean: (v) => v.replace(/\s/g, ''), placeholder: 'масалан: alisher.karimov', hint: 'камида 3 белги, бўш жойсиз' },
+            { name: 'password', type: 'password', label: 'парол', required: true, pattern: '.{8,}', hint: 'камида 8 белги' },
             { name: 'position', label: 'лавозими' },
             { name: 'role', label: 'роли', type: 'select', options: roleOpts(roles, ''), required: true },
             click && PAY_FIELD,
@@ -111,7 +113,7 @@ export default function ApplicationsPage() {
                   <span>Манзил</span> <b>{edit.address}</b>
                 </p>
               )}
-              <p className="muted small">{sms ? 'Сақлангач, фойдаланувчи яратилади. Логини ва пароли SMS орқали юборилади.' : 'Аввал қўнғироқ қилиб, рақам ҳақиқатан шу одамники эканини текширинг. Сақлангач, логин ва пароли экранда чиқади.'}</p>
+              <p className="muted small">{sms ? 'Сақлангач, фойдаланувчи яратилади. Сиз ёзган логин ва парол SMS орқали юборилади.' : 'Аввал қўнғироқ қилиб, рақам ҳақиқатан шу одамники эканини текширинг. Сақлангач, логин ва паролни унга ўзингиз айтинг.'}</p>
             </>
           )}
         </FormModal>

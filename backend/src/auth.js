@@ -29,6 +29,12 @@ function cleanPhoto(v) {
   return v;
 }
 
+function cleanUsername(v) {
+  const s = String(v ?? '').trim();
+  if (s.length < 3 || /\s/.test(s)) throw new HttpError(400, 'Логин камида 3 белгидан иборат ва бўш жойсиз бўлиши керак');
+  return s;
+}
+
 function checkPassword(p) {
   if (!p || String(p).length < 8) throw new HttpError(400, 'Парол камида 8 белгидан иборат бўлиши керак');
 }
@@ -125,9 +131,9 @@ authPrivate.put('/profile', async (req, res) => {
   const b = req.body || {};
   const data = {};
   if (b.username !== undefined) {
-    const username = String(b.username ?? '').trim();
-    if (username !== req.user.username) {
-      if (username.length < 3 || /\s/.test(username)) throw new HttpError(400, 'Логин камида 3 белгидан иборат ва бўш жойсиз бўлиши керак');
+    // эски қисқа логин ўзгартирилмаса, профилни сақлашга халақит бермайди
+    if (String(b.username ?? '').trim() !== req.user.username) {
+      const username = cleanUsername(b.username);
       if (await one('SELECT id FROM users WHERE lower(username)=lower($1) AND id<>$2', [username, req.user.id])) throw new HttpError(409, 'Бу логин банд');
       data.username = username;
     }
@@ -158,8 +164,7 @@ authPrivate.post('/password', async (req, res) => {
 
 /** Роль олдиндан checkRole билан текширилган бўлиши керак */
 export async function createUser(db, { username: login, password, full_name, phone, position, role, link = {} }) {
-  const username = String(login ?? '').trim();
-  if (!username) throw new HttpError(400, 'Логин киритинг');
+  const username = cleanUsername(login);
   checkPassword(password);
   if ((await db.query('SELECT id FROM users WHERE lower(username)=lower($1)', [username])).rows.length) throw new HttpError(409, 'Бу логин банд');
   return (

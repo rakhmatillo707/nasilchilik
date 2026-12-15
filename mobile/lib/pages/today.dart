@@ -109,7 +109,7 @@ class _TodayPageState extends State<TodayPage> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 8), child: Text('Нима қўшасиз?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
           if (can('inseminations.create')) MenuRow(Icons.vaccines_outlined, 'Уруғлантириш', 'чорвадорни топиб, ёзув қўшиш', () => Navigator.pop(c, () => _find('Чорвадор: ФИШ, телефон', (c, f) => go<void>(c, FarmerInseminationsPage(f['id'] as int))))),
-          if (can('farmers.create')) MenuRow(Icons.person_add_alt_outlined, 'Янги чорвадор', 'исми, телефони, ҳудуди', () => Navigator.pop(c, () => addFarmer(context, Place(year: curYear), () {}))),
+          if (canCard('farmers.create')) MenuRow(Icons.person_add_alt_outlined, 'Янги чорвадор', 'исми, телефони, ҳудуди', () => Navigator.pop(c, () => addFarmer(context, Place(year: curYear), () {}))),
           if (can('market.create')) MenuRow(Icons.storefront_outlined, 'Сотув эълони', 'бозорга чорва қўйиш', () => Navigator.pop(c, () => go<void>(context, const MarketPage()))),
           const SizedBox(height: 8),
         ]),
@@ -121,8 +121,8 @@ class _TodayPageState extends State<TodayPage> {
   @override
   Widget build(BuildContext context) => SectionPage(
         title: 'Бугун',
-        search: !can('farmers.view') ? null : SearchLauncher(hint: 'Чорвадорни қидириш…', onTap: () => _find('ФИШ, телефон ёки паспорт', (c, f) => go<void>(c, FarmerPage(f['id'] as int)))),
-        add: !['inseminations', 'farmers', 'market'].any((k) => can('$k.create')) ? null : AddButton('Қўшиш', _add),
+        search: !can('farmers.view') || Session.I.own == 'farmer' ? null : SearchLauncher(hint: 'Чорвадорни қидириш…', onTap: () => _find('ФИШ, телефон ёки паспорт', (c, f) => go<void>(c, FarmerPage(f['id'] as int)))),
+        add: !(can('inseminations.create') || canCard('farmers.create') || can('market.create')) ? null : AddButton('Қўшиш', _add),
         body: DataList(
           key: list,
           path: '/reports/tasks',

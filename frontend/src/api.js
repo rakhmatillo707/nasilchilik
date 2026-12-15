@@ -114,7 +114,8 @@ export function useApi(path, initial = null) {
 /* ---------- форматлаш ---------- */
 export const fmtDate = (d) => {
   if (!d) return '';
-  const s = String(d).slice(0, 10);
+  // вақтли қиймат UTC'да келади — маҳаллий кунга ўгирилади, акс ҳолда тунда киритилган ёзув кечаги сана билан чиқади
+  const s = /^\d{4}-\d\d-\d\dT/.test(d) ? isoDay(new Date(d)) : String(d).slice(0, 10);
   const [y, m, day] = s.split('-');
   return day ? `${day}.${m}.${y}` : s;
 };
@@ -122,22 +123,26 @@ export const fmtNum = (n, digits = 0) =>
   n === null || n === undefined || n === '' ? '' : Number(n).toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 export const fmtMln = (n) => fmtNum(n, 2);
 // маҳаллий вақт бўйича (UTC'да тунги 5 соат кечаги сана чиқарди)
-export const today = () => {
-  const d = new Date();
-  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
-};
+const isoDay = (d) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+export const today = () => isoDay(new Date());
 export const addDays = (d, n) => {
   if (!d) return '';
   const x = new Date(d + 'T00:00:00Z');
   x.setUTCDate(x.getUTCDate() + Number(n));
   return x.toISOString().slice(0, 10);
 };
+/** Бир йиллик даврнинг охирги куни (кабиса йилида ҳам бир кун йўқолмайди) */
+const yearEnd = (d) => {
+  const x = new Date(d + 'T00:00:00Z');
+  x.setUTCFullYear(x.getUTCFullYear() + 1);
+  return addDays(x.toISOString().slice(0, 10), -1);
+};
 /** Янги обуна даври: амалдаги обуна бўлса, у тугаган куннинг эртасидан бошланади (тўланган кунлар куймайди) */
 export const nextPeriod = (subs) => {
   const now = today();
   let start = now;
   for (const s of [...(subs || [])].sort((a, b) => a.start_date.localeCompare(b.start_date))) if (s.start_date <= start && s.end_date >= start) start = addDays(s.end_date, 1);
-  return { start_date: start, end_date: addDays(start, 364) };
+  return { start_date: start, end_date: yearEnd(start) };
 };
 export const CUR_YEAR = new Date().getFullYear();
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { api, useApi, qs, scope, fmtDate, fmtNum, SPECIES, EDUCATION } from '../api.js';
+import { api, area, useApi, qs, scope, fmtDate, fmtNum, SPECIES, EDUCATION } from '../api.js';
 import {
   DrillReport, PageLoading, Phone, Trash, InfoCard, Table, FormModal, RowActions, confirmDelete, SearchBox, Tabs, PageHeader, Crumbs, StatusBadge, RegionSelect, DistrictSelect, placeFields, useDrill,
 } from '../components/ui.jsx';

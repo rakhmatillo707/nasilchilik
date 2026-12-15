@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, area, useApi, qs, scope, session, fmtNum, fmtDate, SPECIES } from '../api.js';
-import { Select, StatusBadge, PageLoading, Empty, PageHeader, FormModal, SearchBox, RegionSelect, DistrictSelect, placeFields, BreedSelect, confirmDelete, RowActions, useRowFx } from '../components/ui.jsx';
+import { Select, Phone, StatusBadge, PageLoading, Empty, PageHeader, FormModal, SearchBox, RegionSelect, DistrictSelect, placeFields, BreedSelect, confirmDelete, RowActions, useRowFx } from '../components/ui.jsx';
 import { PHONE } from './Farmers.jsx';
 import { isMobile } from '../components/popover.jsx';
 
@@ -70,7 +70,7 @@ export default function MarketPage() {
                 <div className="small">{m.info}</div>
                 <div className="card-contact">
                   <b>{m.full_name}</b>
-                  <a href={`tel:+${String(m.phone || '').replace(/\D/g, '')}`}>{m.phone}</a>
+                  <Phone value={m.phone} />
                 </div>
                 <div className="card-foot">
                   <span className="muted small">{fmtDate(m.created_at)}</span>

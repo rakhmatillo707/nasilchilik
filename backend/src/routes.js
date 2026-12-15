@@ -8,6 +8,18 @@ const api = Router();
 const positive = (v, label) => {
   if (v !== undefined && !(Number(v) > 0)) throw new HttpError(400, `${label} 0 дан катта бўлиши керак`);
 };
+const notNegative = (v, label) => {
+  if (v != null && Number(v) < 0) throw new HttpError(400, `${label} манфий бўлиши мумкин эмас`);
+};
+const price = (d) => notNegative(d.price, 'Нарх');
+/** Туман бошқа вилоятники бўлса, ёзув ҳисоботларда йўқолиб қолади */
+const samePlace = async (d) => {
+  if (d.region_id && d.district_id && !(await one('SELECT 1 FROM districts WHERE id=$1 AND region_id=$2', [d.district_id, d.region_id]))) throw new HttpError(400, 'Бу туман танланган вилоятга тегишли эмас');
+};
+const notFuture = async (dates, label) => {
+  const { today } = await one('SELECT current_date AS today');
+  if (dates.some((v) => v && String(v).slice(0, 10) > today)) throw new HttpError(400, `${label} келажакда бўлиши мумкин эмас`);
+};
 /** Тарихи бор ёзув ўчирилса, унга боғланган ҳисоб-китоб ҳам йўқолади — шунинг учун тўхтатамиз */
 const keepHistory = (sql, message) => async (id, method) => {
   if (method === 'DELETE' && (await one(`SELECT EXISTS (${sql}) AS used`, [id])).used) throw new HttpError(409, message);
@@ -130,9 +142,13 @@ api.use(
     search: ['t.full_name', 't.passport', 't.pinfl', 't.phone'],
     order: 't.full_name',
     required: ['full_name'],
+    validate: async (d, body) => {
+      await samePlace(d);
+      for (const a of Array.isArray(body.areas) ? body.areas : []) await samePlace(a);
+    },
     guard: keepHistory(
-      'SELECT 1 FROM inseminations WHERE inseminator_id=$1 UNION ALL SELECT 1 FROM semen_transactions WHERE inseminator_id=$1',
-      'Бу осеменаторнинг уруғлантириш ёки уруғ ҳисоби ёзувлари бор. Ўчирилса, ҳисоботлар бузилади. Аввал ўша ёзувларни ўчиринг'
+      'SELECT 1 FROM inseminations WHERE inseminator_id=$1 UNION ALL SELECT 1 FROM semen_transactions WHERE inseminator_id=$1 UNION ALL SELECT 1 FROM semen_orders WHERE inseminator_id=$1',
+      'Бу осеменаторнинг уруғлантириш, уруғ ҳисоби ёки буюртма ёзувлари бор. Ўчирилса, ҳисоботлар бузилади. Аввал ўша ёзувларни ўчиринг'
     ),
     create: (body, data) =>
       tx(async (db) => {
@@ -161,6 +177,7 @@ api.use(
         WHERE i.inseminator_id=t.inseminator_id AND a.species=t.species AND i.semen_breed_id IS NOT DISTINCT FROM t.breed_id) s ON true`,
     filters: { inseminator_id: 't.inseminator_id', status: 't.status' },
     required: ['inseminator_id', 'species'],
+    validate: price,
   })
 );
 
@@ -178,6 +195,7 @@ api.use(
     search: ['t.full_name', 't.passport', 't.pinfl', 't.phone'],
     order: 't.full_name',
     required: ['full_name'],
+    validate: samePlace,
     guard: keepHistory(
       'SELECT 1 FROM payments WHERE farmer_id=$1 UNION ALL SELECT 1 FROM inseminations i JOIN animals a ON a.id=i.animal_id WHERE a.farmer_id=$1',
       'Бу чорвадорнинг тўлов ёки уруғлантириш ёзувлари бор. Ўчирилса, улар ҳам йўқолади. Аввал ўша ёзувларни ўчиринг'
@@ -221,6 +239,8 @@ api.use(
     filters: { farmer_id: 't.farmer_id', species: 't.species', sex: 't.sex', status: 't.status', breed_id: 't.breed_id' },
     search: ['t.nickname', 't.tag_number'],
     required: ['farmer_id', 'species'],
+    // келажакдаги сана сигирни уруғлантириш режасидан тушириб қолдиради
+    validate: (d, body) => notFuture([d.last_calving_date, ...(Array.isArray(body.calves) ? body.calves : []).map((c) => c?.birth_date)], 'Туққан сана'),
     guard: keepHistory('SELECT 1 FROM inseminations WHERE animal_id=$1', 'Бу чорванинг уруғлантириш тарихи бор. Ўчириш ўрнига «ҳозирда» майдонида «сотилган» ёки «сўйилган» деб белгиланг'),
     create: (body, data) =>
       tx(async (db) => {
@@ -252,7 +272,7 @@ export const INSEM_SELECT = `SELECT t.*, a.farmer_id, a.species, a.tag_number, a
     t.insem_date + p.birth_min AS birth_start, t.insem_date + p.birth_max AS birth_end,
     CASE WHEN t.birth_date IS NOT NULL THEN 'туғилди'
          WHEN t.check1_result='қайта уруғлантириш' OR t.uzd_result='рад' OR t.rectal_result='рад' THEN 'салбий'
-         WHEN t.check1_result='бўғоз' THEN 'ижобий'
+         WHEN t.check1_result='бўғоз' OR t.uzd_result='тасдиқ' OR t.rectal_result='тасдиқ' THEN 'ижобий'
          -- текширув киритилмай, кейинги даврда яна уруғлантирилган — демак олдингиси натижа бермаган
          WHEN EXISTS (SELECT 1 FROM inseminations nx WHERE nx.animal_id=t.animal_id AND nx.insem_date >= t.insem_date + coalesce(p.check1_min, 18)) THEN 'салбий'
          ELSE 'жараёнда' END AS result_status
@@ -367,6 +387,10 @@ api.use(
     search: ['f.full_name', 'a.tag_number', 'i.full_name'],
     order: 't.insem_date DESC, t.id DESC',
     required: ['animal_id', 'insem_date'],
+    validate: (d) => {
+      price(d);
+      notNegative(d.calves_count, 'Бузоқ сони');
+    },
     create: (body, data) =>
       tx(async (db) => {
         const row = await insertRow(db, 'inseminations', data);
@@ -414,7 +438,10 @@ api.use(
     filters: { inseminator_id: 't.inseminator_id' },
     order: 't.batch_date DESC, t.id DESC',
     required: ['inseminator_id', 'batch_date', 'qty'],
-    validate: (d) => positive(d.qty, 'Уруғ сони'),
+    validate: (d) => {
+      positive(d.qty, 'Уруғ сони');
+      price(d);
+    },
     create: (body, data) =>
       tx(async (db) => {
         const row = await insertRow(db, 'semen_batches', data);
@@ -440,6 +467,7 @@ api.use(
     required: ['inseminator_id', 'tx_date', 'tx_type', 'qty'],
     validate: (d) => {
       positive(d.qty, 'Уруғ сони');
+      price(d);
       if (d.tx_type !== undefined && !['кирим', 'чиқим'].includes(d.tx_type)) throw new HttpError(400, 'Ҳаракат тури нотўғри');
     },
     // автоматик ёзув фақат ўз манбасидан ўзгаради, акс ҳолда иккаласи бир-бирига мос келмай қолади
@@ -480,6 +508,12 @@ api.use(
     required: ['inseminator_id', 'order_date'],
     validate: (d, body) => {
       if (Array.isArray(body.items) && !body.items.some((i) => Number(i.qty) > 0)) throw new HttpError(400, 'Буюртма таркибида камида битта қаторнинг сонини киритинг');
+      for (const i of Array.isArray(body.items) ? body.items : []) {
+        notNegative(i.qty, 'Уруғ сони');
+        price(i);
+      }
+      notNegative(d.delivered_qty, 'Етказилган сон');
+      notNegative(d.delivered_sum, 'Етказилган сумма');
       // етказилмаган буюртмада етказилган сон/сумма жамига қўшилиб кетмасин
       if (d.status !== undefined && d.status !== 'етказилди') Object.assign(d, { delivered_date: null, delivered_qty: null, delivered_sum: null });
     },
@@ -512,6 +546,10 @@ api.use(
     search: ['t.full_name', 't.phone', 't.info', 'b.name_cyr'],
     order: "(t.status = 'актив') DESC, t.id DESC", // сотилган/ёпилганлари охирида
     required: ['species'],
+    validate: async (d) => {
+      price(d);
+      await samePlace(d);
+    },
   })
 );
 
@@ -564,6 +602,9 @@ api.use(
     filters: { farmer_id: 't.farmer_id', year: 'extract(year from t.sub_date)::int' },
     order: 't.sub_date DESC, t.id DESC',
     required: ['farmer_id', 'sub_date', 'amount', 'start_date', 'end_date'],
+    validate: (d) => {
+      if (d.start_date && d.end_date && d.end_date < d.start_date) throw new HttpError(400, 'Обуна тугаши бошланишидан олдин бўлиши мумкин эмас');
+    },
   })
 );
 

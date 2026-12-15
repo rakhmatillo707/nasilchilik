@@ -66,6 +66,15 @@ class Session extends ChangeNotifier {
   bool get needsPayment => user?['needs_payment'] == true;
   bool get isAdmin => user?['role'] == 'admin';
 
+  /// «Фақат ўзиники» роли (backend/src/scope.js): 'farmer' ёки 'inseminator', қолганларда null
+  String? get own {
+    final t = (user?['scope'] as Map?)?['type'];
+    return t == 'farmer' || t == 'inseminator' ? t as String : null;
+  }
+
+  /// Шу логин боғланган карта id'си (ҳали боғланмаган бўлса null)
+  int? get ownId => own == null ? null : (user!['scope'] as Map)['id'] as int?;
+
   /// Рухсатлар сервердан келади (backend/src/roles.js) ва сервер ҳам текширади: 'farmers.create', 'users.view' …
   bool can(String perm) {
     final list = user?['permissions'];
@@ -77,7 +86,7 @@ class Session extends ChangeNotifier {
   }
 
   /// Роль ёки рухсатлар ўзгарганини билиш учун
-  String get access => '${user?['role']} ${(user?['permissions'] as List?)?.join(' ')}';
+  String get access => '${user?['role']} $own $ownId ${(user?['permissions'] as List?)?.join(' ')}';
 
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
@@ -143,6 +152,9 @@ class Session extends ChangeNotifier {
 }
 
 bool can(String perm) => Session.I.can(perm);
+
+/// Чорвадор ва осеменатор ўз картасини ўзгартира олмайди (сервер рад этади) — тугмаси ҳам чиқмайди
+bool canCard(String perm) => can(perm) && Session.I.own == null;
 
 /* ---------- сўровлар ---------- */
 
@@ -237,13 +249,19 @@ String addDays(String iso, int n) {
   return isoDate(DateTime(d.year, d.month, d.day + n));
 }
 
+/// Бир йиллик даврнинг охирги куни (кабиса йилида ҳам бир кун йўқолмайди)
+String _yearEnd(String iso) {
+  final d = DateTime.parse(iso);
+  return isoDate(DateTime(d.year + 1, d.month, d.day - 1));
+}
+
 /// Янги обуна даври: амалдаги обуна бўлса, у тугаган куннинг эртасидан бошланади (тўланган кунлар куймайди)
 Rec nextPeriod(List<Rec> subs, String now) {
   var start = now;
   for (final s in [...subs]..sort((a, b) => '${a['start_date']}'.compareTo('${b['start_date']}'))) {
     if ('${s['start_date']}'.compareTo(start) <= 0 && '${s['end_date']}'.compareTo(start) >= 0) start = addDays('${s['end_date']}', 1);
   }
-  return {'start_date': start, 'end_date': addDays(start, 364)};
+  return {'start_date': start, 'end_date': _yearEnd(start)};
 }
 
 /// Нофаол зот янги ёзувга таклиф қилинмайди, лекин аввал танланган бўлса кўринади

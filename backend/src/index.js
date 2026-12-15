@@ -38,6 +38,12 @@ app.use(
 if (!PROD) app.use(cors());
 app.use(express.json({ limit: '15mb' })); // расмлар base64 кўринишида
 
+// body'сиз келган сўров сервер хатосига айланмасин (Express 5'да req.body бўш қолади)
+app.use((req, _res, next) => {
+  req.body ??= {};
+  next();
+});
+
 // ҳолатни текшириш (мониторинг учун)
 app.get('/api/health', async (_req, res) => {
   try {

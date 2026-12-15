@@ -59,7 +59,7 @@ class _FarmersListPageState extends State<FarmersListPage> {
         title: 'Чорвадорлар',
         sub: widget.place.districtName,
         search: SearchField(hint: 'ФИШ, паспорт, ЖШШИР, телефон', initial: search, onChanged: (v) => setState(() => search = v)),
-        add: !can('farmers.create') ? null : AddButton('Чорвадор қўшиш', () => addFarmer(context, widget.place, () => list.currentState?.reload())),
+        add: !canCard('farmers.create') ? null : AddButton('Чорвадор қўшиш', () => addFarmer(context, widget.place, () => list.currentState?.reload())),
         body: DataList(
           key: list,
           path: path('/farmers', {'district_id': widget.place.districtId, 'search': search}),
@@ -70,7 +70,7 @@ class _FarmersListPageState extends State<FarmersListPage> {
           onOpen: (r) => go<void>(context, FarmerPage(r['id'] as int)).then((_) => list.currentState?.reload()),
           actions: (r) => [
             ...[
-              if (can('farmers.update')) ActButton.edit(() async {
+              if (canCard('farmers.update')) ActButton.edit(() async {
                 final x = await go<Object>(context, farmerForm(r));
                 if (x != null) list.currentState?.reload(x);
               }),
@@ -120,7 +120,7 @@ class _FarmerPageState extends State<FarmerPage> {
             header: [
               InfoPanel(
                 phone: f['phone'],
-                onEdit: !can('farmers.update')
+                onEdit: !canCard('farmers.update')
                     ? null
                     : () async {
                         if (await go<Object>(context, farmerForm(f)) != null) reload();

@@ -77,7 +77,7 @@ class _InseminatorsListPageState extends State<InseminatorsListPage> {
         title: 'Осеменаторлар',
         sub: widget.place.districtName,
         search: SearchField(hint: 'ФИШ, паспорт, ЖШШИР, телефон', initial: search, onChanged: (v) => setState(() => search = v)),
-        add: !can('inseminators.create') ? null : AddButton('Осеменатор қўшиш', () => addInseminator(context, widget.place, () => list.currentState?.reload())),
+        add: !canCard('inseminators.create') ? null : AddButton('Осеменатор қўшиш', () => addInseminator(context, widget.place, () => list.currentState?.reload())),
         body: DataList(
           key: list,
           path: path('/inseminators', {'district_id': widget.place.districtId, 'year': widget.place.year, 'search': search}),
@@ -87,7 +87,7 @@ class _InseminatorsListPageState extends State<InseminatorsListPage> {
           onOpen: (r) => go<void>(context, InseminatorPage(r['id'] as int)).then((_) => list.currentState?.reload()),
           actions: (r) => [
             ...[
-              if (can('inseminators.update')) ActButton.edit(() async {
+              if (canCard('inseminators.update')) ActButton.edit(() async {
                 final x = await go<Object>(context, inseminatorForm(r));
                 if (x != null) list.currentState?.reload(x);
               }),
@@ -168,7 +168,7 @@ class _InseminatorPageState extends State<InseminatorPage> {
               InfoPanel(
                 phone: ins['phone'],
                 photo: ins['photo'] as String?,
-                onEdit: !can('inseminators.update')
+                onEdit: !canCard('inseminators.update')
                     ? null
                     : () async {
                         if (await go<Object>(context, inseminatorForm(ins)) != null) reload();
