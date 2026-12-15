@@ -273,29 +273,6 @@ CREATE TABLE IF NOT EXISTS permissions (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_roles_name ON roles(lower(name));
 
--- Рўйхатдан ўтиш аризалари (applications.js); phone: 998901234567, SMS код билан тасдиқланган
-CREATE TABLE IF NOT EXISTS applications (
-  id SERIAL PRIMARY KEY,
-  full_name TEXT NOT NULL,
-  phone TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'new',      -- 'new' | 'approved' | 'rejected'
-  user_id INT REFERENCES users(id) ON DELETE SET NULL,     -- тасдиқланганда яратилган фойдаланувчи
-  decided_by INT REFERENCES users(id) ON DELETE SET NULL,
-  decided_at TIMESTAMPTZ,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_app_open ON applications(phone) WHERE status='new';
--- Рақамга охирги юборилган код ва SMS чекловлари
-CREATE TABLE IF NOT EXISTS sms_codes (
-  phone TEXT PRIMARY KEY,
-  code_hash TEXT,                          -- NULL — ишлатилган
-  expires_at TIMESTAMPTZ NOT NULL,
-  attempts INT NOT NULL DEFAULT 0,
-  sent_count INT NOT NULL DEFAULT 1,       -- first_at дан бери бир суткада
-  first_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  sent_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
 CREATE INDEX IF NOT EXISTS idx_animals_farmer ON animals(farmer_id);
 CREATE INDEX IF NOT EXISTS idx_insem_animal ON inseminations(animal_id);
 CREATE INDEX IF NOT EXISTS idx_insem_inseminator ON inseminations(inseminator_id);
