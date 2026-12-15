@@ -70,7 +70,7 @@ export default function ApplicationsPage() {
                   label: '',
                   render: (r) => (
                     <RowActions>
-                      <button type="button" className="act act-check" onClick={() => setEdit({ id: r.id, full_name: r.full_name, passport: r.passport, address: r.address, position: '', role: 'operator', must_pay: 'true' })}>
+                      <button type="button" className="act act-check" onClick={() => setEdit({ id: r.id, full_name: r.full_name, passport: r.passport, address: r.address, position: '', role: '', must_pay: 'true' })}>
                         тасдиқлаш
                       </button>
                       <button type="button" className="act act-del" onClick={() => reject(r)}>

@@ -145,7 +145,7 @@ async function take(db, id) {
 const decide = (db, id, status, by, userId = null) => db.query('UPDATE applications SET status=$2, decided_by=$3, decided_at=now(), user_id=$4 WHERE id=$1', [id, status, by, userId]);
 
 applicationsRouter.post('/:id/approve', async (req, res) => {
-  const role = req.body?.role || 'operator';
+  const role = req.body?.role;
   const full_name = nameOf(req.body?.full_name);
   await checkRole(req.user, role);
   const link = await linkFor(role, req.body);

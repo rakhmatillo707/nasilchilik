@@ -68,7 +68,7 @@ class _UsersPageState extends State<UsersPage> {
   @override
   Widget build(BuildContext context) => SectionPage(
         title: 'Фойдаланувчилар',
-        add: !can('users.create') ? null : AddButton('Қўшиш', () => _edit({'role': 'operator'})),
+        add: !can('users.create') ? null : AddButton('Қўшиш', () => _edit({})),
         body: DataList(
           key: list,
           path: '/users',

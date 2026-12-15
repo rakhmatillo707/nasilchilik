@@ -45,33 +45,20 @@ const PERMISSIONS = [
   ['billing.work', 'Бухгалтер: тўлов ва обуналар', of(['billing'], ['view', 'create', 'update'])],
   ['semen.work', 'Уруғ омбори: уруғ ҳисоби ва буюртмалар', of(['semen'], ['view', 'create', 'update'])],
 ];
-/** Асосий роллар (ўчирилмайди) ва биринчи марта қўшиладиган тайёр роллар: [коди, номи, рухсати] */
-const SYSTEM_ROLES = [
-  ['admin', 'Администратор', []],
-  ['operator', 'Фойдаланувчи', ['user.work']],
-  ['viewer', 'Кўрувчи', ['user.guest']],
-];
-const READY_ROLES = [
-  ['owner', 'Раҳбар', ['product.owner']],
-];
-/** Аввалги тайёр роллар: лавозим эмас, битта амал эди. Рухсати рўйхатда қолади, роль эса ишлатилмаган бўлса олиб ташланади */
-const OLD_ROLES = [['users_list', 'users.view'], ['users_create', 'users.create'], ['users_update', 'users.update'], ['users_password', 'users.password'], ['users_delete', 'users.delete'], ['roles_add', 'roles.manage']];
+/** Администратор роли ўчирилмайди: усиз тизимни ҳеч ким бошқара олмайди. [коди, номи, рухсати] */
+const SYSTEM_ROLES = [['admin', 'Администратор', []]];
 /** Excel'даги роллар. Менежер аризаларни ҳам кўради ва осеменатор, чорвадорга логин очади */
 const EXCEL_ROLES = [
   ['manager', 'Менежер', ['user.work', 'users.view', 'users.create']],
   ['inseminator', 'Осеменатор', ['inseminator.own']],
   ['farmer', 'Чорвадор', ['farmer.own']],
 ];
-const STAFF_ROLES = [
-  ['region_manager', 'Вилоят менежери', ['region.own']],
-  ['district_manager', 'Туман менежери', ['district.own']],
-  ['accountant', 'Бухгалтер', ['billing.work']],
-  ['storekeeper', 'Уруғ омбори ходими', ['semen.work']],
-];
+/** Аввалги тайёр роллар: ҳеч кимга берилмаган бўлса олиб ташланади. Рухсатлари қолади — керакли ролни администратор ўзи тузади */
+const OLD_ROLES = ['operator', 'viewer', 'owner', 'users_list', 'users_create', 'users_update', 'users_password', 'users_delete', 'roles_add', 'region_manager', 'district_manager', 'accountant', 'storekeeper'];
 /** Кейин қўшилган тўпламлар: аввал ўрнатилган базага бир марта қўшилади. Белгиси — биринчи рухсат базада борми */
 const ADDED = [
   [['farmer.own', 'inseminator.own'], EXCEL_ROLES],
-  [['region.own', 'district.own', 'billing.work', 'semen.work'], STAFF_ROLES],
+  [['region.own', 'district.own', 'billing.work', 'semen.work'], []],
 ];
 
 const catalog = async (db = pool) => new Map((await db.query('SELECT * FROM permissions ORDER BY is_system DESC, id')).rows.map((p) => [p.code, p]));
@@ -136,6 +123,7 @@ export async function linkFor(role, body = {}, old = {}) {
 
 /** Фойдаланувчига фақат мавжуд, фаол ва ўзиникидан кучли бўлмаган роль берилади */
 export async function checkRole(me, code) {
+  if (!code) throw new HttpError(400, 'Ролни танланг');
   const r = await one('SELECT * FROM roles WHERE code=$1 AND is_active', [String(code ?? '')]);
   if (!r) throw new HttpError(400, 'Бундай фаол роль йўқ');
   if (!within(me, r.code, r.permissions, await catalog())) throw new HttpError(403, 'Ўзингизда йўқ рухсатлари бор ролни бера олмайсиз');
@@ -153,15 +141,16 @@ export async function ensureRoles() {
   await tx(async (db) => {
     const cat = await catalog(db);
     if (!cat.has('user.work')) await firstSetup(db, cat);
-    else {
-      if (!cat.has('region.own')) for (const [code, perm] of OLD_ROLES) await db.query('DELETE FROM roles r WHERE r.code=$1 AND r.permissions=$2 AND NOT EXISTS (SELECT 1 FROM users u WHERE u.role=r.code)', [code, [perm]]);
+    else
       for (const [codes, roles] of ADDED) {
         if (cat.has(codes[0])) continue; // роль кейин ўчирилса, қайтиб чиқмайди
         for (const [code, name, grants] of PERMISSIONS.filter(([c]) => codes.includes(c)))
           await db.query('INSERT INTO permissions(code, name, grants, is_system) VALUES ($1,$2,$3,true) ON CONFLICT DO NOTHING', [code, name, grants]);
         for (const [code, name, perms] of roles) await db.query('INSERT INTO roles(code, name, permissions) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [code, name, perms]);
       }
-    }
+    // администратор ўзи қўшган ролларнинг коди бошқача (r…), уларга тегилмайди
+    await db.query('DELETE FROM roles r WHERE r.code = ANY($1) AND NOT EXISTS (SELECT 1 FROM users u WHERE u.role=r.code)', [OLD_ROLES]);
+    await db.query(`UPDATE roles SET is_system=false WHERE is_system AND code <> 'admin'`);
     // очадиган амаллари кодда белгиланади — янги бўлим қўшилса, ўзи янгиланади
     for (const [code, name, grants] of PERMISSIONS)
       await db.query('UPDATE permissions SET grants=$2 WHERE code=$1 AND is_system AND grants IS DISTINCT FROM $2', [code, grants]);
@@ -177,7 +166,7 @@ async function firstSetup(db, old) {
   const cat = await catalog(db);
 
   const roles = (await db.query('SELECT * FROM roles')).rows;
-  for (const [code, name, perms] of [...SYSTEM_ROLES, ...READY_ROLES, ...EXCEL_ROLES, ...STAFF_ROLES]) {
+  for (const [code, name, perms] of [...SYSTEM_ROLES, ...EXCEL_ROLES]) {
     const system = SYSTEM_ROLES.some((r) => r[0] === code);
     if (!roles.some((r) => r.code === code)) await db.query('INSERT INTO roles(code, name, permissions, is_system) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING', [code, name, perms, system]);
     else if (system) await db.query('UPDATE roles SET name=$2 WHERE code=$1 AND lower(name)=lower($2)', [code, name]); // номи бош ҳарфдан

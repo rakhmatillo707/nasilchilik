@@ -70,7 +70,7 @@ export default function UsersPage() {
   return (
     <div>
       <PageHeader title="Фойдаланувчилар">
-        <button className="btn btn-primary" onClick={() => setEdit({ role: 'operator' })}>
+        <button className="btn btn-primary" onClick={() => setEdit({ role: '' })}>
           + Фойдаланувчи қўшиш
         </button>
       </PageHeader>

@@ -180,7 +180,7 @@ usersRouter.get('/:id/password', need('users.password'), async (req, res) => {
   sendPassword(res, u);
 });
 usersRouter.post('/', need('users.create'), async (req, res) => {
-  const role = req.body?.role ?? 'operator';
+  const role = req.body?.role;
   await checkRole(req.user, role);
   const u = await createUser(pool, { ...req.body, role, link: await linkFor(role, req.body) });
   res.status(201).json(publicUser(await loadUser(u.id)));
