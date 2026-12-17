@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { api, fmtDate, today, useApi } from '../api.js';
 import { ask, Badge, FormModal, Modal, PageHeader, Phone, RowActions, Table, Tabs, toast } from '../components/ui.jsx';
 import { LinkField, PAY_FIELD, roleOpts } from './Users.jsx';
@@ -10,6 +10,36 @@ const TABS = [
   { key: 'rejected', label: 'Рад этилган' },
 ];
 const EMPTY = { new: 'Янги ариза йўқ', approved: 'Тасдиқланган ариза йўқ', rejected: 'Рад этилган ариза йўқ' };
+const SmsQr = lazy(() => import('../components/SmsQr.jsx'));
+
+/** Тайёр SMS: телефонда SMS иловаси очилади, компьютерда телефон билан сканерланадиган QR чиқади */
+function SendSms({ phone, text }) {
+  const [qr, setQr] = useState(false);
+  const copy = () => navigator.clipboard.writeText(text).then(() => toast('Матн нусхаланди'), () => toast('Нусха олинмади. Матнни белгилаб олинг', 'error'));
+  return (
+    <div className="apply-send">
+      {matchMedia('(pointer: coarse)').matches ? (
+        // «?&body=» ни iPhone ҳам, Android ҳам тушунади
+        <a className="btn btn-primary" href={`sms:+${phone}?&body=${encodeURIComponent(text)}`}>
+          SMS қилиб юбориш
+        </a>
+      ) : qr ? (
+        <Suspense fallback={<p className="muted small">Юкланмоқда…</p>}>
+          <SmsQr phone={phone} text={text} />
+          <p className="muted small">Телефонингиз камерасини QR кодга тутинг: SMS тайёр ҳолда очилади, юборишни босинг.</p>
+        </Suspense>
+      ) : (
+        <button type="button" className="btn btn-primary" onClick={() => setQr(true)}>
+          SMS қилиб юбориш
+        </button>
+      )}
+      <button type="button" className="btn" onClick={copy}>
+        Матндан нусха олиш
+      </button>
+    </div>
+  );
+}
+
 /** Менюдаги янги аризалар сони янгилансин */
 const changed = () => window.dispatchEvent(new Event('applications'));
 
@@ -127,17 +157,7 @@ export default function ApplicationsPage() {
             <span>Логин</span> <b>{made.username}</b>
             <span>Парол</span> <b>{made.password}</b>
           </p>
-          <div className="apply-send">
-            {/* «?&body=» ни iPhone ҳам, Android ҳам тушунади */}
-            {matchMedia('(pointer: coarse)').matches && (
-              <a className="btn btn-primary" href={`sms:+${made.phone}?&body=${encodeURIComponent(made.text)}`}>
-                SMS қилиб юбориш
-              </a>
-            )}
-            <button type="button" className="btn" onClick={() => navigator.clipboard.writeText(made.text).then(() => toast('Матн нусхаланди'), () => toast('Нусха олинмади. Матнни белгилаб олинг', 'error'))}>
-              Матндан нусха олиш
-            </button>
-          </div>
+          <SendSms phone={made.phone} text={made.text} />
         </Modal>
       )}
     </div>

@@ -844,6 +844,8 @@ button.menu-item { width: 100%; border: 0; background: none; font: inherit; text
 .apply-made span { color: var(--muted); }
 .apply-send { display: grid; gap: 10px; margin-top: 18px; }
 .apply-send .btn { justify-content: center; min-height: 44px; }
+.apply-send p { margin: 0; text-align: center; }
+.sms-qr { justify-self: center; width: min(260px, 100%); border-radius: 8px; }
 
 /* Обуна (Pay.jsx, Subscription.jsx) */
 .plans { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
