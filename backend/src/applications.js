@@ -6,7 +6,7 @@ import { HttpError } from './crud.js';
 import { checkRole, linkFor, need } from './roles.js';
 import { createUser, hmac } from './auth.js';
 import { CLICK_ON } from './click.js';
-import { SMS_TEST, smsOn, loginSmsOn, sendCode, sendLogin } from './sms.js';
+import { SMS_TEST, smsOn, loginSmsOn, loginText, sendCode, sendLogin } from './sms.js';
 
 /*
  * Ариза: рақам SMS код билан тасдиқланади → администратор кўради → логин ва паролни ўзи ёзиб тасдиқлайди → фойдаланувчи яратилади, логин ва парол SMS'да кетади (loginSmsOn бўлмаса — администратор айтади).
@@ -170,7 +170,7 @@ applicationsRouter.post('/:id/approve', async (req, res) => {
   });
   // фойдаланувчи яратилди; SMS кетмаса ҳам қайтарилмайди — администратор логин ва паролни ўзи айтади
   const sms = loginSmsOn() && (await sendLogin(phone, user.username, password).then(() => true, () => false));
-  res.json({ id: Number(req.params.id), username: user.username, phone, sms, sms_test: SMS_TEST });
+  res.json({ id: Number(req.params.id), username: user.username, phone, sms, sms_test: SMS_TEST, ...(!sms && { sms_text: loginText(user.username, password) }) }); // sms_text — администратор ўз телефонидан юборади
 });
 
 applicationsRouter.post('/:id/reject', async (req, res) => {

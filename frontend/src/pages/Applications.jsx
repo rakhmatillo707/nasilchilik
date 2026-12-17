@@ -3,7 +3,7 @@ import { api, fmtDate, today, useApi } from '../api.js';
 import { ask, Badge, FormModal, Modal, PageHeader, Phone, RowActions, Table, Tabs, toast } from '../components/ui.jsx';
 import { LinkField, PAY_FIELD, roleOpts } from './Users.jsx';
 
-/* Сайтдан келган аризалар: администратор логин ва парол ёзиб тасдиқлайди, фойдаланувчи яратилади. Логин ва парол SMS орқали кетади (SMS уланмаган бўлса — шу ерда кўрсатилади) */
+/* Сайтдан келган аризалар: администратор логин ва парол ёзиб тасдиқлайди, фойдаланувчи яратилади. Логин ва парол SMS орқали кетади (кетмаса — шу ерда кўрсатилади, администратор тайёр матнни ўз телефонидан юборади) */
 const TABS = [
   { key: 'new', label: 'Янги' },
   { key: 'approved', label: 'Тасдиқланган' },
@@ -33,7 +33,7 @@ export default function ApplicationsPage() {
     const r = await api(`/applications/${id}/approve`, { method: 'POST', body: { full_name, username, password, position, role, farmer_id, inseminator_id, region_id, district_id, must_pay: must_pay === 'true' } });
     if (r.sms_test) toast(`Синов режими: SMS ҳақиқатда кетмади. Логин: ${r.username}`);
     else if (r.sms) toast('Логин ва парол SMS орқали юборилди');
-    else setMade({ full_name, phone: r.phone, username: r.username, password });
+    else setMade({ full_name, phone: r.phone, username: r.username, password, text: r.sms_text });
     return { id: r.id };
   };
   const reject = async (r) => {
@@ -113,20 +113,31 @@ export default function ApplicationsPage() {
                   <span>Манзил</span> <b>{edit.address}</b>
                 </p>
               )}
-              <p className="muted small">{login_sms ? 'Сақлангач, фойдаланувчи яратилади. Сиз ёзган логин ва парол SMS орқали юборилади.' : edit.verified ? 'Рақам SMS код билан тасдиқланган. Сақлангач, логин ва паролни унга ўзингиз айтинг.' : 'Аввал қўнғироқ қилиб, рақам ҳақиқатан шу одамники эканини текширинг. Сақлангач, логин ва паролни унга ўзингиз айтинг.'}</p>
+              <p className="muted small">{login_sms ? 'Сақлангач, фойдаланувчи яратилади. Сиз ёзган логин ва парол SMS орқали юборилади.' : edit.verified ? 'Рақам SMS код билан тасдиқланган. Сақлангач, логин ва парол билан тайёр SMS чиқади, уни ўз телефонингиздан юборасиз.' : 'Аввал қўнғироқ қилиб, рақам ҳақиқатан шу одамники эканини текширинг. Сақлангач, логин ва парол билан тайёр SMS чиқади, уни ўз телефонингиздан юборасиз.'}</p>
             </>
           )}
         </FormModal>
       )}
       {made && (
         <Modal title="Фойдаланувчи яратилди" width={420} onClose={() => setMade(null)}>
-          <p className="muted small">SMS юборилмади. Логин ва паролни ўзингиз айтинг:</p>
+          <p className="muted small">Логин ва парол ҳали юборилмади. Телефонингиздан SMS қилиб юборинг ёки ўзингиз айтинг:</p>
           <p className="apply-made">
             <span>Ф.И.Ш</span> <b>{made.full_name}</b>
             <span>Телефон</span> <Phone value={'+' + made.phone} />
             <span>Логин</span> <b>{made.username}</b>
             <span>Парол</span> <b>{made.password}</b>
           </p>
+          <div className="apply-send">
+            {/* «?&body=» ни iPhone ҳам, Android ҳам тушунади */}
+            {matchMedia('(pointer: coarse)').matches && (
+              <a className="btn btn-primary" href={`sms:+${made.phone}?&body=${encodeURIComponent(made.text)}`}>
+                SMS қилиб юбориш
+              </a>
+            )}
+            <button type="button" className="btn" onClick={() => navigator.clipboard.writeText(made.text).then(() => toast('Матн нусхаланди'), () => toast('Нусха олинмади. Матнни белгилаб олинг', 'error'))}>
+              Матндан нусха олиш
+            </button>
+          </div>
         </Modal>
       )}
     </div>

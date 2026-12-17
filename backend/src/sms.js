@@ -15,7 +15,7 @@ const { DEVSMS_TOKEN, SMSFLY_KEY, ESKIZ_EMAIL, ESKIZ_PASSWORD, ESKIZ_FROM } = pr
 const TEXTS_OK = process.env.SMS_TEXTS_OK === '1';
 
 const codeText = (code) => `Nasilchilik tizimiga kirish kodi: ${code}. Kodni hech kimga bermang.`;
-const loginText = (login, password) => `Nasilchilik tizimiga arizangiz tasdiqlandi. Login: ${login} Parol: ${password}`;
+export const loginText = (login, password) => `Nasilchilik tizimiga arizangiz tasdiqlandi. Login: ${login} Parol: ${password}`;
 const SMSFLY_DEMO = (code) => `SMSFLY tizimiga kirish uchun tasdiqlash kodi: ${code}`;
 
 /** Кетган-кетмагани номаълум (жавоб келмади ёки пул ечилган) — SMS етиб борган бўлиши мумкин */
