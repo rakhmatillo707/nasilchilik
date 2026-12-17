@@ -4,12 +4,12 @@ import { rateLimit } from 'express-rate-limit';
 import { q, one, tx } from './db.js';
 import { HttpError } from './crud.js';
 import { checkRole, checkTarget, linkFor, need } from './roles.js';
-import { createUser, hmac } from './auth.js';
+import { createUser, dropEntryCode, hmac, newEntryCode } from './auth.js';
 import { CLICK_ON } from './click.js';
-import { SMS_TEST, smsOn, loginSmsOn, loginText, sendCode, sendLogin } from './sms.js';
+import { SMS_TEST, smsOn, approveSms, loginText, sendCode, sendEntry, sendLogin } from './sms.js';
 
 /*
- * Ариза: рақам SMS код билан тасдиқланади → администратор кўради → логин ва паролни ўзи ёзиб тасдиқлайди → фойдаланувчи яратилади, логин ва парол SMS'да кетади (loginSmsOn бўлмаса — администратор айтади).
+ * Ариза: рақам SMS код билан тасдиқланади → администратор кўради → логин ва паролни ўзи ёзиб тасдиқлайди → фойдаланувчи яратилади ва SMS ўзи кетади: логин-парол ёки бир марталик кириш коди (approveSms). Кетмаса — администратор айтади.
  * SMS хизмати уланмаган, ишламай қолган ёки шу рақамга юбора олмаган бўлса ариза кодсиз қабул қилинади: рақамни администратор қўнғироқ қилиб текширади, паролни ҳам ўзи айтади.
  * SMS пуллик, шунинг учун чекловлар бор: битта рақамга дақиқада 1 та ва кунига 5 та, бутун тизимда кунига SMS_DAILY_LIMIT та.
  */
@@ -52,7 +52,7 @@ const limiter = (limit) =>
 
 /* ---------- Ариза берувчига (логинсиз) ---------- */
 export const applyPublic = Router();
-applyPublic.get('/', (_req, res) => res.json({ enabled: true, sms: smsOn(), login_sms: loginSmsOn(), click: CLICK_ON }));
+applyPublic.get('/', (_req, res) => res.json({ enabled: true, sms: smsOn(), login_sms: approveSms() === 'text', approve_sms: approveSms(), click: CLICK_ON }));
 
 /** Рақам тасдиқланмаган ариза: борини ўзгартирмаймиз ва рақам рўйхатда бор-йўқлигини айтмаймиз */
 async function saveUnverified({ name, phone, passport, address }) {
@@ -170,8 +170,12 @@ applicationsRouter.post('/:id/approve', async (req, res) => {
     return { user: u, phone: a.phone };
   });
   // фойдаланувчи яратилди; SMS кетмаса ҳам қайтарилмайди — администратор логин ва паролни ўзи айтади
-  const sms = loginSmsOn() && (await sendLogin(phone, user.username, password).then(() => true, () => false));
-  res.json({ id: Number(req.params.id), username: user.username, phone, sms, sms_test: SMS_TEST, ...(!sms && { sms_text: loginText(user.username, password) }) }); // sms_text — администратор ўз телефонидан юборади
+  const kind = approveSms();
+  const sms =
+    kind === 'text' ? await sendLogin(phone, user.username, password).then(() => true, () => false)
+    : kind === 'code' ? await sendEntry(phone, await newEntryCode(user.id)).then(() => true, async (e) => (e.unknown || (await dropEntryCode(user.id)), false))
+    : false;
+  res.json({ id: Number(req.params.id), username: user.username, phone, sms, sms_kind: kind, sms_test: SMS_TEST, ...(!sms && { sms_text: loginText(user.username, password) }) }); // sms_text — администратор ўз телефонидан юборади
 });
 
 applicationsRouter.post('/:id/reject', async (req, res) => {

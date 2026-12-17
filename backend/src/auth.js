@@ -67,7 +67,7 @@ function decryptPassword(enc) {
 export const hmac = (text) => crypto.createHmac('sha256', SECRET).update(text).digest('hex');
 /** Паролни алмаштиради ва ҳамма қурилмадаги эски киришларни бекор қилади */
 const setPassword = async (id, password) =>
-  one('UPDATE users SET password_hash=$2, password_enc=$3, token_version=token_version+1 WHERE id=$1 RETURNING *', [id, await bcrypt.hash(String(password), 10), encryptPassword(password)]);
+  one('UPDATE users SET password_hash=$2, password_enc=$3, token_version=token_version+1, entry_code=NULL WHERE id=$1 RETURNING *', [id, await bcrypt.hash(String(password), 10), encryptPassword(password)]);
 const newToken = (u) => jwt.sign({ sub: u.id, role: u.role, v: u.token_version }, SECRET, { expiresIn: TTL });
 const sendPassword = (res, u) => res.set('Cache-Control', 'no-store').json({ password: decryptPassword(u.password_enc) });
 
@@ -113,14 +113,54 @@ const loginLimiter = rateLimit({
   message: { error: 'Кўп марта нотўғри уриниш. 15 дақиқадан сўнг қайта уриниб кўринг' },
 });
 
+/*
+ * Бир марталик кириш коди: ариза тасдиқланганда SMS'да кетади (applications.js). Одам телефон рақами (ёки логини) ва шу код билан
+ * киради ва дарров ўзига парол қўяди — код шунда ўчади. Уч кун кучда, 5 та хато уринишдан кейин ишламайди.
+ */
+const ENTRY_TRIES = 5;
+const entryHash = (id, code) => hmac(`entry:${id}:${code}`);
+export async function newEntryCode(id) {
+  const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+  await q(`UPDATE users SET entry_code=$2, entry_until=now() + interval '3 days', entry_tries=0 WHERE id=$1`, [id, entryHash(id, code)]);
+  return code;
+}
+export const dropEntryCode = (id) => q('UPDATE users SET entry_code=NULL WHERE id=$1', [id]);
+
+/** Логин ёки телефон рақами бўйича (рақам битта фойдаланувчиники бўлса) */
+async function findLogin(v) {
+  const login = String(v ?? '').trim();
+  const byName = await one('SELECT * FROM users WHERE lower(username)=lower($1)', [login]);
+  const digits = login.replace(/\D/g, '');
+  if (byName || !/^\+?[\d\s()-]+$/.test(login) || !/^(998)?\d{9}$/.test(digits)) return byName;
+  const rows = await q(`SELECT * FROM users WHERE right(regexp_replace(coalesce(phone,''), '\\D', '', 'g'), 9)=$1 LIMIT 2`, [digits.slice(-9)]);
+  return rows.length === 1 ? rows[0] : null;
+}
+async function checkEntryCode(u, code) {
+  if (!/^\d{6}$/.test(code)) return false;
+  const row = await one('UPDATE users SET entry_tries=entry_tries+1 WHERE id=$1 AND entry_code IS NOT NULL AND entry_until > now() AND entry_tries < $2 RETURNING entry_code', [u.id, ENTRY_TRIES]);
+  if (!row || !crypto.timingSafeEqual(Buffer.from(row.entry_code), Buffer.from(entryHash(u.id, code)))) return false;
+  await q('UPDATE users SET entry_tries=entry_tries-1 WHERE id=$1 AND entry_tries > 0', [u.id]); // тўғри код уриниш ҳисобланмайди
+  return true;
+}
+
 export const authPublic = Router();
 authPublic.post('/login', loginLimiter, async (req, res) => {
-  const { username, password } = req.body || {};
-  const u = await one('SELECT * FROM users WHERE lower(username)=lower($1)', [String(username || '').trim()]);
-  if (!u || !u.is_active || !(await bcrypt.compare(String(password || ''), u.password_hash))) throw new HttpError(401, 'Логин ёки парол нотўғри');
+  const { username, password, new_password } = req.body || {};
+  const u = await findLogin(username);
+  if (!u || !u.is_active) throw new HttpError(401, 'Логин ёки парол нотўғри');
+  if (!(await bcrypt.compare(String(password || ''), u.password_hash))) {
+    if (!(await checkEntryCode(u, String(password || '').trim()))) throw new HttpError(401, 'Логин ёки парол нотўғри');
+    // сайт бу жавобда «янги парол» ойнасини очади, илованинг эски версияси эса матнини кўрсатади
+    if (new_password === undefined) return res.status(409).json({ error: 'Код тўғри. Энди сайтга кириб, ўзингизга парол қўйинг', set_password: true, username: u.username });
+    checkPassword(new_password);
+    // код бир марта ишлатилади: бир вақтда келган икки сўровдан фақат бири ўтади
+    if (!(await one('UPDATE users SET entry_code=NULL, last_login=now() WHERE id=$1 AND entry_code=$2 RETURNING id', [u.id, u.entry_code]))) throw new HttpError(401, 'Код ишлатилган. Паролингиз билан киринг');
+    const fresh = await setPassword(u.id, new_password);
+    return res.json({ token: newToken(fresh), user: ownUser(await loadUser(u.id)) });
+  }
   // эски фойдаланувчиларнинг пароли фақат кириш пайтида маълум бўлади — шунда сақлаб қоламиз
   const enc = decryptPassword(u.password_enc) === String(password) ? u.password_enc : encryptPassword(password);
-  await q('UPDATE users SET last_login=now(), password_enc=$2 WHERE id=$1 AND password_hash=$3', [u.id, enc, u.password_hash]);
+  await q('UPDATE users SET last_login=now(), password_enc=$2, entry_code=NULL WHERE id=$1 AND password_hash=$3', [u.id, enc, u.password_hash]);
   res.json({ token: newToken(u), user: ownUser(await loadUser(u.id)) });
 });
 

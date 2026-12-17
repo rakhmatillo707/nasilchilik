@@ -26,7 +26,7 @@ const cleanPassport = (v) => {
 export const NEW_APPLY = { step: 'form', name: '', passport: '', address: '', phone: '', code: '', sentAt: 0, sentTo: '', test: '' };
 
 /** Ҳолат Login'да туради: «Кириш»га ўтиб қайтганда ёзилгани йўқолмайди */
-export function Apply({ sms, loginSms, state: s, setState, onLogin }) {
+export function Apply({ sms, approveSms, state: s, setState, onLogin }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const set = (patch) => setState((old) => ({ ...old, ...patch }));
@@ -68,7 +68,9 @@ export function Apply({ sms, loginSms, state: s, setState, onLogin }) {
         </svg>
         <h2>Аризангиз юборилди</h2>
         <p>
-          {loginSms && !s.byPhone ? (
+          {approveSms === 'code' ? (
+            <>Администратор тасдиқлагач, <b>{number}</b> рақамига SMS'да 6 хонали код келади. Киришда логин ўрнига телефон рақамингизни, парол ўрнига шу кодни ёзасиз.</>
+          ) : approveSms === 'text' && !s.byPhone ? (
             <>Администратор кўриб чиққач, <b>{number}</b> рақамига логин ва парол SMS орқали келади.</>
           ) : (
             <>Администратор <b>{number}</b> рақамига қўнғироқ қилиб, логин ва паролингизни айтади.</>
@@ -84,7 +86,7 @@ export function Apply({ sms, loginSms, state: s, setState, onLogin }) {
     <form className="login-form" onSubmit={submit} noValidate>
       {s.step === 'form' ? (
         <>
-          <p className="login-lead">{sms ? 'Рақамингизга тасдиқлаш коди юборилади.' : 'Администратор сизга шу рақамга қўнғироқ қилади.'}</p>
+          <p className="login-lead">{sms ? 'Рақамингизга тасдиқлаш коди юборилади.' : approveSms === 'code' ? 'Ариза тасдиқлангач, рақамингизга SMS\'да кириш коди келади.' : 'Администратор сизга шу рақамга қўнғироқ қилади.'}</p>
           <div className="field">
             <label htmlFor="apply-name">Исм ва фамилия</label>
             <input key="name" id="apply-name" autoFocus autoComplete="name" autoCapitalize="words" maxLength={100} value={s.name} onChange={(e) => set({ name: e.target.value })} />

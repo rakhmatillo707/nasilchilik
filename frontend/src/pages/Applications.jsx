@@ -53,7 +53,7 @@ export default function ApplicationsPage() {
   const [tab, setTab] = useState('new');
   const { data, loading, error, reload } = useApi(`/applications?status=${tab}`, []);
   const roles = useApi('/roles', []).data;
-  const { login_sms, click } = useApi('/apply').data || {};
+  const { approve_sms, click } = useApi('/apply').data || {};
   const [edit, setEdit] = useState(null);
   const [made, setMade] = useState(null); // SMS кетмаса: логин ва парол
   const [user, setUser] = useState(null); // тасдиқланган аризанинг фойдаланувчисини таҳрирлаш
@@ -63,7 +63,7 @@ export default function ApplicationsPage() {
   const approve = async ({ id, full_name, username, password, position, role, must_pay, farmer_id, inseminator_id, region_id, district_id }) => {
     const r = await api(`/applications/${id}/approve`, { method: 'POST', body: { full_name, username, password, position, role, farmer_id, inseminator_id, region_id, district_id, must_pay: must_pay === 'true' } });
     if (r.sms_test) toast(`Синов режими: SMS ҳақиқатда кетмади. Логин: ${r.username}`);
-    else if (r.sms) toast('Логин ва парол SMS орқали юборилди');
+    else if (r.sms) toast(r.sms_kind === 'code' ? 'Кириш коди SMS орқали юборилди' : 'Логин ва парол SMS орқали юборилди');
     else setMade({ full_name, phone: r.phone, username: r.username, password, text: r.sms_text });
     return { id: r.id };
   };
@@ -164,7 +164,7 @@ export default function ApplicationsPage() {
                   <span>Манзил</span> <b>{edit.address}</b>
                 </p>
               )}
-              <p className="muted small">{login_sms ? 'Сақлангач, фойдаланувчи яратилади. Сиз ёзган логин ва парол SMS орқали юборилади.' : edit.verified ? 'Рақам SMS код билан тасдиқланган. Сақлангач, логин ва парол билан тайёр SMS чиқади, уни ўз телефонингиздан юборасиз.' : 'Аввал қўнғироқ қилиб, рақам ҳақиқатан шу одамники эканини текширинг. Сақлангач, логин ва парол билан тайёр SMS чиқади, уни ўз телефонингиздан юборасиз.'}</p>
+              <p className="muted small">{approve_sms === 'text' ? 'Сақлангач, сиз ёзган логин ва парол SMS орқали ўзи юборилади.' : approve_sms === 'code' ? 'Сақлангач, SMS\'да 6 хонали кириш коди ўзи юборилади. Одам телефон рақами ва шу код билан кириб, ўзига парол қўяди.' : edit.verified ? 'Рақам SMS код билан тасдиқланган. Сақлангач, логин ва парол билан тайёр SMS чиқади, уни ўз телефонингиздан юборасиз.' : 'Аввал қўнғироқ қилиб, рақам ҳақиқатан шу одамники эканини текширинг. Сақлангач, логин ва парол билан тайёр SMS чиқади, уни ўз телефонингиздан юборасиз.'}</p>
             </>
           )}
         </FormModal>
@@ -172,7 +172,7 @@ export default function ApplicationsPage() {
       {user && <UserForm edit={user} roles={roles} click={click} onClose={(saved) => (setUser(null), saved && reload())} />}
       {made && (
         <Modal title="Фойдаланувчи яратилди" width={420} onClose={() => setMade(null)}>
-          <p className="muted small">Логин ва парол ҳали юборилмади. Телефонингиздан SMS қилиб юборинг ёки ўзингиз айтинг:</p>
+          <p className="muted small">SMS ўзи кетмади. Телефонингиздан SMS қилиб юборинг ёки ўзингиз айтинг:</p>
           <p className="apply-made">
             <span>Ф.И.Ш</span> <b>{made.full_name}</b>
             <span>Телефон</span> <Phone value={'+' + made.phone} />

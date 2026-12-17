@@ -309,6 +309,10 @@ CREATE TABLE IF NOT EXISTS sms_codes (
 );
 
 -- Click орқали йиллик обуна (click.js). must_pay — тўловсиз кира олмайди; paid_until — обунанинг охирги куни
+-- Ариза тасдиқлангач SMS'да кетган бир марталик кириш коди (auth.js: newEntryCode)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS entry_code TEXT;      -- NULL — йўқ ёки ишлатилган
+ALTER TABLE users ADD COLUMN IF NOT EXISTS entry_until TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS entry_tries INT NOT NULL DEFAULT 0;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS must_pay BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS paid_until DATE;
 CREATE TABLE IF NOT EXISTS click_payments (

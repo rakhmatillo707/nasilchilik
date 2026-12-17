@@ -1,10 +1,12 @@
 /*
  * SMS юбориш. Калитлар фақат .env да; бир нечтаси берилса, шу тартибда биринчиси ишлатилади:
  *   DevSMS (devsms.uz) — DEVSMS_TOKEN. Код уларнинг тайёр шаблонида кетади.
- *   SMSFLY (smsfly.uz) — SMSFLY_KEY. Демо калит: жами 10 та SMS, ҳар рақамга бир марта, матни фақат SMSFLY_DEMO.
+ *   SMSFLY (smsfly.uz) — SMSFLY_KEY. Демо калит: жами 10 та SMS, ҳар рақамга бир марта, матни фақат SMSFLY_DEMO. Шунинг учун демода
+ *     ариза кодсиз олинади, ягона SMS ариза тасдиқланганда кетади.
  *   Eskiz (notify.eskiz.uz) — ESKIZ_EMAIL, ESKIZ_PASSWORD, ESKIZ_FROM.
  * Матнлар (codeText, loginText) хизматда тасдиқланган намуна билан сўзма-сўз бир хил бўлиши шарт. DevSMS ва SMSFLY'да
- * тасдиқлангач SMS_TEXTS_OK=1 қилинади; унгача логин ва паролни администратор айтади.
+ * тасдиқлангач SMS_TEXTS_OK=1 қилинади. Унгача ариза тасдиқланганда логин-парол ўрнига 6 хонали кириш коди кетади:
+ * одам телефон рақами ва шу код билан кириб, ўзига парол қўяди (auth.js).
  * Калит бўлмаса ёки хизмат ишламай қолса (пул ё демо тугади) — ариза SMS кодсиз қабул қилинади (applications.js).
  * Калитсиз компьютерда SMS терминалга ёзилади (синов).
  */
@@ -77,9 +79,12 @@ const provider = DEVSMS_TOKEN
   ? {
       code: (phone, code) => devsms({ phone, type: 'universal_otp', template_type: 3, service_name: 'Nasilchilik', otp_code: code }),
       login: TEXTS_OK && ((phone, message) => devsms({ phone, type: 'sms', message })),
+      entry: (phone, code) => devsms({ phone, type: 'universal_otp', template_type: 4, service_name: 'Nasilchilik', otp_code: code }),
     }
   : SMSFLY_KEY
-    ? { code: (phone, code) => smsfly(phone, TEXTS_OK ? codeText(code) : SMSFLY_DEMO(code)), login: TEXTS_OK && smsfly }
+    ? TEXTS_OK
+      ? { code: (phone, code) => smsfly(phone, codeText(code)), login: smsfly }
+      : { entry: (phone, code) => smsfly(phone, SMSFLY_DEMO(code)) }
     : ESKIZ_EMAIL && ESKIZ_PASSWORD
       ? { code: (phone, code) => eskiz(phone, codeText(code)), login: eskiz }
       : PROD
@@ -91,14 +96,15 @@ export const SMS_TEST = !!provider?.test;
 
 const RETRY = 60 * 60 * 1000; // ишламай қолган хизмат бир соатдан кейин қайта синаб кўрилади
 let downUntil = 0;
-/** Код юбориб бўладими; бўлмаса ариза кодсиз олинади */
-export const smsOn = () => !!provider && Date.now() >= downUntil;
-/** Ариза тасдиқлангач логин ва парол ҳам SMS'да кетадими */
-export const loginSmsOn = () => smsOn() && !!provider.login;
+const up = () => !!provider && Date.now() >= downUntil;
+/** Аризада рақамни код билан тасдиқлатиб бўладими; бўлмаса ариза кодсиз олинади */
+export const smsOn = () => up() && !!provider.code;
+/** Ариза тасдиқлангач нима кетади: 'text' — логин ва парол, 'code' — бир марталик кириш коди, null — ҳеч нарса */
+export const approveSms = () => (!up() ? null : provider.login ? 'text' : provider.entry ? 'code' : null);
 
 /** Кетмаса HttpError ташлайди; сабаби фақат серверда ёзилади */
 async function attempt(send) {
-  if (!smsOn()) throw new HttpError(503, 'SMS хизмати ҳозир ишламаяпти');
+  if (!up()) throw new HttpError(503, 'SMS хизмати ҳозир ишламаяпти');
   try {
     await send();
   } catch (e) {
@@ -114,5 +120,8 @@ export const sendCode = (phone, code) =>
     // SMS етиб борган бўлиши мумкин: код кучида қолсин, келмаса бир дақиқадан кейин янгиси сўралади
     if (!e.unknown) throw e;
   });
+
+/** Бир марталик кириш коди; етиб борган-бормагани номаълум бўлса хатосида unknown бўлади */
+export const sendEntry = (phone, code) => attempt(() => provider.entry(phone, code));
 
 export const sendLogin = (phone, login, password) => attempt(() => provider.login(phone, loginText(login, password)));
