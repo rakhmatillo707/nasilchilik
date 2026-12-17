@@ -6,7 +6,7 @@ import { HttpError } from './crud.js';
 import { checkRole, checkTarget, linkFor, need } from './roles.js';
 import { createUser, dropEntryCode, hmac, newEntryCode } from './auth.js';
 import { CLICK_ON } from './click.js';
-import { SMS_TEST, smsOn, approveSms, loginText, sendCode, sendEntry, sendLogin } from './sms.js';
+import { SMS_TEST, smsOn, approveSms, entryOn, loginText, sendCode, sendEntry, sendLogin } from './sms.js';
 
 /*
  * Ариза: рақам SMS код билан тасдиқланади → администратор кўради → логин ва паролни ўзи ёзиб тасдиқлайди → фойдаланувчи яратилади ва SMS ўзи кетади: логин-парол ёки бир марталик кириш коди (approveSms). Кетмаса — администратор айтади.
@@ -170,11 +170,14 @@ applicationsRouter.post('/:id/approve', async (req, res) => {
     return { user: u, phone: a.phone };
   });
   // фойдаланувчи яратилди; SMS кетмаса ҳам қайтарилмайди — администратор логин ва паролни ўзи айтади
-  const kind = approveSms();
-  const sms =
-    kind === 'text' ? await sendLogin(phone, user.username, password).then(() => true, () => false)
-    : kind === 'code' ? await sendEntry(phone, await newEntryCode(user.id)).then(() => true, async (e) => (e.unknown || (await dropEntryCode(user.id)), false))
-    : false;
+  let kind = approveSms();
+  let sms = false;
+  let maybe = false; // етиб борган-бормагани номаълум — иккинчи SMS юборилмасин
+  if (kind === 'text') {
+    sms = await sendLogin(phone, user.username, password).then(() => true, (e) => ((maybe = e.unknown), false));
+    if (!sms && !maybe && entryOn()) kind = 'code'; // матн тасдиқланмаган ёки хизмат ўчган — ўрнига кириш коди
+  }
+  if (kind === 'code' && !sms) sms = await sendEntry(phone, await newEntryCode(user.id)).then(() => true, async (e) => (e.unknown || (await dropEntryCode(user.id)), false));
   res.json({ id: Number(req.params.id), username: user.username, phone, sms, sms_kind: kind, sms_test: SMS_TEST, ...(!sms && { sms_text: loginText(user.username, password) }) }); // sms_text — администратор ўз телефонидан юборади
 });
 

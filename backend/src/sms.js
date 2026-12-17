@@ -1,5 +1,7 @@
 /*
  * SMS юбориш. Калитлар фақат .env да; бир нечтаси берилса, шу тартибда биринчиси ишлатилади:
+ *   TextUp (textup.uz) — TEXTUP_EMAIL, TEXTUP_KEY. Матнлар кабинетда тасдиқланади; тасдиқланмагани рад этилади ва ўрнига
+ *     рўйхатдаги кейинги хизмат ишлайди, тасдиқлангач эса ўзи TextUp'га ўтади (NoText).
  *   Ўз телефонимиз (sms-gate.app иловаси ўрнатилган Android) — SMS_GATE_USER, SMS_GATE_PASSWORD. Матн тасдиқлаш шарт эмас, SMS телефондаги SIM'дан кетади.
  *   DevSMS (devsms.uz) — DEVSMS_TOKEN. Код уларнинг тайёр шаблонида кетади.
  *   SMSFLY (smsfly.uz) — SMSFLY_KEY. Демо калит: жами 10 та SMS, ҳар рақамга бир марта, матни фақат SMSFLY_DEMO. Шунинг учун демода
@@ -14,7 +16,7 @@
 import { HttpError } from './crud.js';
 
 const PROD = process.env.NODE_ENV === 'production';
-const { SMS_GATE_USER, SMS_GATE_PASSWORD, DEVSMS_TOKEN, SMSFLY_KEY, ESKIZ_EMAIL, ESKIZ_PASSWORD, ESKIZ_FROM } = process.env;
+const { TEXTUP_EMAIL, TEXTUP_KEY, SMS_GATE_USER, SMS_GATE_PASSWORD, DEVSMS_TOKEN, SMSFLY_KEY, ESKIZ_EMAIL, ESKIZ_PASSWORD, ESKIZ_FROM } = process.env;
 const TEXTS_OK = process.env.SMS_TEXTS_OK === '1';
 
 const codeText = (code) => `Nasilchilik tizimiga kirish kodi: ${code}. Kodni hech kimga bermang.`;
@@ -25,6 +27,8 @@ const SMSFLY_DEMO = (code) => `SMSFLY tizimiga kirish uchun tasdiqlash kodi: ${c
 class Unknown extends Error {}
 /** Хизматнинг ўзи ишламаяпти (калит, баланс, демо) — бошқа рақамга ҳам кетмайди */
 class Down extends Error {}
+/** Шу матн хизматда ҳали тасдиқланмаган — бошқа матнлар кетаверади */
+class NoText extends Error {}
 
 async function post(url, body, headers) {
   const res = await fetch(url, { method: 'POST', body, headers, signal: AbortSignal.timeout(15000) });
@@ -34,6 +38,15 @@ const json = (url, fields, headers) =>
   post(url, JSON.stringify(fields), { ...headers, 'Content-Type': 'application/json' }).catch((e) => {
     throw e.name === 'TimeoutError' ? new Unknown('хизмат жавоб бермади') : e;
   });
+
+/* ---------- TextUp ---------- */
+async function textup(phone, message) {
+  const r = await json('https://sms-api.textup.uz/v1/send', { message, name: 'Nasilchilik', recipients: ['+' + phone] }, { 'X-Email': TEXTUP_EMAIL, 'X-Password': TEXTUP_KEY });
+  if (r.ok && r.data?.smsId) return;
+  const reason = r.data?.error_message ?? r.data?.error ?? '';
+  const why = `TextUp рад этди (${r.status}): ${reason}`;
+  throw new (/template not found/i.test(reason) ? NoText : [401, 402, 403].includes(r.status) ? Down : Error)(why);
+}
 
 /* ---------- Ўз телефонимиз: сервер буюртмани олади, телефон уни юборади. Кетганини ҳолатидан биламиз ---------- */
 const GATE_URL = 'https://api.sms-gate.app/3rdparty/v1/messages';
@@ -98,7 +111,7 @@ async function eskiz(phone, message) {
 
 /* ---------- Қайси хизмат ---------- */
 const print = async (phone, message) => console.warn(`[SMS синов] +${phone}: ${message}`);
-const provider = SMS_GATE_USER && SMS_GATE_PASSWORD
+const main = SMS_GATE_USER && SMS_GATE_PASSWORD
   ? { code: (phone, code) => gate(phone, codeText(code)), login: gate }
   : DEVSMS_TOKEN
   ? {
@@ -116,37 +129,46 @@ const provider = SMS_GATE_USER && SMS_GATE_PASSWORD
         ? null
         : { code: (phone, code) => print(phone, codeText(code)), login: print, test: true };
 
-/** SMS ўрнига терминалга ёзиладиган синов режими */
-export const SMS_TEST = !!provider?.test;
+const providers = [TEXTUP_EMAIL && TEXTUP_KEY && { code: (phone, code) => textup(phone, codeText(code)), login: textup }, main].filter(Boolean);
 
 const RETRY = 60 * 60 * 1000; // ишламай қолган хизмат бир соатдан кейин қайта синаб кўрилади
-let downUntil = 0;
-const up = () => !!provider && Date.now() >= downUntil;
+const RETRY_TEXT = 10 * 60 * 1000; // тасдиқланмаган матн — 10 дақиқадан кейин
+const until = new Map(); // хизмат ёки унинг битта функцияси → қачонгача ўчиқ
+const on = (x) => Date.now() >= (until.get(x) ?? 0);
+const pick = (kind) => providers.find((p) => p[kind] && on(p) && on(p[kind]));
+
+/** SMS ўрнига терминалга ёзиладиган синов режими */
+export const SMS_TEST = !!providers[0]?.test;
 /** Аризада рақамни код билан тасдиқлатиб бўладими; бўлмаса ариза кодсиз олинади */
-export const smsOn = () => up() && !!provider.code;
+export const smsOn = () => !!pick('code');
 /** Ариза тасдиқлангач нима кетади: 'text' — логин ва парол, 'code' — бир марталик кириш коди, null — ҳеч нарса */
-export const approveSms = () => (!up() ? null : provider.login ? 'text' : provider.entry ? 'code' : null);
+export const approveSms = () => (pick('login') ? 'text' : pick('entry') ? 'code' : null);
+
+/** Логин-парол SMS'и кетмаса, ўрнига кириш коди юбориб бўладими */
+export const entryOn = () => !!pick('entry');
 
 /** Кетмаса HttpError ташлайди; сабаби фақат серверда ёзилади */
-async function attempt(send) {
-  if (!up()) throw new HttpError(503, 'SMS хизмати ҳозир ишламаяпти');
+async function attempt(kind, ...args) {
+  const p = pick(kind);
+  if (!p) throw new HttpError(503, 'SMS хизмати ҳозир ишламаяпти');
   try {
-    await send();
+    await p[kind](...args);
   } catch (e) {
     console.error('SMS кетмади:', e.message);
-    if (e instanceof Down) downUntil = Date.now() + RETRY;
+    if (e instanceof Down) until.set(p, Date.now() + RETRY);
+    if (e instanceof NoText) until.set(p[kind], Date.now() + RETRY_TEXT);
     throw Object.assign(new HttpError(502, 'SMS юборилмади. Бироздан сўнг қайта уриниб кўринг'), { unknown: e instanceof Unknown });
   }
 }
 
 /** phone: 998901234567 */
 export const sendCode = (phone, code) =>
-  attempt(() => provider.code(phone, code)).catch((e) => {
+  attempt('code', phone, code).catch((e) => {
     // SMS етиб борган бўлиши мумкин: код кучида қолсин, келмаса бир дақиқадан кейин янгиси сўралади
     if (!e.unknown) throw e;
   });
 
 /** Бир марталик кириш коди; етиб борган-бормагани номаълум бўлса хатосида unknown бўлади */
-export const sendEntry = (phone, code) => attempt(() => provider.entry(phone, code));
+export const sendEntry = (phone, code) => attempt('entry', phone, code);
 
-export const sendLogin = (phone, login, password) => attempt(() => provider.login(phone, loginText(login, password)));
+export const sendLogin = (phone, login, password) => attempt('login', phone, loginText(login, password));
