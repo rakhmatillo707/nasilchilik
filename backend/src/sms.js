@@ -1,5 +1,5 @@
 /*
- * SMS юбориш. Калитлар фақат .env да; бир нечтаси берилса, шу тартибда биринчиси ишлатилади:
+ * SMS юбориш. Калитлар фақат .env да; бир нечтаси берилса, шу тартибда ишлатилади; бири ишламаса (пул, калит, матн) — кейингиси:
  *   TextUp (textup.uz) — TEXTUP_EMAIL, TEXTUP_KEY. Матнлар кабинетда тасдиқланади; тасдиқланмагани рад этилади ва ўрнига
  *     рўйхатдаги кейинги хизмат ишлайди, тасдиқлангач эса ўзи TextUp'га ўтади (NoText).
  *   Ўз телефонимиз (sms-gate.app иловаси ўрнатилган Android) — SMS_GATE_USER, SMS_GATE_PASSWORD. Матн тасдиқлаш шарт эмас, SMS телефондаги SIM'дан кетади.
@@ -111,28 +111,20 @@ async function eskiz(phone, message) {
 
 /* ---------- Қайси хизмат ---------- */
 const print = async (phone, message) => console.warn(`[SMS синов] +${phone}: ${message}`);
-const main = SMS_GATE_USER && SMS_GATE_PASSWORD
-  ? { code: (phone, code) => gate(phone, codeText(code)), login: gate }
-  : DEVSMS_TOKEN
-  ? {
-      code: (phone, code) => devsms({ phone, type: 'universal_otp', template_type: 3, service_name: 'Nasilchilik', otp_code: code }),
-      login: TEXTS_OK && ((phone, message) => devsms({ phone, type: 'sms', message })),
-      entry: (phone, code) => devsms({ phone, type: 'universal_otp', template_type: 4, service_name: 'Nasilchilik', otp_code: code }),
-    }
-  : SMSFLY_KEY
-    ? TEXTS_OK
-      ? { code: (phone, code) => smsfly(phone, codeText(code)), login: smsfly }
-      : { entry: (phone, code) => smsfly(phone, SMSFLY_DEMO(code)) }
-    : ESKIZ_EMAIL && ESKIZ_PASSWORD
-      ? { code: (phone, code) => eskiz(phone, codeText(code)), login: eskiz }
-      : PROD
-        ? null
-        : { code: (phone, code) => print(phone, codeText(code)), login: print, test: true };
+const providers = [
+  TEXTUP_EMAIL && TEXTUP_KEY && { code: (phone, code) => textup(phone, codeText(code)), login: textup },
+  SMS_GATE_USER && SMS_GATE_PASSWORD && { code: (phone, code) => gate(phone, codeText(code)), login: gate },
+  DEVSMS_TOKEN && {
+    code: (phone, code) => devsms({ phone, type: 'universal_otp', template_type: 3, service_name: 'Nasilchilik', otp_code: code }),
+    login: TEXTS_OK && ((phone, message) => devsms({ phone, type: 'sms', message })),
+    entry: (phone, code) => devsms({ phone, type: 'universal_otp', template_type: 4, service_name: 'Nasilchilik', otp_code: code }),
+  },
+  SMSFLY_KEY && (TEXTS_OK ? { code: (phone, code) => smsfly(phone, codeText(code)), login: smsfly } : { entry: (phone, code) => smsfly(phone, SMSFLY_DEMO(code)) }),
+  ESKIZ_EMAIL && ESKIZ_PASSWORD && { code: (phone, code) => eskiz(phone, codeText(code)), login: eskiz },
+].filter(Boolean);
+if (!providers.length && !PROD) providers.push({ code: (phone, code) => print(phone, codeText(code)), login: print, test: true });
 
-const providers = [TEXTUP_EMAIL && TEXTUP_KEY && { code: (phone, code) => textup(phone, codeText(code)), login: textup }, main].filter(Boolean);
-
-const RETRY = 60 * 60 * 1000; // ишламай қолган хизмат бир соатдан кейин қайта синаб кўрилади
-const RETRY_TEXT = 10 * 60 * 1000; // тасдиқланмаган матн — 10 дақиқадан кейин
+const RETRY = 10 * 60 * 1000; // ишламаган хизмат ёки тасдиқланмаган матн 10 дақиқадан кейин қайта синаб кўрилади
 const until = new Map(); // хизмат ёки унинг битта функцияси → қачонгача ўчиқ
 const on = (x) => Date.now() >= (until.get(x) ?? 0);
 const pick = (kind) => providers.find((p) => p[kind] && on(p) && on(p[kind]));
@@ -156,7 +148,8 @@ async function attempt(kind, ...args) {
   } catch (e) {
     console.error('SMS кетмади:', e.message);
     if (e instanceof Down) until.set(p, Date.now() + RETRY);
-    if (e instanceof NoText) until.set(p[kind], Date.now() + RETRY_TEXT);
+    if (e instanceof NoText) until.set(p[kind], Date.now() + RETRY);
+    if ((e instanceof Down || e instanceof NoText) && pick(kind)) return attempt(kind, ...args);
     throw Object.assign(new HttpError(502, 'SMS юборилмади. Бироздан сўнг қайта уриниб кўринг'), { unknown: e instanceof Unknown });
   }
 }
