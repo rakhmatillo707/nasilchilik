@@ -699,11 +699,11 @@ export const statusTone = (s) =>
 
 export const StatusBadge = ({ value }) => (value ? <Badge tone={statusTone(value)}>{value}</Badge> : null);
 
-export async function confirmDelete(path, reload) {
+export async function confirmDelete(path, reload, note = '') {
   const hit = lastClick?.closest?.('tr, .card, .sheet');
   const row = hit?.dataset.row ? document.getElementById(hit.dataset.row) : hit;
   const name = row?.querySelector('.c-main, .card-title')?.textContent.replace('›', '').trim();
-  const text = `${name ? `«${name}» ўчирилади. ` : ''}Бу амални қайтариб бўлмайди.`;
+  const text = `${name ? `«${name}» ўчирилади. ` : ''}${note}Бу амални қайтариб бўлмайди.`;
   if (!(await ask({ tone: 'danger', title: 'Ўчирилсинми?', text, ok: 'Ўчириш' }))) return;
   try {
     await api(path, { method: 'DELETE' });

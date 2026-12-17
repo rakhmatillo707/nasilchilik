@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { rateLimit } from 'express-rate-limit';
 import { q, one, tx } from './db.js';
 import { HttpError } from './crud.js';
-import { checkRole, linkFor, need } from './roles.js';
+import { checkRole, checkTarget, linkFor, need } from './roles.js';
 import { createUser, hmac } from './auth.js';
 import { CLICK_ON } from './click.js';
 import { SMS_TEST, smsOn, loginSmsOn, loginText, sendCode, sendLogin } from './sms.js';
@@ -94,8 +94,8 @@ applyPublic.post('/code', limiter(10), async (req, res) => {
   try {
     await sendCode(phone, code);
   } catch (e) {
-    // SMS кетмади — кутмасдан қайта уриниш мумкин бўлсин
-    await q(`UPDATE sms_codes SET code_hash=NULL, sent_at = now() - make_interval(secs => $2) WHERE phone=$1`, [phone, RESEND_SEC]);
+    // SMS кетмади — кунлик ҳисобга кирмасин ва кутмасдан қайта уриниш мумкин бўлсин
+    await q(`UPDATE sms_codes SET code_hash=NULL, sent_count=greatest(sent_count-1, 0), sent_at = now() - make_interval(secs => $2) WHERE phone=$1`, [phone, RESEND_SEC]);
     if (person) return withoutCode();
     throw e;
   }
@@ -133,9 +133,10 @@ export const applicationsRouter = Router();
 applicationsRouter.use(need('users.create'));
 applicationsRouter.get('/', async (req, res) => {
   const status = STATUS.includes(req.query.status) ? req.query.status : 'new';
+  // фойдаланувчиси кейин таҳрирланган бўлса, янги исми ва рақами кўринади
   res.json(
     await q(
-      `SELECT a.id, a.full_name, a.phone, a.passport, a.address, a.status, a.verified, a.created_at, a.decided_at, a.user_id, u.username, u.must_pay, u.paid_until, coalesce(d.full_name, d.username) AS decided_by
+      `SELECT a.id, coalesce(nullif(u.full_name, ''), a.full_name) AS full_name, coalesce(nullif(regexp_replace(u.phone, '\\D', '', 'g'), ''), a.phone) AS phone, a.passport, a.address, a.status, a.verified, a.created_at, a.decided_at, a.user_id, u.username, u.must_pay, u.paid_until, coalesce(d.full_name, d.username) AS decided_by
        FROM applications a LEFT JOIN users u ON u.id=a.user_id LEFT JOIN users d ON d.id=a.decided_by
        WHERE a.status=$1 ORDER BY coalesce(a.decided_at, a.created_at) DESC, a.id DESC LIMIT 500`,
       [status]
@@ -177,6 +178,22 @@ applicationsRouter.post('/:id/reject', async (req, res) => {
   await tx(async (db) => {
     const a = await take(db, req.params.id);
     await decide(db, a.id, 'rejected', req.user.id);
+  });
+  res.json({ ok: true });
+});
+
+/** Кўриб чиқилган аризани ўчириш. Унинг фойдаланувчиси бўлса, у ҳам ўчади — шу рақамдан қайта ариза берса бўлади */
+applicationsRouter.delete('/:id', need('users.delete'), async (req, res) => {
+  const a = await one('SELECT status, user_id FROM applications WHERE id=$1', [req.params.id]);
+  if (!a) throw new HttpError(404, 'Топилмади');
+  if (a.status === 'new') throw new HttpError(409, 'Янги аризани аввал тасдиқланг ёки рад этинг');
+  if (a.user_id) {
+    if (a.user_id === req.user.id) throw new HttpError(400, 'Ўзингизни ўчира олмайсиз');
+    await checkTarget(req.user, a.user_id);
+  }
+  await tx(async (db) => {
+    if (a.user_id) await db.query('DELETE FROM users WHERE id=$1', [a.user_id]);
+    await db.query('DELETE FROM applications WHERE id=$1', [req.params.id]);
   });
   res.json({ ok: true });
 });

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
-import { api, fmtDate, today, useApi } from '../api.js';
-import { ask, Badge, FormModal, Modal, PageHeader, Phone, RowActions, Table, Tabs, toast } from '../components/ui.jsx';
-import { LinkField, PAY_FIELD, roleOpts } from './Users.jsx';
+import { api, can, fmtDate, session, today, useApi } from '../api.js';
+import { ask, Badge, confirmDelete, FormModal, Modal, PageHeader, Phone, RowActions, Table, Tabs, toast } from '../components/ui.jsx';
+import { LinkField, loadUserForm, PAY_FIELD, roleOpts, UserForm } from './Users.jsx';
 
 /* Сайтдан келган аризалар: администратор логин ва парол ёзиб тасдиқлайди, фойдаланувчи яратилади. Логин ва парол SMS орқали кетади (кетмаса — шу ерда кўрсатилади, администратор тайёр матнни ўз телефонидан юборади) */
 const TABS = [
@@ -56,6 +56,7 @@ export default function ApplicationsPage() {
   const { login_sms, click } = useApi('/apply').data || {};
   const [edit, setEdit] = useState(null);
   const [made, setMade] = useState(null); // SMS кетмаса: логин ва парол
+  const [user, setUser] = useState(null); // тасдиқланган аризанинг фойдаланувчисини таҳрирлаш
   const rows = data.filter((r) => r.status === tab); // бўлим алмашганда эскилари кўриниб турмасин
   const refresh = () => (reload(), changed());
 
@@ -65,6 +66,16 @@ export default function ApplicationsPage() {
     else if (r.sms) toast('Логин ва парол SMS орқали юборилди');
     else setMade({ full_name, phone: r.phone, username: r.username, password, text: r.sms_text });
     return { id: r.id };
+  };
+  const canEdit = can('users.view') && (can('users.update') || can('users.password'));
+  const editUser = async (r) => {
+    try {
+      const u = (await api('/users')).find((x) => x.id === r.user_id);
+      if (!u) return toast('Фойдаланувчи ўчирилган', 'err'), reload();
+      setUser(await loadUserForm(u));
+    } catch (e) {
+      toast(e.message, 'err');
+    }
   };
   const reject = async (r) => {
     if (!(await ask({ tone: 'danger', title: 'Ариза рад этилсинми?', text: `«${r.full_name}» тизимга кира олмайди. Унга SMS юборилмайди.`, ok: 'Рад этиш' }))) return;
@@ -114,6 +125,16 @@ export default function ApplicationsPage() {
                 ...(tab === 'approved' ? [{ key: 'username', label: 'логин', render: (r) => r.username || 'ўчирилган' }, ...(click ? [{ key: 'paid_until', label: 'обунаси', render: payState }] : [])] : []),
                 { key: 'decided_at', label: 'кўрилган санаси', render: (r) => fmtDate(r.decided_at) },
                 { key: 'decided_by', label: 'ким кўрган' },
+                {
+                  key: 'act',
+                  label: '',
+                  render: (r) => (
+                    <RowActions
+                      onEdit={r.user_id && canEdit ? () => editUser(r) : null}
+                      onDelete={can('users.delete') && r.user_id !== session.user?.id ? () => confirmDelete(`/applications/${r.id}`, refresh, r.user_id ? `Логини (${r.username}) ҳам ўчади, у тизимга кира олмайди. ` : '') : null}
+                    />
+                  ),
+                },
               ]),
         ]}
       />
@@ -148,6 +169,7 @@ export default function ApplicationsPage() {
           )}
         </FormModal>
       )}
+      {user && <UserForm edit={user} roles={roles} click={click} onClose={(saved) => (setUser(null), saved && reload())} />}
       {made && (
         <Modal title="Фойдаланувчи яратилди" width={420} onClose={() => setMade(null)}>
           <p className="muted small">Логин ва парол ҳали юборилмади. Телефонингиздан SMS қилиб юборинг ёки ўзингиз айтинг:</p>

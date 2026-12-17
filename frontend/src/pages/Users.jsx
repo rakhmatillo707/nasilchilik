@@ -52,21 +52,54 @@ export function LinkField({ roles, state, set }) {
   );
 }
 
+/** Таҳрирлаш формасига маълумот: рўйхатдаги фойдаланувчи ва (рухсат бўлса) ҳозирги пароли */
+export async function loadUserForm(r) {
+  const { password } = can('users.password') ? await api(`/users/${r.id}/password`) : {};
+  return { ...r, is_active: r.is_active ? 'true' : 'false', must_pay: String(r.must_pay), password: password || '', known: password };
+}
+
+/** Фойдаланувчи қўшиш ва таҳрирлаш (Фойдаланувчилар ва Аризалар бўлимида) */
+export function UserForm({ edit, roles, click, onClose }) {
+  const canUpdate = can('users.update');
+  const canPassword = can('users.password');
+  return (
+    <FormModal
+      title={edit.id ? 'Фойдаланувчини таҳрирлаш' : 'Янги фойдаланувчи'}
+      initial={edit}
+      fields={[
+        { name: 'username', label: 'логин', required: !edit.id, disabled: !!edit.id },
+        (!edit.id || canPassword) && { name: 'password', type: 'password', label: 'парол (камида 8 белги)', required: !edit.id, hint: edit.id && !edit.known ? NO_PASSWORD : undefined },
+        ...(edit.id && !canUpdate
+          ? []
+          : [
+              { name: 'full_name', label: 'Ф.И.Ш' },
+              { name: 'phone', label: 'телефон рақами', ...PHONE },
+              { name: 'position', label: 'лавозими' },
+              { name: 'role', label: 'роли', type: 'select', options: roleOpts(roles, edit.role), required: true },
+            ]),
+        edit.id && canUpdate && { name: 'is_active', label: 'ҳолати', type: 'select', options: [{ value: 'true', label: 'фаол' }, { value: 'false', label: 'блокланган' }] },
+        edit.id && canUpdate && click && PAY_FIELD,
+      ]}
+      onSave={({ known, link_name, ...s }) => {
+        const body = s.id && !canUpdate ? { password: s.password } : { ...s, is_active: s.is_active === undefined ? undefined : s.is_active === 'true', must_pay: s.must_pay === undefined || !click ? undefined : s.must_pay === 'true' };
+        if (!body.password || body.password === known) delete body.password;
+        if (!s.id) return api('/users', { method: 'POST', body });
+        return api(`/users/${s.id}`, { method: 'PUT', body }).then(({ token, ...u }) => (token && session.set({ token }), u)); // ўз пароли алмашса — янги токен
+      }}
+      onClose={onClose}
+    >
+      {(s, set) => (edit.id && !canUpdate ? null : <LinkField roles={roles} state={s} set={set} />)}
+    </FormModal>
+  );
+}
+
 export default function UsersPage() {
   const { data, loading, reload } = useApi('/users', []);
   const canUpdate = can('users.update');
-  const canPassword = can('users.password');
   const roles = useApi(canUpdate || can('users.create') ? '/roles' : null, []).data;
   const click = useApi('/apply').data?.click;
   const [edit, setEdit] = useState(null);
-  const openEdit = async (r) => {
-    try {
-      const { password } = !canPassword ? {} : await api(`/users/${r.id}/password`);
-      setEdit({ ...r, is_active: r.is_active ? 'true' : 'false', must_pay: String(r.must_pay), password: password || '', known: password });
-    } catch (e) {
-      toast(e.message, 'err');
-    }
-  };
+  const openEdit = (r) => loadUserForm(r).then(setEdit, (e) => toast(e.message, 'err'));
   return (
     <div>
       <PageHeader title="Фойдаланувчилар">
@@ -100,35 +133,7 @@ export default function UsersPage() {
           },
         ]}
       />
-      {edit && (
-        <FormModal
-          title={edit.id ? 'Фойдаланувчини таҳрирлаш' : 'Янги фойдаланувчи'}
-          initial={edit}
-          fields={[
-            { name: 'username', label: 'логин', required: !edit.id, disabled: !!edit.id },
-            (!edit.id || canPassword) && { name: 'password', type: 'password', label: 'парол (камида 8 белги)', required: !edit.id, hint: edit.id && !edit.known ? NO_PASSWORD : undefined },
-            ...(edit.id && !canUpdate
-              ? []
-              : [
-                  { name: 'full_name', label: 'Ф.И.Ш' },
-                  { name: 'phone', label: 'телефон рақами', ...PHONE },
-                  { name: 'position', label: 'лавозими' },
-                  { name: 'role', label: 'роли', type: 'select', options: roleOpts(roles, edit.role), required: true },
-                ]),
-            edit.id && canUpdate && { name: 'is_active', label: 'ҳолати', type: 'select', options: [{ value: 'true', label: 'фаол' }, { value: 'false', label: 'блокланган' }] },
-            edit.id && canUpdate && click && PAY_FIELD,
-          ]}
-          onSave={({ known, link_name, ...s }) => {
-            const body = s.id && !canUpdate ? { password: s.password } : { ...s, is_active: s.is_active === undefined ? undefined : s.is_active === 'true', must_pay: s.must_pay === undefined || !click ? undefined : s.must_pay === 'true' };
-            if (!body.password || body.password === known) delete body.password;
-            if (!s.id) return api('/users', { method: 'POST', body });
-            return api(`/users/${s.id}`, { method: 'PUT', body }).then(({ token, ...u }) => (token && session.set({ token }), u)); // ўз пароли алмашса — янги токен
-          }}
-          onClose={(saved) => (setEdit(null), saved && reload())}
-        >
-          {(s, set) => (edit.id && !canUpdate ? null : <LinkField roles={roles} state={s} set={set} />)}
-        </FormModal>
-      )}
+      {edit && <UserForm edit={edit} roles={roles} click={click} onClose={(saved) => (setEdit(null), saved && reload())} />}
     </div>
   );
 }
