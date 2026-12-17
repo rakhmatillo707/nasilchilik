@@ -35,6 +35,8 @@ services:
       ADMIN_USER: ${ADMIN_USER:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       ADMIN_NAME: ${ADMIN_NAME:-Администратор}
+      SMS_GATE_USER: ${SMS_GATE_USER:-}
+      SMS_GATE_PASSWORD: ${SMS_GATE_PASSWORD:-}
       DEVSMS_TOKEN: ${DEVSMS_TOKEN:-}
       SMSFLY_KEY: ${SMSFLY_KEY:-}
       SMS_TEXTS_OK: ${SMS_TEXTS_OK:-}

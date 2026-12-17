@@ -1,5 +1,6 @@
 /*
  * SMS юбориш. Калитлар фақат .env да; бир нечтаси берилса, шу тартибда биринчиси ишлатилади:
+ *   Ўз телефонимиз (sms-gate.app иловаси ўрнатилган Android) — SMS_GATE_USER, SMS_GATE_PASSWORD. Матн тасдиқлаш шарт эмас, SMS телефондаги SIM'дан кетади.
  *   DevSMS (devsms.uz) — DEVSMS_TOKEN. Код уларнинг тайёр шаблонида кетади.
  *   SMSFLY (smsfly.uz) — SMSFLY_KEY. Демо калит: жами 10 та SMS, ҳар рақамга бир марта, матни фақат SMSFLY_DEMO. Шунинг учун демода
  *     ариза кодсиз олинади, ягона SMS ариза тасдиқланганда кетади.
@@ -13,7 +14,7 @@
 import { HttpError } from './crud.js';
 
 const PROD = process.env.NODE_ENV === 'production';
-const { DEVSMS_TOKEN, SMSFLY_KEY, ESKIZ_EMAIL, ESKIZ_PASSWORD, ESKIZ_FROM } = process.env;
+const { SMS_GATE_USER, SMS_GATE_PASSWORD, DEVSMS_TOKEN, SMSFLY_KEY, ESKIZ_EMAIL, ESKIZ_PASSWORD, ESKIZ_FROM } = process.env;
 const TEXTS_OK = process.env.SMS_TEXTS_OK === '1';
 
 const codeText = (code) => `Nasilchilik tizimiga kirish kodi: ${code}. Kodni hech kimga bermang.`;
@@ -33,6 +34,28 @@ const json = (url, fields, headers) =>
   post(url, JSON.stringify(fields), { ...headers, 'Content-Type': 'application/json' }).catch((e) => {
     throw e.name === 'TimeoutError' ? new Unknown('хизмат жавоб бермади') : e;
   });
+
+/* ---------- Ўз телефонимиз: сервер буюртмани олади, телефон уни юборади. Кетганини ҳолатидан биламиз ---------- */
+const GATE_URL = 'https://api.sms-gate.app/3rdparty/v1/messages';
+const GATE_WAIT = 12000;
+async function gate(phone, text) {
+  const headers = { Authorization: 'Basic ' + Buffer.from(`${SMS_GATE_USER}:${SMS_GATE_PASSWORD}`).toString('base64') };
+  // ttl: телефон ўчиқ бўлса, SMS соатлаб кейин эмас, умуман кетмасин
+  const r = await json(GATE_URL, { textMessage: { text }, phoneNumbers: ['+' + phone], ttl: 60, priority: 100 }, headers);
+  const id = r.data?.id;
+  if (!r.ok || !id) throw new ([401, 403].includes(r.status) ? Down : Error)(`Телефон орқали юбориш рад этилди (${r.status}): ${r.data?.message ?? ''}`);
+  let state = r.data.state;
+  for (const end = Date.now() + GATE_WAIT; Date.now() < end; ) {
+    await new Promise((ok) => setTimeout(ok, 1000));
+    const s = await fetch(`${GATE_URL}/${id}`, { headers, signal: AbortSignal.timeout(5000) }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+    if (s) state = s.state;
+    if (state === 'Sent' || state === 'Delivered') return;
+    if (state === 'Failed') throw new Error(`Телефон SMS'ни юбора олмади: ${s?.recipients?.[0]?.error ?? ''}`);
+  }
+  // телефон ҳали олмаган — бекор қиламиз; олиб улгурган бўлса, кетган-кетмагани номаълум
+  const cancelled = state === 'Pending' && (await fetch(`${GATE_URL}/${id}`, { method: 'DELETE', headers, signal: AbortSignal.timeout(5000) }).then((x) => x.ok).catch(() => false));
+  throw cancelled ? new Error('SMS юборадиган телефон алоқада эмас') : new Unknown(`Телефон SMS ҳолатини айтмади (${state})`);
+}
 
 /* ---------- DevSMS ---------- */
 async function devsms(fields) {
@@ -75,7 +98,9 @@ async function eskiz(phone, message) {
 
 /* ---------- Қайси хизмат ---------- */
 const print = async (phone, message) => console.warn(`[SMS синов] +${phone}: ${message}`);
-const provider = DEVSMS_TOKEN
+const provider = SMS_GATE_USER && SMS_GATE_PASSWORD
+  ? { code: (phone, code) => gate(phone, codeText(code)), login: gate }
+  : DEVSMS_TOKEN
   ? {
       code: (phone, code) => devsms({ phone, type: 'universal_otp', template_type: 3, service_name: 'Nasilchilik', otp_code: code }),
       login: TEXTS_OK && ((phone, message) => devsms({ phone, type: 'sms', message })),
