@@ -23,7 +23,7 @@ export default function ApplicationsPage() {
   const [tab, setTab] = useState('new');
   const { data, loading, error, reload } = useApi(`/applications?status=${tab}`, []);
   const roles = useApi('/roles', []).data;
-  const { sms, click } = useApi('/apply').data || {};
+  const { login_sms, click } = useApi('/apply').data || {};
   const [edit, setEdit] = useState(null);
   const [made, setMade] = useState(null); // SMS кетмаса: логин ва парол
   const rows = data.filter((r) => r.status === tab); // бўлим алмашганда эскилари кўриниб турмасин
@@ -113,7 +113,7 @@ export default function ApplicationsPage() {
                   <span>Манзил</span> <b>{edit.address}</b>
                 </p>
               )}
-              <p className="muted small">{sms ? 'Сақлангач, фойдаланувчи яратилади. Сиз ёзган логин ва парол SMS орқали юборилади.' : 'Аввал қўнғироқ қилиб, рақам ҳақиқатан шу одамники эканини текширинг. Сақлангач, логин ва паролни унга ўзингиз айтинг.'}</p>
+              <p className="muted small">{login_sms ? 'Сақлангач, фойдаланувчи яратилади. Сиз ёзган логин ва парол SMS орқали юборилади.' : edit.verified ? 'Рақам SMS код билан тасдиқланган. Сақлангач, логин ва паролни унга ўзингиз айтинг.' : 'Аввал қўнғироқ қилиб, рақам ҳақиқатан шу одамники эканини текширинг. Сақлангач, логин ва паролни унга ўзингиз айтинг.'}</p>
             </>
           )}
         </FormModal>

@@ -3,16 +3,16 @@ import { api, fmtDate, fmtNum, session, useApi } from '../api.js';
 import { toast } from '../components/ui.jsx';
 import { signOut } from '../components/mobile.jsx';
 
-/* Click орқали йиллик обуна (backend/src/click.js) */
-const refresh = () => api('/auth/me').then((user) => (session.set({ user }), user));
+/* Click орқали обуна (backend/src/click.js) */
+export const refresh = () => api('/auth/me').then((user) => (session.set({ user }), user));
 
 /** Click саҳифасига олиб ўтади; тўлагач, Click фойдаланувчини сайтга қайтаради */
-export function PayButton({ label = 'Click орқали тўлаш', className = 'btn btn-primary' }) {
+export function PayButton({ plan, label = 'Click орқали тўлаш', className = 'btn btn-primary' }) {
   const [busy, setBusy] = useState(false);
   const pay = async () => {
     setBusy(true);
     try {
-      window.location.href = (await api('/subscription/pay', { method: 'POST' })).url;
+      window.location.href = (await api('/subscription/pay', { method: 'POST', body: { plan_id: plan.id } })).url;
     } catch (e) {
       toast(e.message, 'err');
       setBusy(false);
@@ -30,6 +30,22 @@ export function PayButton({ label = 'Click орқали тўлаш', className =
     </button>
   );
 }
+
+/** Сотиб олинадиган тарифлар */
+export const Plans = ({ plans }) => (
+  <div className="plans">
+    {plans.map((p) => (
+      <div className="plan" key={p.id}>
+        <b>{p.name}</b>
+        <p className="pay-price">
+          <b>{fmtNum(p.price)} сўм</b> <span className="muted">/ {p.months} ой</span>
+        </p>
+        {p.info && <small className="muted">{p.info}</small>}
+        <PayButton plan={p} />
+      </div>
+    ))}
+  </div>
+);
 
 /** Обуна тўланмагунча бошқа бўлимлар ўрнида шу саҳифа туради */
 export default function PayPage({ user }) {
@@ -55,13 +71,10 @@ export default function PayPage({ user }) {
         <img src="/icons/logo.svg" alt="" width="56" height="56" />
         <h2>{user.paid_until ? 'Обуна муддати тугади' : 'Обунани тўланг'}</h2>
         <p className="muted">
-          {user.paid_until ? `Обунангиз ${fmtDate(user.paid_until)} куни тугаган. Давом этиш учун янги йилга тўланг.` : 'Аризангиз тасдиқланган. Тизимдан фойдаланиш учун бир йиллик обунани тўланг.'}
+          {user.paid_until ? `Обунангиз ${fmtDate(user.paid_until)} куни тугаган. Давом этиш учун тариф танлаб, тўланг.` : 'Аризангиз тасдиқланган. Тизимдан фойдаланиш учун тариф танлаб, обунани тўланг.'}
         </p>
         {error && <div className="alert">{error}</div>}
-        <p className="pay-price">
-          <b>{data ? fmtNum(data.price) : '…'} сўм</b> <span className="muted">/ 1 йил</span>
-        </p>
-        <PayButton />
+        {data && <Plans plans={data.plans} />}
         <button type="button" className="btn" disabled={busy} onClick={check}>
           {busy ? 'Текширилмоқда…' : 'Тўладим, текшириш'}
         </button>

@@ -28,7 +28,7 @@ void main() {
     client = MockClient((r) async {
       sent.add(r);
       final p = r.url.path;
-      if (p == '/api/apply' && r.method == 'GET') return reply({'enabled': true, 'sms': smsOn});
+      if (p == '/api/apply' && r.method == 'GET') return reply({'enabled': true, 'sms': smsOn, 'login_sms': smsOn});
       if (p == '/api/apply/code') return reply({'ok': true});
       if (p == '/api/apply') return reply({'ok': true}, 201);
       if (p == '/api/health') return reply({'ok': true});
@@ -48,7 +48,7 @@ void main() {
         ]);
       }
       if (p == '/api/auth/me') return reply({...?Session.I.user, 'needs_payment': unpaid});
-      if (p == '/api/subscription') return reply({'price': 44000});
+      if (p == '/api/subscription') return reply({'plans': [{'id': 1, 'name': 'Йиллик', 'months': 12, 'price': 44000}]});
       if (unpaid) return reply({'error': 'Обуна тўланмаган'}, 402);
       if (p == '/api/auth/profile') return reply({...?Session.I.user, ...jsonDecode(r.body) as Map<String, dynamic>});
       if (p == '/api/reports/farmers') {
@@ -127,6 +127,7 @@ void main() {
     await t.enterText(find.byType(TextField).at(3), 'Андижон, Асака');
     await press(t, 'SMS код олиш');
     expect(sent.last.url.path, '/api/apply/code');
+    expect(jsonDecode(sent.last.body)['full_name'], isNotEmpty); // SMS кетмаса, сервер аризани кодсиз сақлайди
     await t.enterText(find.byType(TextField), '12');
     await press(t, 'Аризани юбориш');
     expect(find.textContaining('та рақамни киритинг'), findsOneWidget);
@@ -381,7 +382,7 @@ void main() {
   testWidgets('обуна тўланмаган бўлса фақат тўлов саҳифаси очилади, тўлангач бўлимлар чиқади', (t) async {
     unpaid = true;
     await enter(t, 'to-gri-parol');
-    expect(find.text('${fmtNum(44000)} сўм / 1 йил'), findsOneWidget);
+    expect(find.text('${fmtNum(44000)} сўм / 12 ой'), findsOneWidget);
     expect(find.text('Меню'), findsNothing);
     unpaid = false;
     await t.tap(find.text('Тўладим, текшириш'));

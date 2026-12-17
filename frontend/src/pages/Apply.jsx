@@ -26,7 +26,7 @@ const cleanPassport = (v) => {
 export const NEW_APPLY = { step: 'form', name: '', passport: '', address: '', phone: '', code: '', sentAt: 0, sentTo: '', test: '' };
 
 /** Ҳолат Login'да туради: «Кириш»га ўтиб қайтганда ёзилгани йўқолмайди */
-export function Apply({ sms, state: s, setState, onLogin }) {
+export function Apply({ sms, loginSms, state: s, setState, onLogin }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const set = (patch) => setState((old) => ({ ...old, ...patch }));
@@ -45,7 +45,7 @@ export function Apply({ sms, state: s, setState, onLogin }) {
     }
   };
   const post = (path, body) => api(path, { method: 'POST', body });
-  const send = () => run(() => post('/apply/code', { phone: s.phone }), (r) => ({ step: 'code', code: '', sentAt: Date.now(), sentTo: s.phone, test: r.test_code || '' }));
+  const send = () => run(() => post('/apply/code', person), (r) => (r.sent === false ? { step: 'done', byPhone: true } : { step: 'code', code: '', sentAt: Date.now(), sentTo: s.phone, test: r.test_code || '' }));
   const submit = (e) => {
     e.preventDefault();
     if (s.step === 'code') return s.code.length === CODE ? run(() => post('/apply', { ...person, code: s.code }), () => ({ step: 'done' })) : setError(`SMS'даги ${CODE} та рақамни киритинг`);
@@ -68,7 +68,7 @@ export function Apply({ sms, state: s, setState, onLogin }) {
         </svg>
         <h2>Аризангиз юборилди</h2>
         <p>
-          {sms ? (
+          {loginSms && !s.byPhone ? (
             <>Администратор кўриб чиққач, <b>{number}</b> рақамига логин ва парол SMS орқали келади.</>
           ) : (
             <>Администратор <b>{number}</b> рақамига қўнғироқ қилиб, логин ва паролингизни айтади.</>

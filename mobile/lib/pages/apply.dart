@@ -85,6 +85,7 @@ class ApplyForm extends StatefulWidget {
 class _ApplyFormState extends State<ApplyForm> {
   final name = TextEditingController(), passport = TextEditingController(), phone = TextEditingController(), address = TextEditingController(), code = TextEditingController();
   bool? sms; // null — сервердан ҳали билинмаган
+  bool loginSms = false; // логин ва парол ҳам SMS'да келадими
   _Step step = _Step.form;
   bool busy = false;
   String? error, testCode;
@@ -115,7 +116,12 @@ class _ApplyFormState extends State<ApplyForm> {
   Future<bool> _info() async {
     final r = await apiRec('/apply');
     if (r['enabled'] != true) throw const ApiError('Ариза қабул қилиш ҳозир ёқилмаган');
-    if (mounted) setState(() => sms = r['sms'] == true);
+    if (mounted) {
+      setState(() {
+        sms = r['sms'] == true;
+        loginSms = r['login_sms'] == true;
+      });
+    }
     return r['sms'] == true;
   }
 
@@ -137,8 +143,14 @@ class _ApplyFormState extends State<ApplyForm> {
 
   Future<void> _sendCode() async {
     final to = digits;
-    final r = await api('/apply/code', method: 'POST', body: {'phone': to}) as Rec;
+    final r = await api('/apply/code', method: 'POST', body: {'phone': to, 'full_name': name.text.trim(), 'passport': passport.text, 'address': address.text.trim()}) as Rec;
     if (!mounted) return;
+    if (r['sent'] == false) {
+      loginSms = false; // SMS кетмади — ариза кодсиз қабул қилинди, администратор қўнғироқ қилади
+      step = _Step.done;
+      tick?.cancel();
+      return;
+    }
     code.clear();
     testCode = r['test_code'] as String?;
     sentTo = to;
@@ -204,9 +216,9 @@ class _ApplyFormState extends State<ApplyForm> {
         const SizedBox(height: 8),
         Text.rich(
           TextSpan(children: [
-            TextSpan(text: sms == true ? 'Администратор кўриб чиққач, ' : 'Администратор '),
+            TextSpan(text: loginSms ? 'Администратор кўриб чиққач, ' : 'Администратор '),
             number,
-            TextSpan(text: sms == true ? ' рақамига логин ва парол SMS орқали келади.' : ' рақамига қўнғироқ қилиб, логин ва паролингизни айтади.'),
+            TextSpan(text: loginSms ? ' рақамига логин ва парол SMS орқали келади.' : ' рақамига қўнғироқ қилиб, логин ва паролингизни айтади.'),
           ]),
           textAlign: TextAlign.center,
           style: _muted,

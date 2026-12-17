@@ -172,7 +172,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 ('Телефон рақами', joinText([u['phone']]).isEmpty ? '—' : u['phone']),
                 ('Лавозими', u['position']),
                 ('Роли', u['role_name']),
-                if (u['must_pay'] == true && u['paid_until'] != null) ('Обуна', '${fmtDate(u['paid_until'])} гача'),
+                if (u['paid_until'] != null) ('Обуна', '${fmtDate(u['paid_until'])} гача'),
               ]),
               const SizedBox(height: 10),
               Panel(
@@ -183,8 +183,8 @@ class _ProfilePageState extends State<ProfilePage> {
                 ]),
               ),
               const SizedBox(height: 14),
-              if (u['must_pay'] == true) ...[
-                OutlinedButton.icon(onPressed: openClick, icon: const Icon(Icons.payments_outlined, size: 19), label: const Text('Обунани бир йилга узайтириш')),
+              if (u['can_subscribe'] == true) ...[
+                OutlinedButton.icon(onPressed: () => go<void>(context, const PayPage()), icon: const Icon(Icons.payments_outlined, size: 19), label: const Text('Обуна олиш ёки узайтириш')),
                 const SizedBox(height: 10),
               ],
               FilledButton.icon(onPressed: () => _edit(u), icon: const Icon(Icons.edit_outlined, size: 19), label: const Text('Таҳрирлаш')),

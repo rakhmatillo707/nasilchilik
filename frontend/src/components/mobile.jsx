@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { can, ownPage, session } from '../api.js';
+import { can, ownPage, session, showSubscription } from '../api.js';
 import { MOBILE, useSwipeClose } from './popover.jsx';
 import { Avatar } from './avatar.jsx';
 import { ask } from './dialog.jsx';
@@ -24,6 +24,7 @@ const ICONS = {
   inseminators: 'M5 5h14v15H5zM10 3h4v3.5h-4zM12 13a2 2 0 100-4 2 2 0 000 4zM8.5 17.2c.4-1.8 1.7-2.5 3.5-2.5s3.1.7 3.5 2.5',
   semen: 'M9 3h6M10 3v7l-5 8.2A1.8 1.8 0 006.5 21h11a1.8 1.8 0 001.5-2.8L14 10V3M7.5 15h9',
   billing: 'M3 6h18v12H3zM3 10h18M7 14.5h4',
+  subscription: 'M12 3l2.6 5.6 6 .7-4.4 4.2 1.1 6L12 16.6l-5.3 2.9 1.1-6-4.4-4.2 6-.7z',
   data: 'M5 4h13a1 1 0 011 1v15H6.5A1.5 1.5 0 015 18.5zM5 18.5A1.5 1.5 0 016.5 17H19M9 8h6',
   users: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4',
   applications: 'M6 3h9l4 4v14H6zM14.5 3v4.5H19M9 12h7M9 16h5',
@@ -56,6 +57,7 @@ const MORE = [
 ];
 const USERS = { to: '/users', label: 'Фойдаланувчилар', sub: 'логин ва ҳуқуқлар', icon: 'users', perm: 'users.view' };
 const APPLIED = { to: '/applications', label: 'Аризалар', sub: 'рўйхатдан ўтиш сўровлари', icon: 'applications', perm: 'users.create' };
+const SUBSCRIPTION = { to: '/subscription', label: 'Обуна', sub: 'тарифлар ва тўлов', icon: 'subscription' };
 const allowed = (user) => (m) => [m.perm].flat().some((p) => can(p, user));
 const labelOf = (m, user) => ownPage(m.to, user)?.label || m.label;
 
@@ -103,7 +105,7 @@ export function TabBar({ user, name, applied }) {
   const [open, setOpen] = useState(false);
   const { pathname, search } = useLocation();
   const nav = useNavigate();
-  const more = [...MORE, USERS, APPLIED].filter(allowed(user));
+  const more = [...MORE.filter(allowed(user)), ...(showSubscription(user) ? [SUBSCRIPTION] : []), ...[USERS, APPLIED].filter(allowed(user))];
   const deep = pathname.split('/').filter(Boolean).length > 1 || new URLSearchParams(search).has('region');
   // ҳавола орқали тўғридан-тўғри кирилган бўлса — орқада саҳифа йўқ, бўлим бошига қайтамиз
   const back = () => (window.history.state?.idx > 0 ? nav(-1) : nav('/' + pathname.split('/')[1]));

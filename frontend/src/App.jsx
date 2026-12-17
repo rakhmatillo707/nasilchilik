@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { api, area, can, canDo, ownPage, session, useApi } from './api.js';
+import { api, area, can, canDo, ownPage, session, showSubscription, useApi } from './api.js';
 import { PageLoading, Toaster } from './components/ui.jsx';
 import { ConfirmHost } from './components/dialog.jsx';
 import { InstallButton } from './components/install.jsx';
@@ -10,6 +10,7 @@ import Login from './pages/Login.jsx';
 import UsersPage from './pages/Users.jsx';
 import ApplicationsPage from './pages/Applications.jsx';
 import PayPage from './pages/Pay.jsx';
+import SubscriptionPage from './pages/Subscription.jsx';
 import ProfilePage from './pages/Profile.jsx';
 import { PermissionsPage, ProfileLayout, RolesPage } from './pages/Roles.jsx';
 import TodayPage from './pages/Today.jsx';
@@ -88,7 +89,7 @@ export default function App() {
   const section = (path, perm, el) => page(perm, ownPage(path, user) ? <Navigate to={ownPage(path, user).to + location.search} replace /> : el);
   const today = can('status.view', user) || can('inseminations.view', user);
   const name = user.full_name || user.username;
-  const current = [...menu, { to: '/today', label: 'Бугун' }, { to: '/users', label: 'Фойдаланувчилар' }, { to: '/applications', label: 'Аризалар' }, { to: '/profile', label: 'Профиль' }].find((m) => location.pathname.startsWith(m.to));
+  const current = [...menu, { to: '/today', label: 'Бугун' }, { to: '/users', label: 'Фойдаланувчилар' }, { to: '/applications', label: 'Аризалар' }, { to: '/subscription', label: 'Обуна' }, { to: '/profile', label: 'Профиль' }].find((m) => location.pathname.startsWith(m.to));
   return (
     <div className={'layout' + (canDo('create') ? '' : ' no-create') + (canDo('update') ? '' : ' no-update')}>
       <header className="topbar">
@@ -115,6 +116,14 @@ export default function App() {
               {m.label}
             </NavLink>
           ))}
+          {showSubscription(user) && (
+            <NavLink to="/subscription" className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '')}>
+              <span className="nav-ico">
+                <Glyph name="subscription" size={19} />
+              </span>
+              Обуна
+            </NavLink>
+          )}
           {can('users.view', user) && (
             <NavLink to="/users" className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '')}>
               <span className="nav-ico">
@@ -168,6 +177,7 @@ export default function App() {
             <Route path="/market" element={page('market.view', <MarketPage />)} />
             <Route path="/billing" element={section('/billing', 'billing.view', <BillingPage />)} />
             <Route path="/billing/farmer/:id" element={page('billing.view', <BillingFarmer />)} />
+            <Route path="/subscription" element={<SubscriptionPage user={user} />} />
             <Route path="/profile" element={<ProfileLayout><ProfilePage user={user} /></ProfileLayout>} />
             <Route path="/profile/permissions" element={<ProfileLayout><PermissionsPage /></ProfileLayout>} />
             <Route path="/profile/roles" element={page('roles.manage', <ProfileLayout><RolesPage /></ProfileLayout>)} />

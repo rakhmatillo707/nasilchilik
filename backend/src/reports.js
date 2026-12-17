@@ -301,4 +301,15 @@ r.get('/billing', async (req, res) => {
   );
 });
 
+/** Click орқали тушган ҳамма пул: чорвадордан ташқари (осеменатор, менежер) тўлаганлари ҳам */
+r.get('/click', async (_req, res) => {
+  res.json(
+    await q(
+      `SELECT c.id, c.paid_at, c.plan_name, c.amount, c.start_date, c.end_date, c.click_trans_id, c.username, u.full_name, u.phone, rl.name AS role_name
+       FROM click_payments c LEFT JOIN users u ON u.id=c.user_id LEFT JOIN roles rl ON rl.code=u.role
+       WHERE c.status='paid' ORDER BY c.paid_at DESC, c.id DESC LIMIT 1000`
+    )
+  );
+});
+
 export default r;

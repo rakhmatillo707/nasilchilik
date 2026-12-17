@@ -324,6 +324,24 @@ CREATE TABLE IF NOT EXISTS click_payments (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_click_user ON click_payments(user_id);
+ALTER TABLE click_payments ADD COLUMN IF NOT EXISTS click_paydoc_id BIGINT; -- Click'даги тўлов рақами (чек ва қайтариш учун)
+-- Обуна тарифлари: администратор «Обуна» бўлимида белгилайди
+CREATE TABLE IF NOT EXISTS plans (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  months INT NOT NULL,
+  price NUMERIC(14,2) NOT NULL,
+  info TEXT,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- нарх ва муддат буюртмада ҳам туради: тариф кейин ўзгарса ёки ўчирилса, тўланган обуна ўзгармайди
+ALTER TABLE click_payments ADD COLUMN IF NOT EXISTS plan_id INT REFERENCES plans(id) ON DELETE SET NULL;
+ALTER TABLE click_payments ADD COLUMN IF NOT EXISTS plan_name TEXT;
+ALTER TABLE click_payments ADD COLUMN IF NOT EXISTS months INT NOT NULL DEFAULT 12;
+-- Чорвадор Click орқали тўласа, тўлов Биллингга ҳам ёзилади; NULL — қўлда киритилган
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS click_id INT REFERENCES click_payments(id) ON DELETE SET NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_pay_click ON payments(click_id);
 
 CREATE INDEX IF NOT EXISTS idx_animals_farmer ON animals(farmer_id);
 CREATE INDEX IF NOT EXISTS idx_insem_animal ON inseminations(animal_id);

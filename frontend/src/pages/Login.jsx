@@ -43,7 +43,7 @@ export default function Login() {
         <div className="login-card" ref={card}>
           <h2>{tab === 'apply' ? 'Рўйхатдан ўтиш учун ариза' : 'Тизимга кириш'}</h2>
           {tab === 'apply' ? (
-            <Apply sms={info?.sms} state={apply} setState={setApply} onLogin={() => setTab('login')} />
+            <Apply sms={info?.sms} loginSms={info?.login_sms} state={apply} setState={setApply} onLogin={() => setTab('login')} />
           ) : (
             <form className="login-form" onSubmit={submit}>
               <div className="field">

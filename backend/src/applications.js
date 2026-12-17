@@ -6,11 +6,11 @@ import { HttpError } from './crud.js';
 import { checkRole, linkFor, need } from './roles.js';
 import { createUser, hmac } from './auth.js';
 import { CLICK_ON } from './click.js';
-import { SMS_ON, SMS_TEST, codeText, loginText, sendSms } from './sms.js';
+import { SMS_TEST, smsOn, loginSmsOn, sendCode, sendLogin } from './sms.js';
 
 /*
- * Ариза: рақам SMS код билан тасдиқланади → администратор кўради → логин ва паролни ўзи ёзиб тасдиқлайди → фойдаланувчи яратилади, логин ва парол SMS'да кетади.
- * SMS хизмати уланмаган бўлса (калитлар йўқ) ариза кодсиз қабул қилинади: рақамни администратор қўнғироқ қилиб текширади, паролни ҳам ўзи айтади.
+ * Ариза: рақам SMS код билан тасдиқланади → администратор кўради → логин ва паролни ўзи ёзиб тасдиқлайди → фойдаланувчи яратилади, логин ва парол SMS'да кетади (loginSmsOn бўлмаса — администратор айтади).
+ * SMS хизмати уланмаган, ишламай қолган ёки шу рақамга юбора олмаган бўлса ариза кодсиз қабул қилинади: рақамни администратор қўнғироқ қилиб текширади, паролни ҳам ўзи айтади.
  * SMS пуллик, шунинг учун чекловлар бор: битта рақамга дақиқада 1 та ва кунига 5 та, бутун тизимда кунига SMS_DAILY_LIMIT та.
  */
 const RESEND_SEC = 60;
@@ -52,11 +52,25 @@ const limiter = (limit) =>
 
 /* ---------- Ариза берувчига (логинсиз) ---------- */
 export const applyPublic = Router();
-applyPublic.get('/', (_req, res) => res.json({ enabled: true, sms: SMS_ON, click: CLICK_ON }));
+applyPublic.get('/', (_req, res) => res.json({ enabled: true, sms: smsOn(), login_sms: loginSmsOn(), click: CLICK_ON }));
+
+/** Рақам тасдиқланмаган ариза: борини ўзгартирмаймиз ва рақам рўйхатда бор-йўқлигини айтмаймиз */
+async function saveUnverified({ name, phone, passport, address }) {
+  const { n } = await one(`SELECT count(*)::int AS n FROM applications WHERE status='new'`);
+  if (n >= MAX_OPEN) throw new HttpError(503, 'Ҳозир аризалар жуда кўп. Кейинроқ уриниб кўринг');
+  await q(`INSERT INTO applications(full_name, phone, passport, address) VALUES ($1,$2,$3,$4) ON CONFLICT (phone) WHERE status='new' DO NOTHING`, [name, phone, passport, address]);
+}
+const personOf = (body) => ({ phone: phoneOf(body?.phone), name: nameOf(body?.full_name), passport: passportOf(body?.passport), address: addressOf(body?.address) });
 
 applyPublic.post('/code', limiter(10), async (req, res) => {
-  if (!SMS_ON) throw new HttpError(503, 'SMS хизмати ҳали уланмаган. Саҳифани янгилаб, аризани кодсиз юборинг');
   const phone = phoneOf(req.body?.phone);
+  // ариза маълумотлари ҳам келса, SMS кетмаганда у кодсиз қабул қилинади (илованинг 1.0.3 гача версияси фақат рақамни юборади)
+  const person = req.body?.full_name === undefined ? null : personOf(req.body);
+  const withoutCode = async () => (await saveUnverified(person), res.status(201).json({ ok: true, sent: false }));
+  if (!smsOn()) {
+    if (person) return withoutCode();
+    throw new HttpError(503, 'SMS хизмати ҳозир ишламаяпти. Саҳифани қайта очиб, аризани кодсиз юборинг');
+  }
   const { n } = await one(`SELECT coalesce(sum(sent_count),0)::int AS n FROM sms_codes WHERE sent_at > now() - interval '1 day'`);
   if (n >= DAILY_LIMIT) {
     console.error(`SMS кунлик чегараси тугади (${DAILY_LIMIT})`);
@@ -78,25 +92,22 @@ applyPublic.post('/code', limiter(10), async (req, res) => {
     throw new HttpError(429, left > 0 ? `Код юборилган. Янгисини ${left} сониядан кейин сўранг` : 'Бу рақамга бугун жуда кўп код юборилди. Эртага уриниб кўринг');
   }
   try {
-    await sendSms(phone, codeText(code));
+    await sendCode(phone, code);
   } catch (e) {
     // SMS кетмади — кутмасдан қайта уриниш мумкин бўлсин
     await q(`UPDATE sms_codes SET code_hash=NULL, sent_at = now() - make_interval(secs => $2) WHERE phone=$1`, [phone, RESEND_SEC]);
+    if (person) return withoutCode();
     throw e;
   }
-  res.json({ ok: true, ...(SMS_TEST && { test_code: code }) });
+  res.json({ ok: true, sent: true, ...(SMS_TEST && { test_code: code }) });
 });
 
 applyPublic.post('/', limiter(30), async (req, res) => {
-  const phone = phoneOf(req.body?.phone);
-  const name = nameOf(req.body?.full_name);
-  const passport = passportOf(req.body?.passport);
-  const address = addressOf(req.body?.address);
-  if (!SMS_ON) {
-    const { n } = await one(`SELECT count(*)::int AS n FROM applications WHERE status='new'`);
-    if (n >= MAX_OPEN) throw new HttpError(503, 'Ҳозир аризалар жуда кўп. Кейинроқ уриниб кўринг');
-    // рақам тасдиқланмаган: борини ўзгартирмаймиз ва рақам рўйхатда бор-йўқлигини айтмаймиз
-    await q(`INSERT INTO applications(full_name, phone, passport, address) VALUES ($1,$2,$3,$4) ON CONFLICT (phone) WHERE status='new' DO NOTHING`, [name, phone, passport, address]);
+  const person = personOf(req.body);
+  const { phone, name, passport, address } = person;
+  // хизмат код юборилгандан кейин тўхтаган бўлса, келган код барибир текширилади
+  if (!smsOn() && !req.body?.code) {
+    await saveUnverified(person);
     return res.status(201).json({ ok: true });
   }
   const hash = codeHash(phone, String(req.body?.code ?? '').trim());
@@ -158,7 +169,7 @@ applicationsRouter.post('/:id/approve', async (req, res) => {
     return { user: u, phone: a.phone };
   });
   // фойдаланувчи яратилди; SMS кетмаса ҳам қайтарилмайди — администратор логин ва паролни ўзи айтади
-  const sms = SMS_ON && (await sendSms(phone, loginText(user.username, password)).then(() => true, () => false));
+  const sms = loginSmsOn() && (await sendLogin(phone, user.username, password).then(() => true, () => false));
   res.json({ id: Number(req.params.id), username: user.username, phone, sms, sms_test: SMS_TEST });
 });
 

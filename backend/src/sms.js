@@ -1,46 +1,118 @@
 /*
- * SMS юбориш — Eskiz (notify.eskiz.uz). Калитлар .env да: ESKIZ_EMAIL, ESKIZ_PASSWORD, ESKIZ_FROM.
- * Калит берилмаган бўлса: production'да ариза SMS кодсиз қабул қилинади (applications.js), компьютерда эса SMS терминалга ёзилади (синов).
- * Матнлар Eskiz'да тасдиқланган намуна билан бир хил бўлиши шарт — ўзгартирсангиз, қайта тасдиқлатинг.
+ * SMS юбориш. Калитлар фақат .env да; бир нечтаси берилса, шу тартибда биринчиси ишлатилади:
+ *   DevSMS (devsms.uz) — DEVSMS_TOKEN. Код уларнинг тайёр шаблонида кетади.
+ *   SMSFLY (smsfly.uz) — SMSFLY_KEY. Демо калит: жами 10 та SMS, ҳар рақамга бир марта, матни фақат SMSFLY_DEMO.
+ *   Eskiz (notify.eskiz.uz) — ESKIZ_EMAIL, ESKIZ_PASSWORD, ESKIZ_FROM.
+ * Матнлар (codeText, loginText) хизматда тасдиқланган намуна билан сўзма-сўз бир хил бўлиши шарт. DevSMS ва SMSFLY'да
+ * тасдиқлангач SMS_TEXTS_OK=1 қилинади; унгача логин ва паролни администратор айтади.
+ * Калит бўлмаса ёки хизмат ишламай қолса (пул ё демо тугади) — ариза SMS кодсиз қабул қилинади (applications.js).
+ * Калитсиз компьютерда SMS терминалга ёзилади (синов).
  */
 import { HttpError } from './crud.js';
 
 const PROD = process.env.NODE_ENV === 'production';
-const URL_BASE = 'https://notify.eskiz.uz/api';
-const { ESKIZ_EMAIL, ESKIZ_PASSWORD, ESKIZ_FROM } = process.env;
+const { DEVSMS_TOKEN, SMSFLY_KEY, ESKIZ_EMAIL, ESKIZ_PASSWORD, ESKIZ_FROM } = process.env;
+const TEXTS_OK = process.env.SMS_TEXTS_OK === '1';
 
-const ready = !!(ESKIZ_EMAIL && ESKIZ_PASSWORD);
-/** SMS ўрнига терминалга ёзиладиган синов режими */
-export const SMS_TEST = !ready && !PROD;
-export const SMS_ON = ready || SMS_TEST;
+const codeText = (code) => `Nasilchilik tizimiga kirish kodi: ${code}. Kodni hech kimga bermang.`;
+const loginText = (login, password) => `Nasilchilik tizimiga arizangiz tasdiqlandi. Login: ${login} Parol: ${password}`;
+const SMSFLY_DEMO = (code) => `SMSFLY tizimiga kirish uchun tasdiqlash kodi: ${code}`;
 
-export const codeText = (code) => `Nasilchilik tizimiga kirish kodi: ${code}. Kodni hech kimga bermang.`;
-export const loginText = (login, password) => `Nasilchilik tizimiga arizangiz tasdiqlandi. Login: ${login} Parol: ${password}`;
+/** Кетган-кетмагани номаълум (жавоб келмади ёки пул ечилган) — SMS етиб борган бўлиши мумкин */
+class Unknown extends Error {}
+/** Хизматнинг ўзи ишламаяпти (калит, баланс, демо) — бошқа рақамга ҳам кетмайди */
+class Down extends Error {}
 
-let token = null;
-async function post(path, fields, auth) {
-  const body = new FormData();
-  for (const [k, v] of Object.entries(fields)) body.set(k, v);
-  const res = await fetch(URL_BASE + path, { method: 'POST', body, headers: auth ? { Authorization: `Bearer ${auth}` } : {}, signal: AbortSignal.timeout(15000) });
+async function post(url, body, headers) {
+  const res = await fetch(url, { method: 'POST', body, headers, signal: AbortSignal.timeout(15000) });
   return { status: res.status, ok: res.ok, data: await res.json().catch(() => null) };
 }
-async function login() {
-  const r = await post('/auth/login', { email: ESKIZ_EMAIL, password: ESKIZ_PASSWORD });
-  if (!r.ok || !r.data?.data?.token) throw new Error(`Eskiz'га кириб бўлмади (${r.status})`);
-  return (token = r.data.data.token);
+const json = (url, fields, headers) =>
+  post(url, JSON.stringify(fields), { ...headers, 'Content-Type': 'application/json' }).catch((e) => {
+    throw e.name === 'TimeoutError' ? new Unknown('хизмат жавоб бермади') : e;
+  });
+
+/* ---------- DevSMS ---------- */
+async function devsms(fields) {
+  const r = await json('https://devsms.uz/api/sms/send', fields, { Authorization: `Bearer ${DEVSMS_TOKEN}` });
+  if (r.ok && r.data?.success === true) return;
+  const why = `DevSMS рад этди (${r.status}): ${r.data?.error ?? ''}${r.data?.hint ? ' | ' + JSON.stringify(r.data.hint) : ''}`;
+  if (r.data?.charged === true) throw new Unknown(why);
+  throw [401, 402].includes(r.status) || /balans/i.test(r.data?.error ?? '') ? new Down(why) : new Error(why);
 }
 
-/** phone: 998901234567. Кетмаса HttpError ташлайди; сабаби фақат серверда ёзилади */
-export async function sendSms(phone, message) {
-  if (SMS_TEST) return console.warn(`[SMS синов] +${phone}: ${message}`);
-  if (!ready) throw new HttpError(503, 'SMS хизмати ҳали уланмаган');
+/* ---------- SMSFLY: рад этса ҳам 200 қайтаради, сабаби reason да ---------- */
+async function smsfly(phone, message) {
+  const r = await json('https://api.smsfly.uz/send', { phone, message }, { 'X-API-Key': SMSFLY_KEY });
+  if (r.data?.success === true) return;
+  const reason = r.data?.reason ?? r.status;
+  const why = `SMSFLY рад этди: ${reason}`;
+  // ERROR_API_KEY нотўғри рақамга ҳам келади — у сабаб хизмат ҳаммага ўчирилмайди
+  throw ['TRIAL_SPENT', 'TEMPLATE_MISMATCH'].includes(reason) ? new Down(why) : new Error(why);
+}
+
+/* ---------- Eskiz ---------- */
+const ESKIZ_URL = 'https://notify.eskiz.uz/api';
+const form = (path, fields, token) => {
+  const body = new FormData();
+  for (const [k, v] of Object.entries(fields)) body.set(k, v);
+  return post(ESKIZ_URL + path, body, token ? { Authorization: `Bearer ${token}` } : {});
+};
+let token = null;
+async function eskizLogin() {
+  const r = await form('/auth/login', { email: ESKIZ_EMAIL, password: ESKIZ_PASSWORD });
+  if (!r.ok || !r.data?.data?.token) throw new Down(`Eskiz'га кириб бўлмади (${r.status})`);
+  return (token = r.data.data.token);
+}
+async function eskiz(phone, message) {
+  const send = (t) => form('/message/sms/send', { mobile_phone: phone, message, from: ESKIZ_FROM || '4546' }, t);
+  let r = await send(token || (await eskizLogin()));
+  if (r.status === 401) r = await send(await eskizLogin()); // токен муддати тугаган
+  if (!r.ok || r.data?.status === 'error') throw new Error(`Eskiz рад этди (${r.status}): ${JSON.stringify(r.data?.message ?? null)}`);
+}
+
+/* ---------- Қайси хизмат ---------- */
+const print = async (phone, message) => console.warn(`[SMS синов] +${phone}: ${message}`);
+const provider = DEVSMS_TOKEN
+  ? {
+      code: (phone, code) => devsms({ phone, type: 'universal_otp', template_type: 3, service_name: 'Nasilchilik', otp_code: code }),
+      login: TEXTS_OK && ((phone, message) => devsms({ phone, type: 'sms', message })),
+    }
+  : SMSFLY_KEY
+    ? { code: (phone, code) => smsfly(phone, TEXTS_OK ? codeText(code) : SMSFLY_DEMO(code)), login: TEXTS_OK && smsfly }
+    : ESKIZ_EMAIL && ESKIZ_PASSWORD
+      ? { code: (phone, code) => eskiz(phone, codeText(code)), login: eskiz }
+      : PROD
+        ? null
+        : { code: (phone, code) => print(phone, codeText(code)), login: print, test: true };
+
+/** SMS ўрнига терминалга ёзиладиган синов режими */
+export const SMS_TEST = !!provider?.test;
+
+const RETRY = 60 * 60 * 1000; // ишламай қолган хизмат бир соатдан кейин қайта синаб кўрилади
+let downUntil = 0;
+/** Код юбориб бўладими; бўлмаса ариза кодсиз олинади */
+export const smsOn = () => !!provider && Date.now() >= downUntil;
+/** Ариза тасдиқлангач логин ва парол ҳам SMS'да кетадими */
+export const loginSmsOn = () => smsOn() && !!provider.login;
+
+/** Кетмаса HttpError ташлайди; сабаби фақат серверда ёзилади */
+async function attempt(send) {
+  if (!smsOn()) throw new HttpError(503, 'SMS хизмати ҳозир ишламаяпти');
   try {
-    const send = (t) => post('/message/sms/send', { mobile_phone: phone, message, from: ESKIZ_FROM || '4546' }, t);
-    let r = await send(token || (await login()));
-    if (r.status === 401) r = await send(await login()); // токен муддати тугаган
-    if (!r.ok || r.data?.status === 'error') throw new Error(`Eskiz рад этди (${r.status}): ${JSON.stringify(r.data?.message ?? null)}`);
+    await send();
   } catch (e) {
     console.error('SMS кетмади:', e.message);
-    throw new HttpError(502, 'SMS юборилмади. Бироздан сўнг қайта уриниб кўринг');
+    if (e instanceof Down) downUntil = Date.now() + RETRY;
+    throw Object.assign(new HttpError(502, 'SMS юборилмади. Бироздан сўнг қайта уриниб кўринг'), { unknown: e instanceof Unknown });
   }
 }
+
+/** phone: 998901234567 */
+export const sendCode = (phone, code) =>
+  attempt(() => provider.code(phone, code)).catch((e) => {
+    // SMS етиб борган бўлиши мумкин: код кучида қолсин, келмаса бир дақиқадан кейин янгиси сўралади
+    if (!e.unknown) throw e;
+  });
+
+export const sendLogin = (phone, login, password) => attempt(() => provider.login(phone, loginText(login, password)));

@@ -29,6 +29,8 @@ export const session = {
 /* ---------- рухсатлар (рўйхати: backend/src/roles.js; сервер ҳам текширади) ---------- */
 export const ADMIN = 'system.admin';
 export const can = (perm, user = session.user) => !!user?.permissions?.includes(perm);
+/** «Обуна» бўлими: администраторга доим, бошқаларга — Click уланган ёки обунаси бор бўлса */
+export const showSubscription = (user) => can(ADMIN, user) || !!user?.can_subscribe || !!user?.paid_until;
 const isArea = (s) => ['region', 'district'].includes(s?.type);
 /** «Фақат ўзиники» роли: { type: 'farmer' | 'inseminator', id } ёки null (backend/src/scope.js) */
 export const scope = (user = session.user) => (isArea(user?.scope) ? null : user?.scope || null);
@@ -59,6 +61,7 @@ const SECTION = { status: 'inseminations', today: 'inseminations' }; // бу с�
 /** Очиқ турган бўлимда амал мумкинми: create, update, delete — мумкин бўлмаса тугмаси кўрсатилмайди */
 export const canDo = (action) => {
   const page = window.location.pathname.split('/')[1];
+  if (page === 'subscription') return can(ADMIN); // тарифлар
   if (page === 'applications') return can('users.create'); // аризани тасдиқлаш — фойдаланувчи қўшиш
   return can(`${SECTION[page] || page}.${action}`) || (page === 'users' && action === 'update' && can('users.password'));
 };

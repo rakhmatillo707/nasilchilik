@@ -35,6 +35,9 @@ services:
       ADMIN_USER: ${ADMIN_USER:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       ADMIN_NAME: ${ADMIN_NAME:-Администратор}
+      DEVSMS_TOKEN: ${DEVSMS_TOKEN:-}
+      SMSFLY_KEY: ${SMSFLY_KEY:-}
+      SMS_TEXTS_OK: ${SMS_TEXTS_OK:-}
       ESKIZ_EMAIL: ${ESKIZ_EMAIL:-}
       ESKIZ_PASSWORD: ${ESKIZ_PASSWORD:-}
       ESKIZ_FROM: ${ESKIZ_FROM:-4546}
@@ -42,7 +45,6 @@ services:
       CLICK_SERVICE_ID: ${CLICK_SERVICE_ID:-}
       CLICK_MERCHANT_ID: ${CLICK_MERCHANT_ID:-}
       CLICK_SECRET_KEY: ${CLICK_SECRET_KEY:-}
-      CLICK_PRICE: ${CLICK_PRICE:-}
     logging: *log
 
   caddy:

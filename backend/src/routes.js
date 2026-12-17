@@ -566,6 +566,10 @@ api.use(
     search: ['f.full_name', 'f.phone'],
     order: 't.pay_date DESC, t.id DESC',
     required: ['farmer_id', 'pay_date', 'amount'],
+    // пул Click'да қайтарилса, ёзувни ўчириш мумкин, лекин сумма ва сана ўзгармайди
+    guard: async (id, method) => {
+      if (method === 'PUT' && (await one('SELECT click_id FROM payments WHERE id=$1', [id]))?.click_id) throw new HttpError(409, 'Бу тўлов Click орқали келган, уни ўзгартириб бўлмайди');
+    },
     validate: (d, body) => {
       positive(d.amount, 'Тўлов суммаси');
       const start = body.start_date || d.pay_date;

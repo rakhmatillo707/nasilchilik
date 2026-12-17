@@ -1,9 +1,54 @@
 import { useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, useApi, qs, scope, fmtDate, fmtMln, today, nextPeriod } from '../api.js';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { api, area, useApi, qs, scope, session, fmtDate, fmtMln, today, nextPeriod } from '../api.js';
 import { DrillReport, PageLoading, Table, FormModal, RowActions, confirmDelete, PageHeader, Crumbs, Tabs, Badge, FarmerPicker } from '../components/ui.jsx';
 
 export function BillingPage() {
+  const [sp, setSp] = useSearchParams();
+  const click = useApi('/apply').data?.click;
+  if (!click || area()) return <BillingDrill />; // ҳудуд менежери умумий рўйхатни кўрмайди
+  const tab = sp.get('tab') === 'click' ? 'click' : 'all';
+  return (
+    <div>
+      <Tabs
+        value={tab}
+        onChange={(t) => setSp(t === 'click' ? { tab: t } : {})}
+        tabs={[
+          { key: 'all', label: 'Чорвадорлар' },
+          { key: 'click', label: 'Click тўловлари' },
+        ]}
+      />
+      {tab === 'click' ? <ClickPayments /> : <BillingDrill />}
+    </div>
+  );
+}
+
+function ClickPayments() {
+  const { data, loading } = useApi('/reports/click', []);
+  return (
+    <>
+      <PageHeader title="Click орқали тушган тўловлар" />
+      <Table
+        loading={loading}
+        rows={data}
+        totals
+        empty="Click орқали тўлов ҳали йўқ"
+        columns={[
+          { key: 'full_name', label: 'Ф.И.Ш', render: (r) => r.full_name || r.username },
+          { key: 'role_name', label: 'роли' },
+          { key: 'phone', label: 'телефон рақами' },
+          { key: 'paid_at', label: 'тўлов санаси', render: (r) => fmtDate(r.paid_at) },
+          { key: 'plan_name', label: 'тариф' },
+          { key: 'amount', label: 'суммаси', num: true },
+          { key: 'end_date', label: 'обуна тугаши', render: (r) => fmtDate(r.end_date) },
+          { key: 'click_trans_id', label: 'Click рақами', render: (r) => String(r.click_trans_id ?? '') },
+        ]}
+      />
+    </>
+  );
+}
+
+function BillingDrill() {
   const nav = useNavigate();
   return (
     <DrillReport
@@ -61,6 +106,8 @@ export function BillingFarmer() {
     <div>
       <PageHeader title={`Чорвадор ${f.full_name}нинг ${tab === 'payments' ? 'тўловлари' : 'обуналари'}`} short={f.full_name}>
         <Badge tone={active ? 'green' : 'red'}>{active ? 'обуна фаол' : 'обуна йўқ'}</Badge>
+        {/* span: «қўшиш» ҳуқуқи йўқ ролда .btn-primary яширилади (styles.css), бу тугма эса керак */}
+        {scope()?.type === 'farmer' && session.user?.can_subscribe && <span><Link className="btn btn-primary" to="/subscription">Обуна сотиб олиш</Link></span>}
         <button className="btn btn-primary" onClick={() => setEdit({ farmer_id: Number(id), pay_date: today(), ...nextPeriod(subs.data) })}>
           + Янги тўлов қўшиш
         </button>
@@ -82,9 +129,10 @@ export function BillingFarmer() {
           columns={[
             { key: 'pay_date', label: 'санаси', group: 'тўлов', render: (r) => fmtDate(r.pay_date) },
             { key: 'amount', label: 'суммаси', group: 'тўлов', num: true },
+            { key: 'click_id', label: 'усули', group: 'тўлов', render: (r) => (r.click_id ? 'Click' : 'қўлда') },
             { key: 'start_date', label: 'бошл.', group: 'обуна даври', render: (r) => fmtDate(r.start_date) },
             { key: 'end_date', label: 'тугаши', group: 'обуна даври', render: (r) => fmtDate(r.end_date) },
-            { key: 'act', label: '', render: (r) => <RowActions onEdit={() => setEdit(r)} onDelete={() => confirmDelete(`/payments/${r.id}`, reload)} /> },
+            { key: 'act', label: '', render: (r) => <RowActions onEdit={r.click_id ? null : () => setEdit(r)} onDelete={() => confirmDelete(`/payments/${r.id}`, reload)} /> },
           ]}
         />
       ) : (
@@ -113,7 +161,7 @@ export function BillingFarmer() {
           onSave={(s) => (s.id ? api(`/payments/${s.id}`, { method: 'PUT', body: s }) : api('/payments', { method: 'POST', body: s }))}
           onClose={(s) => (setEdit(null), s && reload())}
         >
-          {() => <p className="muted small">Изоҳ: тўлов тизими (RealPay) уланганда тўлов ойнаси шу ердан очилади. Ҳозирча тўлов қўлда киритилади.</p>}
+          {() => <p className="muted small">Изоҳ: бу ерда пул ечилмайди, қўлда олинган тўлов ҳисобга ёзилади. Click орқали тўланганлари ўзи қўшилади.</p>}
         </FormModal>
       )}
     </div>

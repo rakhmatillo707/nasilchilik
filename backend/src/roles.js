@@ -60,14 +60,17 @@ function effective(role, codes, active, cat) {
 /** Фойдаланувчи роли номи ва рухсатлари билан */
 export async function loadUser(id) {
   const [u, cat] = await Promise.all([
-    one('SELECT u.*, (u.must_pay AND (u.paid_until IS NULL OR u.paid_until < current_date)) AS unpaid, r.name AS role_name, r.permissions AS role_perms, r.is_active AS role_active FROM users u LEFT JOIN roles r ON r.code=u.role WHERE u.id=$1', [id]),
+    one(`SELECT u.*, s.until AS paid_until, (u.must_pay AND (s.until IS NULL OR s.until < current_date)) AS unpaid, EXISTS (SELECT 1 FROM plans WHERE is_active) AS has_plan, r.name AS role_name, r.permissions AS role_perms, r.is_active AS role_active FROM users u LEFT JOIN roles r ON r.code=u.role
+         -- чорвадорнинг қўлда киритилган (нақд) обунаси ҳам ҳисобга олинади
+         CROSS JOIN LATERAL (SELECT greatest(u.paid_until, (SELECT max(end_date) FROM subscriptions WHERE farmer_id=u.farmer_id)) AS until) s WHERE u.id=$1`, [id]),
     catalog(),
   ]);
   if (u) {
     u.permissions = effective(u.role, u.role_perms, u.role_active, cat);
     const type = scopeType(u.role_perms);
     u.scope = u.role !== 'admin' && type ? { type, id: u[LINK[type]], ...(type === 'district' && { region_id: u.region_id }) } : null;
-    u.needs_payment = CLICK_ON && u.unpaid && u.role !== 'admin'; // администратор ўзини тўсиб қўймасин
+    u.can_subscribe = CLICK_ON && u.has_plan && u.role !== 'admin';
+    u.needs_payment = u.can_subscribe && u.unpaid; // администратор ўзини тўсиб қўймасин
   }
   return u;
 }
@@ -198,6 +201,7 @@ const RULES = {
   'reports/status': { read: ['status.view'] },
   'reports/tasks': { read: ['status.view', 'inseminations.view'] },
   'reports/billing': { read: ['billing.view'] },
+  'reports/click': { read: ['billing.view'] },
 };
 
 const METHOD = { POST: 'create', PUT: 'update', PATCH: 'update', DELETE: 'delete' };

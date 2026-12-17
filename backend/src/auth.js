@@ -14,7 +14,7 @@ const TTL = process.env.JWT_TTL || '12h';
 
 const publicUser = (u) => ({ id: u.id, username: u.username, full_name: u.full_name, phone: u.phone, position: u.position, role: u.role, role_name: u.role_name, is_active: u.is_active, last_login: u.last_login, created_at: u.created_at, must_pay: u.must_pay, paid_until: u.paid_until, farmer_id: u.farmer_id, inseminator_id: u.inseminator_id, region_id: u.region_id, district_id: u.district_id, link_name: u.link_name });
 /** Фойдаланувчининг ўзига — расми билан (рўйхатда расм юборилмайди, оғирлашиб кетмасин) */
-const ownUser = (u) => ({ ...publicUser(u), permissions: u.permissions, scope: u.scope, photo: u.photo, needs_payment: u.needs_payment });
+const ownUser = (u) => ({ ...publicUser(u), permissions: u.permissions, scope: u.scope, photo: u.photo, needs_payment: u.needs_payment, can_subscribe: u.can_subscribe });
 
 function cleanPhone(v) {
   const s = String(v ?? '').trim();
