@@ -205,6 +205,7 @@ api.use(
 
 async function saveCalves(db, animalId, calves) {
   if (!Array.isArray(calves)) return;
+  const old = (await db.query('SELECT max(birth_date) AS d FROM calves WHERE mother_id=$1', [animalId])).rows[0].d;
   await db.query('DELETE FROM calves WHERE mother_id=$1', [animalId]);
   for (const c of calves) {
     if (!c.birth_date && !c.birth_year && !c.sex && !c.father_breed_id) continue;
@@ -216,10 +217,14 @@ async function saveCalves(db, animalId, calves) {
       c.father_breed_id || null,
     ]);
   }
-  // бузоғи туғилган сана — онасининг охирги туққан санаси (GREATEST бўш қийматни ҳисобга олмайди)
+  // бузоғи туғилган сана — онасининг охирги туққан санаси (GREATEST бўш қийматни ҳисобга олмайди).
+  // Бузоқ санаси тузатилса ёки қатори ўчирилса, ундан олинган эски сана ҳам қолиб кетмайди
   await db.query(
-    `UPDATE animals SET last_calving_date = GREATEST(last_calving_date, (SELECT max(birth_date) FROM calves WHERE mother_id=$1)) WHERE id=$1 AND sex='урғочи'`,
-    [animalId]
+    `UPDATE animals SET last_calving_date = GREATEST(
+       CASE WHEN last_calving_date=$2::date THEN (SELECT max(birth_date) FROM inseminations WHERE animal_id=$1) ELSE last_calving_date END,
+       (SELECT max(birth_date) FROM calves WHERE mother_id=$1))
+     WHERE id=$1 AND sex='урғочи'`,
+    [animalId, old]
   );
 }
 
