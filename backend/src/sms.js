@@ -7,6 +7,7 @@
  *   SMSFLY (smsfly.uz) — SMSFLY_KEY. Демо калит: жами 10 та SMS, ҳар рақамга бир марта, матни фақат SMSFLY_DEMO. Шунинг учун демода
  *     ариза кодсиз олинади, ягона SMS ариза тасдиқланганда кетади.
  *   Eskiz (notify.eskiz.uz) — ESKIZ_EMAIL, ESKIZ_PASSWORD, ESKIZ_FROM.
+ * Тартибни SMS_ORDER белгилайди (масалан: smsfly,devsms) — рўйхатда йўқ хизмат ишлатилмайди, калити турса ҳам.
  * Матнлар (codeText, loginText) хизматда тасдиқланган намуна билан сўзма-сўз бир хил бўлиши шарт. DevSMS ва SMSFLY'да
  * тасдиқлангач SMS_TEXTS_OK=1 қилинади. Унгача ариза тасдиқланганда логин-парол ўрнига 6 хонали кириш коди кетади:
  * одам телефон рақами ва шу код билан кириб, ўзига парол қўяди (auth.js).
@@ -29,6 +30,8 @@ class Unknown extends Error {}
 class Down extends Error {}
 /** Шу матн хизматда ҳали тасдиқланмаган — бошқа матнлар кетаверади */
 class NoText extends Error {}
+/** Шу SMS бу хизматдан етиб бормади (оператор рад этди) — хизмат ўчирилмайди, SMS кейингисидан юборилади */
+class Next extends Error {}
 
 async function post(url, body, headers) {
   const res = await fetch(url, { method: 'POST', body, headers, signal: AbortSignal.timeout(15000) });
@@ -79,14 +82,32 @@ async function devsms(fields) {
   throw [401, 402].includes(r.status) || /balans/i.test(r.data?.error ?? '') ? new Down(why) : new Error(why);
 }
 
-/* ---------- SMSFLY: рад этса ҳам 200 қайтаради, сабаби reason да ---------- */
+/* ---------- SMSFLY (REST API v1.4): рад этса ҳам 200 қайтаради, сабаби reason да ---------- */
+const FLY = 'https://api.smsfly.uz';
+const FLY_WAIT = 10000;
+const FLY_FAILED = ['UNDELIV', 'EXPIRED', 'REJECTD', 'FAILED'];
 async function smsfly(phone, message) {
-  const r = await json('https://api.smsfly.uz/send', { phone, message }, { 'X-API-Key': SMSFLY_KEY });
-  if (r.data?.success === true) return;
-  const reason = r.data?.reason ?? r.status;
-  const why = `SMSFLY рад этди: ${reason}`;
-  // ERROR_API_KEY нотўғри рақамга ҳам келади — у сабаб хизмат ҳаммага ўчирилмайди
-  throw ['TRIAL_SPENT', 'TEMPLATE_MISMATCH'].includes(reason) ? new Down(why) : new Error(why);
+  const r = await json(FLY + '/send', { phone, message }, { 'X-API-Key': SMSFLY_KEY });
+  if (r.data?.success !== true) {
+    const reason = r.data?.reason ?? r.status;
+    const why = `SMSFLY рад этди: ${reason}`;
+    // калит, демо лимити ёки шаблон — хизмат ҳаммага ишламайди; ERROR_API_KEY нотўғри рақамга ҳам келади — у сабаб ўчирилмайди
+    if (['TRIAL_SPENT', 'TEMPLATE_MISMATCH', 'SMS_LIMIT_EXCEEDED'].includes(reason)) throw new Down(why);
+    if (['NUMBER_ALREADY_USED', 'SEND_FAILED'].includes(reason)) throw new Next(why);
+    throw new Error(why);
+  }
+  // Оператор жавобини бир оз кутамиз: рад этса, SMS кейинги хизматдан кетади. Жавоб келмаса — кетган деб ҳисоблаймиз
+  const id = r.data.smsLogId;
+  if (!id) return;
+  for (const end = Date.now() + FLY_WAIT; Date.now() < end; ) {
+    await new Promise((ok) => setTimeout(ok, 1500));
+    const s = await fetch(`${FLY}/sms-status/${id}`, { headers: { 'X-API-Key': SMSFLY_KEY }, signal: AbortSignal.timeout(5000) })
+      .then((x) => (x.ok ? x.json() : null))
+      .catch(() => null);
+    const st = s?.fallbackDeliveryStatus ?? s?.deliveryStatus;
+    if (st === 'DELIVRD') return;
+    if (FLY_FAILED.includes(st) || s?.status === 'FAILED') throw new Next(`SMSFLY: SMS етиб бормади (${st ?? s?.status})`);
+  }
 }
 
 /* ---------- Eskiz ---------- */
@@ -112,22 +133,29 @@ async function eskiz(phone, message) {
 /* ---------- Қайси хизмат ---------- */
 const print = async (phone, message) => console.warn(`[SMS синов] +${phone}: ${message}`);
 const providers = [
-  TEXTUP_EMAIL && TEXTUP_KEY && { code: (phone, code) => textup(phone, codeText(code)), login: textup },
-  SMS_GATE_USER && SMS_GATE_PASSWORD && { code: (phone, code) => gate(phone, codeText(code)), login: gate },
+  TEXTUP_EMAIL && TEXTUP_KEY && { name: 'textup', code: (phone, code) => textup(phone, codeText(code)), login: textup },
+  SMS_GATE_USER && SMS_GATE_PASSWORD && { name: 'gate', code: (phone, code) => gate(phone, codeText(code)), login: gate },
   DEVSMS_TOKEN && {
+    name: 'devsms',
     code: (phone, code) => devsms({ phone, type: 'universal_otp', template_type: 3, service_name: 'Nasilchilik', otp_code: code }),
     login: TEXTS_OK && ((phone, message) => devsms({ phone, type: 'sms', message })),
     entry: (phone, code) => devsms({ phone, type: 'universal_otp', template_type: 4, service_name: 'Nasilchilik', otp_code: code }),
   },
-  SMSFLY_KEY && (TEXTS_OK ? { code: (phone, code) => smsfly(phone, codeText(code)), login: smsfly } : { entry: (phone, code) => smsfly(phone, SMSFLY_DEMO(code)) }),
-  ESKIZ_EMAIL && ESKIZ_PASSWORD && { code: (phone, code) => eskiz(phone, codeText(code)), login: eskiz },
+  SMSFLY_KEY && (TEXTS_OK ? { name: 'smsfly', code: (phone, code) => smsfly(phone, codeText(code)), login: smsfly } : { name: 'smsfly', entry: (phone, code) => smsfly(phone, SMSFLY_DEMO(code)) }),
+  ESKIZ_EMAIL && ESKIZ_PASSWORD && { name: 'eskiz', code: (phone, code) => eskiz(phone, codeText(code)), login: eskiz },
 ].filter(Boolean);
+// SMS_ORDER=smsfly,devsms — фақат шу хизматлар, шу тартибда (бўлмаса — юқоридаги тартиб, калити борларнинг ҳаммаси)
+const ORDER = (process.env.SMS_ORDER ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+if (ORDER.length) {
+  const all = providers.splice(0);
+  for (const n of ORDER) all.filter((p) => p.name === n).forEach((p) => providers.push(p));
+}
 if (!providers.length && !PROD) providers.push({ code: (phone, code) => print(phone, codeText(code)), login: print, test: true });
 
 const RETRY = 10 * 60 * 1000; // ишламаган хизмат ёки тасдиқланмаган матн 10 дақиқадан кейин қайта синаб кўрилади
 const until = new Map(); // хизмат ёки унинг битта функцияси → қачонгача ўчиқ
 const on = (x) => Date.now() >= (until.get(x) ?? 0);
-const pick = (kind) => providers.find((p) => p[kind] && on(p) && on(p[kind]));
+const pick = (kind, tried = []) => providers.find((p) => p[kind] && on(p) && on(p[kind]) && !tried.includes(p));
 
 /** SMS ўрнига терминалга ёзиладиган синов режими */
 export const SMS_TEST = !!providers[0]?.test;
@@ -140,8 +168,8 @@ export const approveSms = () => (pick('login') ? 'text' : pick('entry') ? 'code'
 export const entryOn = () => !!pick('entry');
 
 /** Кетмаса HttpError ташлайди; сабаби фақат серверда ёзилади */
-async function attempt(kind, ...args) {
-  const p = pick(kind);
+async function attempt(kind, args, tried = []) {
+  const p = pick(kind, tried);
   if (!p) throw new HttpError(503, 'SMS хизмати ҳозир ишламаяпти');
   try {
     await p[kind](...args);
@@ -149,19 +177,20 @@ async function attempt(kind, ...args) {
     console.error('SMS кетмади:', e.message);
     if (e instanceof Down) until.set(p, Date.now() + RETRY);
     if (e instanceof NoText) until.set(p[kind], Date.now() + RETRY);
-    if ((e instanceof Down || e instanceof NoText) && pick(kind)) return attempt(kind, ...args);
+    const next = [...tried, p];
+    if ((e instanceof Down || e instanceof NoText || e instanceof Next) && pick(kind, next)) return attempt(kind, args, next);
     throw Object.assign(new HttpError(502, 'SMS юборилмади. Бироздан сўнг қайта уриниб кўринг'), { unknown: e instanceof Unknown });
   }
 }
 
 /** phone: 998901234567 */
 export const sendCode = (phone, code) =>
-  attempt('code', phone, code).catch((e) => {
+  attempt('code', [phone, code]).catch((e) => {
     // SMS етиб борган бўлиши мумкин: код кучида қолсин, келмаса бир дақиқадан кейин янгиси сўралади
     if (!e.unknown) throw e;
   });
 
 /** Бир марталик кириш коди; етиб борган-бормагани номаълум бўлса хатосида unknown бўлади */
-export const sendEntry = (phone, code) => attempt('entry', phone, code);
+export const sendEntry = (phone, code) => attempt('entry', [phone, code]);
 
-export const sendLogin = (phone, login, password) => attempt('login', phone, loginText(login, password));
+export const sendLogin = (phone, login, password) => attempt('login', [phone, loginText(login, password)]);
