@@ -93,6 +93,7 @@ async function smsfly(phone, message) {
     const why = `SMSFLY рад этди: ${reason}`;
     // калит, демо лимити ёки шаблон — хизмат ҳаммага ишламайди; ERROR_API_KEY нотўғри рақамга ҳам келади — у сабаб ўчирилмайди
     if (['TRIAL_SPENT', 'TEMPLATE_MISMATCH', 'SMS_LIMIT_EXCEEDED'].includes(reason)) throw new Down(why);
+    if (reason === 'ALREADY_PROCESSED') throw new Unknown(why); // такрор сўров: аввалгиси кетган бўлиши мумкин — иккинчи SMS юборилмасин
     if (['NUMBER_ALREADY_USED', 'SEND_FAILED'].includes(reason)) throw new Next(why);
     throw new Error(why);
   }
